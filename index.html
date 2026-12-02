@@ -1026,6 +1026,12 @@ async function loadAll(){
     const {data:av} = await sb.from('user_avatars').select('*');
     (av||[]).forEach(r=>{ data.avatars[(r.email||'').toLowerCase()] = r; });
   }catch(err){}
+  /* 組織図（評価管理の「② 組織図」）。1行（id='main'）の doc に全部入っている */
+  data.orgChart = null;
+  try{
+    const {data:oc} = await sb.from('org_chart').select('*').eq('id','main').maybeSingle();
+    data.orgChart = oc || null;
+  }catch(err){}
   data.skillDefs = skdefs;
   data.empSkills = {};
   esk.forEach(r=>{
@@ -1635,7 +1641,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261203.65';
+const APP_VER = 'ver.20261203.66';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -7273,6 +7279,7 @@ function render(){
   syncTop();
   if(S.page==='settings'){renderSettings();return}
   if(S.page==='overview'){renderOverview();return}
+  if(S.page==='org'){ORG.render(app);return}
   if(v.role==='self'){renderSelf(v.mid);return}
   if(S.page==='person'){renderPerson();return}
   if(!Object.keys(S.m).length){app.innerHTML=`<section class="hpanel"><div class="lock"><b>評価の対象者がまだいません</b><p class="muted">${myRank()>=2?'上の「対象者の設定」で、評価する人と等級・評価者を選んでください。':'評価シートがまだ作られていません。'}</p></div></section>${pastLegacyHtml()}`;bindPast();return}
@@ -7861,18 +7868,18 @@ function shell(){
   const adm=myRank()>=2,ps=[...new Set(data.evaluations.filter(v=>!isLegacy(v)).map(v=>v.period).filter(Boolean).concat(S.period))].sort();
   root.innerHTML=`<div class="hy-top">
     <b class="hy-title">評価管理</b>
-    <label class="muted" for="hy-period">期</label><select class="sc" id="hy-period">${ps.map(p=>`<option ${p===S.period?'selected':''}>${esc(p)}</option>`).join('')}</select>
-    ${adm?'<button class="btn" type="button" id="hy-newp">＋ 期を追加</button>':''}
-    ${S.page==='settings'||S.page==='overview'?'':'<label class="muted" for="hy-viewer">表示</label><select class="sc" id="hy-viewer"></select>'}
+    ${S.page==='org'?'':`<label class="muted" for="hy-period">期</label><select class="sc" id="hy-period">${ps.map(p=>`<option ${p===S.period?'selected':''}>${esc(p)}</option>`).join('')}</select>
+    ${adm?'<button class="btn" type="button" id="hy-newp">＋ 期を追加</button>':''}`}
+    ${S.page==='settings'||S.page==='overview'||S.page==='org'?'':'<label class="muted" for="hy-viewer">表示</label><select class="sc" id="hy-viewer"></select>'}
     <span style="flex:1"></span><span class="muted" id="hy-saved"></span>
   </div>
-  <nav class="hy-menu" aria-label="評価管理のメニュー">${[['overview','① 評価制度の概要'],['list',adm?'② 社員の一覧':'② わたしの評価']].concat(adm?[['settings','③ 対象者の設定']]:[]).map(([k,l])=>`<button type="button" data-menu="${k}" ${S.page===k||(k==='list'&&S.page==='person')?'aria-current="page"':''}>${l}</button>`).join('')}</nav>
+  <nav class="hy-menu" aria-label="評価管理のメニュー">${[['overview','① 評価制度の概要'],['org','② 組織図'],['list',adm?'③ 社員の一覧':'③ わたしの評価']].concat(adm?[['settings','④ 対象者の設定']]:[]).map(([k,l])=>`<button type="button" data-menu="${k}" ${S.page===k||(k==='list'&&S.page==='person')?'aria-current="page"':''}>${l}</button>`).join('')}</nav>
   <div id="hy-app" class="hy-main"></div>`;
   app=root.querySelector('#hy-app');
   const vs=root.querySelector('#hy-viewer');
   if(vs){vs.innerHTML=['管理する人','本人の画面'].map(g=>{const l=VIEWERS.filter(v=>v.grp===g);return l.length?`<optgroup label="${g}">${l.map(v=>`<option value="${v.id}">${esc(v.name)}</option>`).join('')}</optgroup>`:''}).join('');
     vs.value=S.viewer;vs.addEventListener('change',()=>{S.viewer=vs.value;render()})}
-  root.querySelector('#hy-period').addEventListener('change',e=>{flush();S.period=e.target.value;S.pleg=null;build();if(S.page==='person'&&S.m[S.pid])S.sel=S.pid;shell();render()});
+  const hp=root.querySelector('#hy-period');if(hp)hp.addEventListener('change',e=>{flush();S.period=e.target.value;S.pleg=null;build();if(S.page==='person'&&S.m[S.pid])S.sel=S.pid;shell();render()});
   root.querySelectorAll('[data-menu]').forEach(b=>b.addEventListener('click',()=>{flush();S.page=b.dataset.menu;S.pleg=null;build();shell();render();window.scrollTo(0,0)}));
   const np=root.querySelector('#hy-newp');if(np)np.addEventListener('click',()=>{const p=(prompt('新しい期の名前を入力してください（例：2027上期）')||'').trim();if(!p)return;flush();S.period=p;build();shell();render()});
 }
@@ -7885,6 +7892,444 @@ function mount(el){
 /* ほかの画面（タレントなど）から、新しい形のシートの点とランクを出す */
 function calc(v){if(isLegacy(v))return null;const e=empById(v.empId);if(!e)return null;const m=memberFrom(e,v),t=total(m);return{seika:seika(m),koudou:koudou(m).a,total:t,rank:rank(t,m.cap)}}
 return {mount,calc};
+})();
+
+/* ================= 組織図（評価管理の「② 組織図」） =================
+   データは org_chart テーブルの1行（id='main'）の doc（JSON）。保存のたびに前の形を org_chart_history に残す。
+   doc.nodes＝カードの一覧。t:'u' 部署・課／t:'p' 人。p＝上のカードのid。並び順＝配列の順。
+     人  ：n 名前（空なら空席）nick 呼び名 r 役割の帯 tag 区分 kenmu 兼務 note 補足 emp 社員id email ja 肩書 en 英語 side 上のカードの横に並べる
+     部署：n 名前 sub 補足（代表直轄など）en 英語 desc 図に出す短い説明 work 仕事の説明
+   見た目（ORG_CSS）は、画面と出力（印刷・HTML）の両方で同じものを使う。 */
+const ORG_ROLES=['代表取締役','取締役','統括マネージャー','部長','室長','マネージャー','リーダー','副リーダー'];
+const ORG_TAGS=['','現地スタッフ','現地','アルバイト','業務委託'];
+const ORG_CSS=`
+#oc-root{display:grid;gap:18px;min-width:0}
+.oc{overflow:auto;padding:8px 2px 14px;--oc-line:#2a5d8a;--oc-ink:#173a5e}
+.oc-zoom{display:inline-block;min-width:100%}
+.oc ul{display:flex;justify-content:center;margin:0;padding:18px 0 0;position:relative;list-style:none}
+.oc li{position:relative;padding:18px 6px 0;display:flex;flex-direction:column;align-items:center;list-style:none}
+.oc li::before,.oc li::after{content:'';position:absolute;top:0;right:50%;width:50%;height:18px;border-top:2px solid var(--oc-line)}
+.oc li::after{right:auto;left:50%;border-left:2px solid var(--oc-line)}
+.oc li:only-child::before,.oc li:only-child::after{display:none}
+.oc li:only-child{padding-top:0}
+.oc li:first-child::before,.oc li:last-child::after{border:0 none}
+.oc li:last-child::before{border-right:2px solid var(--oc-line);border-radius:0 6px 0 0}
+.oc li:first-child::after{border-radius:6px 0 0 0}
+.oc ul ul::before{content:'';position:absolute;top:0;left:50%;margin-left:-1px;border-left:2px solid var(--oc-line);height:18px}
+.oc-zoom>ul{padding-top:0}
+.oc-zoom>ul>li{padding-top:0}
+.oc-zoom>ul>li::before,.oc-zoom>ul>li::after{display:none}
+.oc-row{display:flex;align-items:center}
+.oc-h{display:block;width:30px;height:2px;background:var(--oc-line)}
+.oc-v{display:block;width:2px;height:14px;background:var(--oc-line)}
+.oc-card{position:relative;width:138px;min-height:46px;background:#fff;border:2px solid var(--oc-line);border-radius:4px;padding:6px 6px;color:var(--oc-ink);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;box-sizing:border-box}
+.oc-card.k-exec{background:#1f5c99;border-color:#1f5c99;color:#fff}
+.oc-card.k-mgr{background:#4a8fd4;border-color:#4a8fd4;color:#fff}
+.oc-card.vac{border-style:dashed;background:#f4f7fa;color:#5f7286}
+.oc-card.ken{border-style:dashed}
+.oc-nmrow{display:flex;align-items:center;justify-content:center;gap:6px;max-width:100%}
+.oc-nm{font-weight:700;font-size:13px;line-height:1.3;word-break:keep-all;overflow-wrap:anywhere}
+.oc-note{font-size:10.5px;opacity:.85;line-height:1.3}
+.oc-en{display:block;font-size:10px;opacity:.8;line-height:1.25;font-weight:400}
+.oc-tags{display:flex;gap:3px;flex-wrap:wrap;justify-content:center}
+.oc-role{background:#d3d8de;color:#1d2a36;font-size:11px;padding:1px 8px;border-radius:2px;font-weight:600;line-height:1.5}
+.oc-tag{background:#e3eef9;color:#1f5c99;font-size:10.5px;padding:1px 6px;border-radius:999px;font-weight:600;line-height:1.5}
+.oc-tag.ken{background:#fff1d6;color:#8a5a00}
+.oc-unit{background:#a8c9ec;color:#12304f;padding:6px 12px;min-width:138px;max-width:230px;text-align:center;border-radius:2px;box-sizing:border-box}
+.oc-unit b{font-size:14px;display:block;line-height:1.35}
+.oc-sub{display:block;font-size:10.5px;color:#2b4d70;line-height:1.3}
+.oc-desc{display:block;font-size:10.5px;color:#2b4d70;margin-top:3px;line-height:1.35;border-top:1px solid rgba(18,48,79,.2);padding-top:3px}
+.oc-mem{display:grid;grid-template-columns:repeat(var(--cols),138px);gap:8px}
+.oc .avatar{border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;overflow:hidden}
+.oc .avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.oc .avatar.oc-av{width:24px;height:24px;font-size:10px;margin:0;flex:none;letter-spacing:0}
+.oc .avatar.oc-av.av-emoji{font-size:14px}
+.oc-empty{color:#5b687c;font-size:13px}
+.oc-pre{white-space:pre-wrap;margin:4px 0 0;font-size:13px;line-height:1.7}
+.oc-work{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:10px}
+.oc-wbox{border:1px solid #c9d6e3;border-radius:8px;padding:10px 12px;break-inside:avoid}
+.oc-wbox h4{margin:0 0 4px;font-size:14px;color:#173a5e}
+.oc-wsub{border-top:1px dashed #c9d6e3;margin-top:8px;padding-top:6px}
+.oc-wsub b{color:#1f5c99}
+.oc-wm{font-size:12.5px;color:#3b4b5e}
+.oc-h3{font-size:14px;margin:16px 0 0;color:#173a5e}
+.oc-tw{overflow-x:auto}
+.oc-tbl{border-collapse:collapse;width:100%;font-size:13px}
+.oc-tbl th,.oc-tbl td{border:1px solid #c9d6e3;padding:6px 9px;text-align:left;vertical-align:top}
+.oc-tbl th{background:#e8f0f8;font-size:12px;white-space:nowrap}
+.oc-lead2{margin:0 0 8px;font-weight:700;color:#173a5e}
+.oc-tools{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+.oc-tools label{display:flex;gap:4px;align-items:center}
+.oc-zm{display:inline-flex;align-items:center;gap:4px}
+.oc-zm span{font-size:12px;min-width:38px;text-align:center}
+.oc-editbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;background:#fff8e1;border:1px solid #f1d58a;border-radius:8px;padding:8px 12px;margin:10px 0 4px;font-size:12.5px}
+.oc-miss{flex-basis:100%;color:#8a5a00}
+.editing .oc-card,.editing .oc-unit{cursor:pointer}
+.editing .oc-card:hover,.editing .oc-unit:hover,.editing .oc-card:focus-visible,.editing .oc-unit:focus-visible{outline:3px solid #f5b400;outline-offset:1px}
+.oc-chk{display:flex;gap:6px;align-items:center;font-size:13px;margin-top:6px}
+.oc-chks{display:flex;flex-wrap:wrap;gap:4px 16px}
+.oc-dbox{border:1px solid #dce2eb;border-radius:8px;padding:8px 10px;margin-top:10px}
+`;
+document.head.insertAdjacentHTML('beforeend','<style id="org-css">'+ORG_CSS+'</style>');
+const ORG=(()=>{
+let edit=false,scope='',zoom=1,zoomSet=false,el=null,ed=null,tx=null,hist=null;
+const opt={desc:true,av:true,en:false};
+const ZOOMS=[.5,.6,.7,.8,.9,1,1.1,1.25];
+const blank=()=>({v:1,title:'KMT組織図',lead:'',nodes:[],work:{intro:'',diffTitle:'',diff:[]},grades:{lead:'',rows:[],note:''}});
+const D=()=>(data.orgChart&&data.orgChart.doc)||null;
+const N=()=>(D()&&D().nodes)||[];
+const byId=id=>N().find(n=>n.id===id);
+const kids=id=>N().filter(n=>(n.p||'')===(id||'')&&!n.side);
+const sides=id=>N().filter(n=>n.p&&n.p===id&&n.side);
+const canEd=()=>myRank()>=2;
+const clone=o=>JSON.parse(JSON.stringify(o));
+/* id とその下にあるカード全部 */
+function under(id){const out=[id];for(let i=0;i<out.length;i++)N().forEach(n=>{if(n.p===out[i]&&!out.includes(n.id))out.push(n.id)});return out}
+/* 上にある部署・課の名前（自分が部署なら自分も入る） */
+function path(n){const a=[];let c=n,g=0;while(c&&g++<50){if(c.t==='u')a.unshift(c.n);c=c.p?byId(c.p):null}return a}
+function emailOf(n){const e=n.emp?empById(n.emp):null;return((e&&e.email)||n.email||'').toLowerCase()}
+function kindOf(n){const r=n.r||'';return /代表|取締役/.test(r)?'exec':/部長|室長|統括|マネージャー/.test(r)?'mgr':''}
+function jaOf(n){if(n.ja)return n.ja;return [path(n).join(' '),n.r].filter(Boolean).join(' ')+(n.tag?'（'+n.tag+'）':'')}
+const short=n=>n.nick||n.n||'空席';
+const isHead=p=>/部長|室長/.test(p.r||'');
+
+/* ---- 図 ---- */
+function card(n,o){
+  const k=kindOf(n),vac=!n.n,cls=['oc-card',k?'k-'+k:'',vac?'vac':'',n.kenmu?'ken':''].filter(Boolean).join(' ');
+  const av=o.av&&!vac?avatarFor(emailOf(n),n.n,'oc-av'):'';
+  const tags=(n.r?`<span class="oc-role">${esc(n.r)}</span>`:'')+(n.tag?`<span class="oc-tag">${esc(n.tag)}</span>`:'')+(n.kenmu?'<span class="oc-tag ken">兼務</span>':'');
+  const at=o.edit?` role="button" tabindex="0" data-oc="${esc(n.id)}" title="クリックで直す"`:'';
+  return `<div class="${cls}"${at}><div class="oc-nmrow">${av}<span class="oc-nm">${vac?'空席':esc(n.n)}</span></div>${n.note?`<div class="oc-note">${esc(n.note)}</div>`:''}${o.en&&n.en?`<div class="oc-en">${esc(n.en)}</div>`:''}${tags?`<div class="oc-tags">${tags}</div>`:''}</div>`;
+}
+function unit(n,o){
+  const at=o.edit?` role="button" tabindex="0" data-oc="${esc(n.id)}" title="クリックで直す"`:'';
+  return `<div class="oc-unit"${at}><b>${esc(n.n)}</b>${n.sub?`<span class="oc-sub">${esc(n.sub)}</span>`:''}${o.en&&n.en?`<span class="oc-en">${esc(n.en)}</span>`:''}${o.desc&&n.desc?`<span class="oc-desc">${esc(n.desc)}</span>`:''}</div>`;
+}
+/* 部署の下の「下にだれもいない人」はカードを並べ（メンバー）、それ以外は枝にする */
+function li(n,o,g){
+  if((g=(g||0)+1)>40)return '';
+  const ch=kids(n.id);
+  const head=n.t==='p'?`<div class="oc-row">${card(n,o)}${sides(n.id).map(s=>'<span class="oc-h"></span>'+card(s,o)).join('')}</div>`:unit(n,o);
+  const mem=n.t==='u'?ch.filter(c=>c.t==='p'&&!kids(c.id).length&&!sides(c.id).length):[];
+  const br=ch.filter(c=>!mem.includes(c));
+  return `<li>${head}${mem.length?`<span class="oc-v"></span><div class="oc-mem" style="--cols:${mem.length>1?2:1}">${mem.map(m=>card(m,o)).join('')}</div>`:''}${br.length?(mem.length?'<span class="oc-v"></span>':'')+`<ul>${br.map(c=>li(c,o,g)).join('')}</ul>`:''}</li>`;
+}
+function chartHTML(sc,o){
+  const top=sc&&byId(sc)?[byId(sc)]:kids('');
+  return top.length?`<div class="oc"><div class="oc-zoom"${o.zoom&&o.zoom!==1?` style="zoom:${o.zoom}"`:''}><ul>${top.map(n=>li(n,o)).join('')}</ul></div></div>`:'<p class="oc-empty">まだカードがありません。</p>';
+}
+
+/* ---- 各部のメインの仕事 ---- */
+function memLine(u){
+  const main=[],grp={};
+  kids(u.id).filter(c=>c.t==='p'&&!isHead(c)).forEach(p=>{
+    const nm=short(p)+(p.r?'（'+p.r+'）':'')+(p.tag==='現地'?'（現地）':'');
+    if(!p.tag||p.tag==='現地')main.push(nm);else(grp[p.tag]=grp[p.tag]||[]).push(nm)});
+  return [main.join('・'),...Object.entries(grp).map(([k,v])=>k+'：'+v.join('・'))].filter(Boolean);
+}
+function workHTML(ids,full){
+  const w=(D()&&D().work)||{},has=id=>ids.includes(id);
+  const tops=N().filter(n=>n.t==='u'&&path(n).length===1&&under(n.id).some(has));
+  const boxes=tops.map(u=>{
+    const heads=kids(u.id).filter(c=>c.t==='p'&&isHead(c));
+    const subs=kids(u.id).filter(c=>c.t==='u'&&under(c.id).some(has));
+    const h=esc(u.n)+(u.sub?'（'+esc(u.sub)+'）':'')+heads.map(p=>`　${esc(p.r)}　${esc(short(p))}`).join('');
+    const own=u.work||(!subs.length?u.desc:'');
+    const ml=subs.length?[]:memLine(u);
+    return `<div class="oc-wbox"><h4>${h}</h4>${ml.map(l=>`<div class="oc-wm">${esc(l)}</div>`).join('')}${own?`<p class="oc-pre">${esc(own)}</p>`:''}${subs.map(s=>`<div class="oc-wsub"><b>${esc(s.n)}</b>${memLine(s).map(l=>`<div class="oc-wm">${esc(l)}</div>`).join('')}${(s.work||s.desc)?`<p class="oc-pre">${esc(s.work||s.desc)}</p>`:''}</div>`).join('')}</div>`});
+  const diff=(w.diff||[]).filter(x=>x.h||x.body);
+  return `${full&&w.intro?`<p class="oc-pre">${esc(w.intro)}</p>`:''}${boxes.length?`<div class="oc-work">${boxes.join('')}</div>`:'<p class="oc-empty">この範囲には部署がありません。</p>'}
+    ${full&&diff.length?`${w.diffTitle?`<h3 class="oc-h3">${esc(w.diffTitle)}</h3>`:''}<div class="oc-work">${diff.map(x=>`<div class="oc-wbox"><h4>${esc(x.h)}</h4><p class="oc-pre">${esc(x.body)}</p></div>`).join('')}</div>`:''}`;
+}
+/* ---- 肩書と所属：同じ肩書・同じ英語の人は1行にまとめる（兼務のカードは入れない） ---- */
+function titleRows(ids){
+  const rows=[];
+  N().filter(n=>n.t==='p'&&!n.kenmu&&ids.includes(n.id)).forEach(n=>{
+    const ja=jaOf(n),en=n.en||'';let r=rows.find(x=>x.ja===ja&&x.en===en);
+    if(!r){r={ja,en,names:[]};rows.push(r)}r.names.push(n.n?short(n):'空席')});
+  return rows;
+}
+function titleHTML(ids){
+  const rows=titleRows(ids);
+  return rows.length?`<div class="oc-tw"><table class="oc-tbl"><thead><tr><th>肩書・部署（日本語）</th><th>英語</th><th>名前</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.ja)}</td><td>${esc(r.en)}</td><td>${esc(r.names.join('・'))}</td></tr>`).join('')}</tbody></table></div>`:'<p class="oc-empty">この範囲には人がいません。</p>';
+}
+function gradeHTML(){
+  const g=(D()&&D().grades)||{};
+  return `${g.lead?`<p class="oc-lead2">${esc(g.lead)}</p>`:''}${(g.rows||[]).length?`<div class="oc-tw"><table class="oc-tbl"><thead><tr><th>等級</th><th>名前</th><th>定義</th></tr></thead><tbody>${g.rows.map(r=>`<tr><td style="text-align:center;font-weight:700">${esc(r.g)}</td><td style="white-space:nowrap">${esc(r.name)}</td><td>${esc(r.def)}</td></tr>`).join('')}</tbody></table></div>`:''}${g.note?`<p class="oc-pre">${esc(g.note)}</p>`:''}`;
+}
+
+/* ---- 画面 ---- */
+function scopeOpts(v){
+  const us=N().filter(n=>n.t==='u'||kids(n.id).length);
+  return '<option value="">全体</option>'+us.map(n=>`<option value="${esc(n.id)}" ${n.id===v?'selected':''}>${esc(n.t==='u'?path(n).join(' ＞ '):((n.r||'')+' '+(n.n||'空席')+' から下'))}</option>`).join('');
+}
+function render(target){
+  if(target)el=target;
+  if(!el||!document.body.contains(el))return;
+  const d=D();
+  if(!d){
+    el.innerHTML=`<div id="oc-root"><section class="hpanel"><div class="lock"><b>組織図がまだありません</b>${canEd()?'<p><button class="btn primary" type="button" data-oca="create">組織図を作る</button></p>':'<p class="muted">管理者が作るまでお待ちください。</p>'}</div></section></div>`;
+    bind();return;
+  }
+  if(scope&&!byId(scope))scope='';
+  const ids=scope?under(scope):N().map(n=>n.id),o={desc:opt.desc,av:opt.av,en:opt.en,edit,zoom};
+  const up=data.orgChart.updated_at?new Date(data.orgChart.updated_at).toLocaleString('ja-JP',{dateStyle:'medium',timeStyle:'short'}):'';
+  const missing=edit?data.employees.filter(e=>e.status==='在籍'&&!/家族/.test(e.position||'')&&!N().some(n=>n.emp===e.id)):[];
+  el.innerHTML=`<div id="oc-root">
+  <section class="hpanel oc-wrap${edit?' editing':''}">
+    <div class="head"><div><h1>${esc(d.title||'組織図')}</h1>${d.lead?`<p class="note" style="font-size:13px;margin-top:2px">${esc(d.lead)}</p>`:''}</div>
+      <div class="oc-tools">
+        <label class="muted">範囲 <select class="sc" data-ocs="scope" aria-label="表示する範囲">${scopeOpts(scope)}</select></label>
+        <label class="muted"><input type="checkbox" data-oco="desc" ${opt.desc?'checked':''}> 仕事の説明</label>
+        <label class="muted"><input type="checkbox" data-oco="av" ${opt.av?'checked':''}> アイコン</label>
+        <label class="muted"><input type="checkbox" data-oco="en" ${opt.en?'checked':''}> 英語</label>
+        <span class="oc-zm"><button class="btn" type="button" data-oca="zout" aria-label="小さくする">−</button><span>${Math.round(zoom*100)}%</span><button class="btn" type="button" data-oca="zin" aria-label="大きくする">＋</button></span>
+        <button class="btn" type="button" data-oca="export">出力</button>
+        ${canEd()?`<button class="btn${edit?' primary':''}" type="button" data-oca="edit">${edit?'編集を終える':'編集する'}</button>`:''}
+      </div></div>
+    ${edit?`<div class="oc-editbar"><span>カードや部署の箱をクリックすると、名前・役割・所属・並び順を直せます。直すとすぐ保存されます。</span>
+      <span><button class="btn" type="button" data-oca="addp">＋ 人を追加</button> <button class="btn" type="button" data-oca="addu">＋ 部署を追加</button> <button class="btn" type="button" data-oca="text">文章を直す</button> <button class="btn" type="button" data-oca="hist">変更の履歴</button></span>
+      ${missing.length?`<div class="oc-miss">組織図にまだいない在籍者（${missing.length}名）：${missing.map(e=>esc(empName(e.id))).join('、')}</div>`:''}</div>`:''}
+    ${chartHTML(scope,o)}
+    <p class="note">${up?'最終更新：'+esc(up):''}${d.src?'　元の資料：'+esc(d.src):''}</p>
+  </section>
+  <section class="hpanel"><div class="head"><h2>各部のメインの仕事</h2>${edit?'<button class="btn" type="button" data-oca="text">文章を直す</button>':''}</div>${workHTML(ids,!scope)}</section>
+  <section class="hpanel"><h2>肩書と所属（日本語・英語）</h2>${titleHTML(ids)}<p class="note">兼務のカードは表に入れていません。肩書は、人のカードの「肩書（日本語）」「英語の肩書」で直せます。</p></section>
+  <section class="hpanel"><div class="head"><h2>等級設定</h2>${edit?'<button class="btn" type="button" data-oca="grades">直す</button>':''}</div>${gradeHTML()}</section>
+  </div>`;
+  bind();
+  /* はじめて開いたときは、図が枠に収まる大きさにする（小さくても60%まで）。横にはみ出すときは真ん中を見せる */
+  const oc=el.querySelector('.oc'),z=el.querySelector('.oc-zoom');
+  if(oc&&z&&!zoomSet&&oc.clientWidth){zoomSet=true;const r=oc.clientWidth/z.scrollWidth;
+    if(r<1){zoom=Math.max(.6,ZOOMS.filter(x=>x<=r).pop()||.6);render();return}}
+  if(oc&&oc.scrollWidth>oc.clientWidth)oc.scrollLeft=(oc.scrollWidth-oc.clientWidth)/2;
+}
+function bind(){
+  const r=el.querySelector('#oc-root');if(!r)return;
+  r.onclick=e=>{const a=e.target.closest('[data-oca]');if(a){act(a.dataset.oca);return}
+    const c=e.target.closest('[data-oc]');if(c&&edit)open(c.dataset.oc)};
+  r.onkeydown=e=>{if(e.key!=='Enter'&&e.key!==' ')return;const c=e.target.closest('[data-oc]');if(c&&edit){e.preventDefault();open(c.dataset.oc)}};
+  r.querySelectorAll('[data-oco]').forEach(x=>x.onchange=()=>{opt[x.dataset.oco]=x.checked;render()});
+  const s=r.querySelector('[data-ocs="scope"]');if(s)s.onchange=()=>{scope=s.value;render()};
+}
+function act(a){
+  if(a==='zin'||a==='zout'){const i=ZOOMS.indexOf(zoom);zoom=ZOOMS[Math.max(0,Math.min(ZOOMS.length-1,(i<0?5:i)+(a==='zin'?1:-1)))];render();return}
+  if(a==='edit'){edit=!edit;render();return}
+  if(a==='export'){exportForm();return}
+  if(!canEd())return;
+  if(a==='addp'){add(kids('')[0]?kids('')[0].id:'','p');return}
+  if(a==='addu'){add(kids('')[0]?kids('')[0].id:'','u');return}
+  if(a==='text'){editText();return}
+  if(a==='grades'){editGrades();return}
+  if(a==='hist'){history();return}
+  if(a==='create'){data.orgChart={id:'main',doc:blank()};persist(null);return}
+}
+
+/* ---- 保存（前の形を履歴に残してから、今の形を書く） ---- */
+function change(fn){const prev=clone(D());fn(D());persist(prev)}
+/* 保存は1つずつ順番に。失敗したら、データベースにある形を読み直して画面を合わせる */
+let saving=Promise.resolve();
+function persist(prev){saving=saving.then(()=>persistNow(prev));return saving}
+async function persistNow(prev){
+  const row={id:'main',doc:clone(D()),updated_at:new Date().toISOString(),updated_by:myEmail()};
+  try{
+    if(prev)await q(sb.from('org_chart_history').insert({doc:prev,saved_by:myEmail()}));
+    await q(sb.from('org_chart').upsert(row));
+    data.orgChart.updated_at=row.updated_at;data.orgChart.updated_by=row.updated_by;toast('組織図を保存しました');
+  }catch(e){
+    try{const {data:oc,error}=await sb.from('org_chart').select('*').eq('id','main').maybeSingle();if(error)throw error;data.orgChart=oc||null}
+    catch(x){if(prev)data.orgChart.doc=prev;else data.orgChart=null}
+  }
+  render();
+}
+
+/* ---- カードを直す ---- */
+const val=id=>{const x=document.getElementById(id);return !x?'':x.type==='checkbox'?x.checked:x.value.trim()};
+function empOpts(sel){
+  const es=data.employees.filter(e=>(e.status!=='退職'||e.id===sel)&&!/家族/.test(e.position||'')).sort((a,b)=>String(a.empNo||'zzz').localeCompare(String(b.empNo||'zzz')));
+  return '<option value="">つながない</option>'+(sel&&!es.some(e=>e.id===sel)?`<option value="${esc(sel)}" selected>（つないだ社員が見つかりません）</option>`:'')+es.map(e=>`<option value="${esc(e.id)}" ${e.id===sel?'selected':''}>${esc(empName(e.id))}${e.nameKana&&e.nameKana!==e.nameKanji?'（'+esc(e.nameKana)+'）':''}${e.status!=='在籍'?'・'+esc(e.status):''}</option>`).join('');
+}
+function parentOpts(n){
+  const bad=byId(n.id)?under(n.id):[];
+  return '<option value="">いちばん上</option>'+N().filter(x=>!bad.includes(x.id)).map(x=>`<option value="${esc(x.id)}" ${x.id===n.p?'selected':''}>${esc(x.t==='u'?'［部署］'+path(x).join(' ＞ '):'［人］'+(x.n||'空席')+(x.r?'（'+x.r+'）':''))}</option>`).join('');
+}
+const nameFromEmp=e=>{const k=e.nameKanji||'';return /^[\x20-\x7e]+$/.test(k)?(e.nameKana||k):k};
+function open(id){const n=byId(id);if(!n||!canEd())return;ed={n:clone(n),isNew:false};drawEd()}
+function add(p,t){if(!canEd())return;ed={n:{id:'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),p:p||'',t},isNew:true};drawEd()}
+function drawEd(){
+  const n=ed.n,P=n.t==='p',f=(id,label,v,ph,extra)=>`<div class="field"><label for="${id}">${label}</label><input id="${id}" value="${esc(v||'')}" placeholder="${esc(ph||'')}" ${extra||''}></div>`;
+  const me=byId(n.id),sib=me?N().filter(x=>(x.p||'')===(me.p||'')&&!!x.side===!!me.side):[],si=sib.indexOf(me);
+  modal(`<h3>${ed.isNew?(P?'人を追加':'部署・課を追加'):(P?'人のカードを直す':'部署・課を直す')}</h3>
+  <div class="formgrid">
+  ${P?`${f('oe-n','名前',n.n,'空欄なら「空席」')}
+    <div class="field"><label for="oe-emp">社員情報とつなぐ（アイコンが出ます）</label><select id="oe-emp">${empOpts(n.emp)}</select></div>
+    ${f('oe-nick','呼び名（表で使う）',n.nick,'例：ナム')}
+    ${f('oe-r','役割の帯',n.r,'例：リーダー','list="oe-roles"')}<datalist id="oe-roles">${ORG_ROLES.map(r=>`<option value="${r}">`).join('')}</datalist>
+    <div class="field"><label for="oe-tag">区分</label><select id="oe-tag">${ORG_TAGS.map(t=>`<option value="${t}" ${(n.tag||'')===t?'selected':''}>${t||'なし'}</option>`).join('')}</select></div>
+    ${f('oe-note','補足（カードに小さく出す）',n.note,'例：等級5・空席')}
+    ${f('oe-ja','肩書（日本語）',n.ja,'空欄なら自動：'+jaOf(Object.assign({},n,{ja:''})))}
+    ${f('oe-en','英語の肩書',n.en,'例：Team Leader')}`
+  :`${f('oe-n','部署・課の名前',n.n,'例：総務課')}
+    ${f('oe-sub','補足（名前の下に小さく）',n.sub,'例：代表直轄')}
+    ${f('oe-en','英語の名前',n.en,'例：Sales Department')}
+    ${f('oe-desc','図に出す短い説明',n.desc,'例：新規開拓・企業責任者')}`}
+    <div class="field"><label for="oe-p">上のカード（所属）</label><select id="oe-p">${parentOpts(n)}</select></div>
+  </div>
+  ${P?`<label class="oc-chk"><input type="checkbox" id="oe-ken" ${n.kenmu?'checked':''}> 兼務（ほかの所属が主。点線で表示し、肩書の表には入れない）</label>
+    <label class="oc-chk"><input type="checkbox" id="oe-side" ${n.side?'checked':''}> 上のカードの横に並べる（取締役など）</label>`
+  :`<div class="field" style="margin-top:10px"><label for="oe-work">仕事の説明（「各部のメインの仕事」に出す）</label><textarea id="oe-work" rows="3">${esc(n.work||'')}</textarea></div>`}
+  <div class="modal-actions" style="flex-wrap:wrap">
+    ${ed.isNew?'':`<button class="btn ghost" type="button" onclick="ORG.del()" style="color:#b91c1c">削除</button>
+      <button class="btn ghost" type="button" onclick="ORG.move(-1)" ${si<=0?'disabled':''}>← 左へ</button>
+      <button class="btn ghost" type="button" onclick="ORG.move(1)" ${si<0||si>=sib.length-1?'disabled':''}>右へ →</button>
+      <button class="btn ghost" type="button" onclick="ORG.addUnder('p')">＋ 下に人</button>
+      <button class="btn ghost" type="button" onclick="ORG.addUnder('u')">＋ 下に部署・課</button>`}
+    <span style="flex:1"></span>
+    <button class="btn ghost" type="button" onclick="closeModal()">キャンセル</button>
+    <button class="btn" type="button" onclick="ORG.saveEd()">保存</button>
+  </div>`);
+  const es=document.getElementById('oe-emp');
+  if(es)es.onchange=()=>{const e=empById(es.value),nm=document.getElementById('oe-n');if(!e||!nm)return;const s=nameFromEmp(e);
+    if(!nm.value||(nm.value!==s&&confirm('名前を社員情報の「'+s+'」にしますか？')))nm.value=s};
+}
+function tidy(n){Object.keys(n).forEach(k=>{if(n[k]===''||n[k]===false||n[k]==null)delete n[k]});if(!('p' in n))n.p='';return n}
+function saveEd(){
+  if(!ed)return;const n=ed.n,P=n.t==='p';
+  n.n=val('oe-n');n.p=val('oe-p');n.en=val('oe-en');
+  if(P){n.emp=val('oe-emp');n.nick=val('oe-nick');n.r=val('oe-r');n.tag=val('oe-tag');n.note=val('oe-note');n.ja=val('oe-ja');n.kenmu=val('oe-ken');n.side=val('oe-side')&&!!n.p;
+    const e=n.emp&&empById(n.emp);n.email=e&&/@k-m-t\.jp$/i.test(e.email||'')?e.email.toLowerCase():''}
+  else{n.sub=val('oe-sub');n.desc=val('oe-desc');n.work=val('oe-work');if(!n.n){alert('部署・課の名前を入れてください');return}}
+  tidy(n);const isNew=ed.isNew;
+  change(d=>{if(isNew)d.nodes.push(n);else{const i=d.nodes.findIndex(x=>x.id===n.id);if(i>=0)d.nodes[i]=n}});
+  closeModal();ed=null;
+}
+function move(dir){
+  const me=ed&&byId(ed.n.id);if(!me)return;
+  change(d=>{const sib=d.nodes.filter(x=>(x.p||'')===(me.p||'')&&!!x.side===!!me.side),i=sib.indexOf(me),j=i+dir;if(i<0||j<0||j>=sib.length)return;
+    const a=d.nodes.indexOf(me),b=d.nodes.indexOf(sib[j]);d.nodes[a]=sib[j];d.nodes[b]=me});
+  drawEd();
+}
+function del(){
+  const me=ed&&byId(ed.n.id);if(!me)return;const ids=under(me.id);
+  if(!confirm((me.n||'空席')+' のカードを消します。'+(ids.length>1?'この下の '+(ids.length-1)+' 枚のカードも一緒に消えます。':'')+'\n（「変更の履歴」から元に戻せます）よろしいですか？'))return;
+  change(d=>{d.nodes=d.nodes.filter(x=>!ids.includes(x.id))});closeModal();ed=null;
+}
+function addUnder(t){if(ed&&byId(ed.n.id))add(ed.n.id,t)}
+
+/* ---- 文章・等級を直す ---- */
+function editText(){const d=D(),w=d.work||{};tx={title:d.title||'',lead:d.lead||'',intro:w.intro||'',diffTitle:w.diffTitle||'',diff:(w.diff||[]).map(x=>({h:x.h||'',body:x.body||''}))};drawText()}
+function readText(){if(!tx)return;tx.title=val('ot-title');tx.lead=val('ot-lead');tx.intro=val('ot-intro');tx.diffTitle=val('ot-dt');tx.diff=tx.diff.map((x,i)=>({h:val('ot-h'+i),body:val('ot-b'+i)}))}
+function drawText(){
+  modal(`<h3>組織図の文章を直す</h3>
+  <div class="formgrid"><div class="field"><label for="ot-title">タイトル</label><input id="ot-title" value="${esc(tx.title)}"></div>
+    <div class="field"><label for="ot-lead">タイトルの下の一言</label><input id="ot-lead" value="${esc(tx.lead)}"></div></div>
+  <div class="field" style="margin-top:10px"><label for="ot-intro">「各部のメインの仕事」のはじめの文</label><textarea id="ot-intro" rows="3">${esc(tx.intro)}</textarea></div>
+  <div class="field" style="margin-top:10px"><label for="ot-dt">くらべる欄の見出し</label><input id="ot-dt" value="${esc(tx.diffTitle)}"></div>
+  ${tx.diff.map((x,i)=>`<div class="oc-dbox"><div class="field"><label for="ot-h${i}">欄${i+1}の見出し</label><input id="ot-h${i}" value="${esc(x.h)}"></div>
+    <div class="field" style="margin-top:6px"><label for="ot-b${i}">欄${i+1}の本文（行の頭に「・」で箇条書き）</label><textarea id="ot-b${i}" rows="4">${esc(x.body)}</textarea></div>
+    <button class="btn ghost" type="button" onclick="ORG.txDel(${i})" style="margin-top:6px">この欄を消す</button></div>`).join('')}
+  <button class="btn ghost" type="button" onclick="ORG.txAdd()" style="margin-top:10px">＋ 欄を追加</button>
+  <p class="muted" style="font-size:12px;margin-top:8px">部署・課ごとの仕事の説明は、組織図の部署の箱をクリックして直します。</p>
+  <div class="modal-actions"><button class="btn ghost" type="button" onclick="closeModal()">キャンセル</button><button class="btn" type="button" onclick="ORG.txSave()">保存</button></div>`);
+}
+function txAdd(){readText();tx.diff.push({h:'',body:''});drawText()}
+function txDel(i){readText();tx.diff.splice(i,1);drawText()}
+function txSave(){readText();const t=tx;change(d=>{d.title=t.title;d.lead=t.lead;d.work=Object.assign({},d.work,{intro:t.intro,diffTitle:t.diffTitle,diff:t.diff.filter(x=>x.h||x.body)})});closeModal();tx=null}
+function editGrades(){
+  const g=D().grades||{};
+  modal(`<h3>等級設定を直す</h3>
+  <div class="field"><label for="og-lead">見出しの一言</label><input id="og-lead" value="${esc(g.lead||'')}"></div>
+  <div class="field" style="margin-top:10px"><label for="og-rows">表（1行に1つ。「等級｜名前｜定義」の形）</label><textarea id="og-rows" rows="7">${esc((g.rows||[]).map(r=>[r.g,r.name,r.def].join('｜')).join('\n'))}</textarea></div>
+  <div class="field" style="margin-top:10px"><label for="og-note">表の下の説明</label><textarea id="og-note" rows="4">${esc(g.note||'')}</textarea></div>
+  <div class="modal-actions"><button class="btn ghost" type="button" onclick="closeModal()">キャンセル</button><button class="btn" type="button" onclick="ORG.grSave()">保存</button></div>`);
+}
+function grSave(){
+  const rows=String(val('og-rows')).split(/\n/).map(l=>l.trim()).filter(Boolean).map(l=>{const p=l.split(/[｜|]/);return{g:(p[0]||'').trim(),name:(p[1]||'').trim(),def:p.slice(2).join('｜').trim()}});
+  const lead=val('og-lead'),note=val('og-note');change(d=>{d.grades={lead,rows,note}});closeModal();
+}
+async function history(){
+  let rows=[];try{rows=await q(sb.from('org_chart_history').select('id,saved_at,saved_by,doc').order('saved_at',{ascending:false}).limit(30))||[]}catch(e){return}
+  hist=rows;
+  modal(`<h3>変更の履歴</h3><p class="muted" style="font-size:12.5px">保存するたびに、変える前の形をここに残しています。「この形に戻す」で戻せます（今の形も履歴に残ります）。</p>
+  ${rows.length?`<div style="max-height:50vh;overflow:auto"><table class="oc-tbl"><thead><tr><th>変えた日時</th><th>変えた人</th><th>カード</th><th></th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${esc(new Date(r.saved_at).toLocaleString('ja-JP'))}</td><td>${esc(r.saved_by||'')}</td><td>${((r.doc&&r.doc.nodes)||[]).length}枚</td><td><button class="btn ghost" type="button" onclick="ORG.restore(${i})">この形に戻す</button></td></tr>`).join('')}</tbody></table></div>`:'<p>まだ履歴がありません。</p>'}
+  <div class="modal-actions"><button class="btn ghost" type="button" onclick="closeModal()">閉じる</button></div>`);
+}
+function restore(i){
+  const r=hist&&hist[i];if(!r||!r.doc||!confirm('組織図をこの形に戻します。よろしいですか？'))return;
+  change(d=>{Object.keys(d).forEach(k=>delete d[k]);Object.assign(d,clone(r.doc))});closeModal();
+}
+
+/* ---- 出力（全体か、選んだ部署から下だけ） ---- */
+function exportForm(){
+  modal(`<h3>組織図を出力する</h3>
+  <div class="formgrid">
+    <div class="field"><label for="ox-scope">範囲</label><select id="ox-scope">${scopeOpts(scope)}</select></div>
+    <div class="field"><label for="ox-or">用紙の向き（印刷・PDF）</label><select id="ox-or"><option value="landscape">横</option><option value="portrait">縦</option></select></div>
+  </div>
+  <p class="muted" style="margin:12px 0 2px">入れる内容</p>
+  <div class="oc-chks">
+    <label class="oc-chk"><input type="checkbox" id="ox-chart" checked> 組織図</label>
+    <label class="oc-chk"><input type="checkbox" id="ox-work" checked> 各部のメインの仕事</label>
+    <label class="oc-chk"><input type="checkbox" id="ox-title" checked> 肩書と所属（日本語・英語）</label>
+    <label class="oc-chk"><input type="checkbox" id="ox-grade"> 等級設定</label>
+  </div>
+  <p class="muted" style="margin:12px 0 2px">組織図のカードに入れるもの</p>
+  <div class="oc-chks">
+    <label class="oc-chk"><input type="checkbox" id="ox-desc" ${opt.desc?'checked':''}> 仕事の説明</label>
+    <label class="oc-chk"><input type="checkbox" id="ox-av" ${opt.av?'checked':''}> アイコン</label>
+    <label class="oc-chk"><input type="checkbox" id="ox-en" ${opt.en?'checked':''}> 英語</label>
+  </div>
+  <p class="muted" style="font-size:12px;margin-top:12px">印刷・PDF：新しいタブで開いて印刷の画面を出します（送り先で「PDFに保存」を選ぶとPDFになります）。<br>HTMLで保存：ファイルにして、ブラウザで開いたりメールで送ったりできます。<br>CSV：人の一覧（部署・課・名前・役割・肩書・英語）を、Excelで開ける形で保存します。</p>
+  <div class="modal-actions" style="flex-wrap:wrap"><button class="btn ghost" type="button" onclick="closeModal()">閉じる</button><span style="flex:1"></span>
+    <button class="btn" type="button" onclick="ORG.doExport('csv')">CSV（Excel）</button>
+    <button class="btn" type="button" onclick="ORG.doExport('html')">HTMLで保存</button>
+    <button class="btn" type="button" onclick="ORG.doExport('print')">印刷・PDF</button></div>`);
+}
+function doExport(kind){
+  const d=D();if(!d)return;
+  const sc=val('ox-scope'),top=sc?byId(sc):null,ids=top?under(sc):N().map(n=>n.id);
+  const scName=top?(top.t==='u'?path(top).join(' ＞ '):((top.r||'')+' '+(top.n||'空席'))):'全体';
+  const fname='組織図_'+scName.replace(/[\\/:*?"<>|＞\s]+/g,'_')+'_'+today();
+  if(kind==='csv'){
+    const head=['部署','課','名前','呼び名','役割','区分','兼務','肩書（日本語）','英語','補足'];
+    const rows=N().filter(n=>n.t==='p'&&ids.includes(n.id)).map(n=>{const p=path(n);return[p[0]||'',p.slice(1).join(' '),n.n||'空席',n.nick||'',n.r||'',n.tag||'',n.kenmu?'兼務':'',jaOf(n),n.en||'',n.note||''].map(csvCell).join(',')});
+    download(fname+'.csv','﻿'+head.map(csvCell).join(',')+'\r\n'+rows.join('\r\n'),'text/csv');return;
+  }
+  const o={desc:val('ox-desc'),av:val('ox-av'),en:val('ox-en'),edit:false};
+  const parts=[];
+  if(val('ox-chart'))parts.push(`<section class="oc-sec oc-chartsec">${chartHTML(top?sc:'',o)}</section>`);
+  if(val('ox-work'))parts.push(`<section class="oc-sec"><h2>各部のメインの仕事</h2>${workHTML(ids,!top)}</section>`);
+  if(val('ox-title'))parts.push(`<section class="oc-sec"><h2>肩書と所属（日本語・英語）</h2>${titleHTML(ids)}</section>`);
+  if(val('ox-grade'))parts.push(`<section class="oc-sec"><h2>等級設定</h2>${gradeHTML()}</section>`);
+  if(!parts.length){alert('入れる内容を1つ以上選んでください');return}
+  const or=val('ox-or')==='portrait'?'portrait':'landscape',pagePx=or==='portrait'?690:1020;
+  const html=`<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(d.title||'組織図')}（${esc(scName)}）</title><style>${ORG_CSS}
+@page{size:A4 ${or};margin:10mm}
+body{font-family:"Yu Gothic UI","Yu Gothic","Meiryo","Hiragino Sans",sans-serif;color:#1a2332;margin:0;padding:18px 22px;font-size:13px;line-height:1.6}
+h1{font-size:22px;margin:0;color:#173a5e}h1 small{font-size:14px;color:#2b4d70;font-weight:600}
+.lead{margin:2px 0 6px;color:#2b4d70}
+h2{font-size:16px;margin:0 0 8px;color:#173a5e;border-left:5px solid #2a5d8a;padding-left:8px}
+.oc-sec{margin-top:18px}.oc{overflow:visible}
+.bar{position:fixed;top:8px;right:8px;background:#173a5e;padding:6px 8px;border-radius:8px}
+.bar button{font:inherit;font-size:13px;padding:5px 12px;cursor:pointer}
+.foot{margin-top:18px;font-size:11px;color:#5b687c}
+@media print{.bar{display:none}body{padding:0}.oc-sec{break-inside:avoid}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style></head><body>
+<div class="bar"><button type="button" onclick="window.print()">印刷 / PDF保存</button></div>
+<h1>${esc(d.title||'組織図')}${top?'　<small>'+esc(scName)+'</small>':''}</h1>${d.lead?'<p class="lead">'+esc(d.lead)+'</p>':''}
+${parts.join('\n')}
+<p class="foot">出力日：${today()}　株式会社KMT 人事管理システム</p>
+<script>(function(){var P=${pagePx};function fit(pr){var z=document.querySelector('.oc-zoom');if(!z)return;z.style.zoom=1;var s=z.scrollWidth,a=pr?P:document.documentElement.clientWidth-50;z.style.zoom=s>a?(a/s):1}
+fit(false);window.addEventListener('resize',function(){fit(false)});window.addEventListener('beforeprint',function(){fit(true)});window.addEventListener('afterprint',function(){fit(false)});})();<\/script>
+</body></html>`;
+  if(kind==='html'){download(fname+'.html',html,'text/html');return}
+  const w=window.open('','_blank');
+  if(!w){alert('ポップアップがブロックされました。ブラウザの設定でこのサイトのポップアップを許可してください。');return}
+  w.document.write(html.replace('</body>','<script>window.addEventListener("load",function(){setTimeout(function(){window.print()},300)});<\/script></body>'));
+  w.document.close();
+}
+return {render,open,del,move,addUnder,saveEd,txAdd,txDel,txSave,grSave,restore,doExport};
 })();
 
 boot();
