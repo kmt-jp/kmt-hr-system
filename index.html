@@ -7941,10 +7941,6 @@ const ORG_CSS=`
 .oc-sub{display:block;font-size:10.5px;color:#2b4d70;line-height:1.3}
 .oc-desc{display:block;font-size:10.5px;color:#2b4d70;margin-top:3px;line-height:1.35;border-top:1px solid rgba(18,48,79,.2);padding-top:3px}
 .oc-mem{display:grid;grid-template-columns:repeat(var(--cols),138px);gap:8px}
-.oc .avatar{border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;overflow:hidden}
-.oc .avatar img{width:100%;height:100%;object-fit:cover;display:block}
-.oc .avatar.oc-av{width:24px;height:24px;font-size:10px;margin:0;flex:none;letter-spacing:0}
-.oc .avatar.oc-av.av-emoji{font-size:14px}
 .oc-empty{color:#5b687c;font-size:13px}
 .oc-pre{white-space:pre-wrap;margin:4px 0 0;font-size:13px;line-height:1.7}
 .oc-work{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:10px}
@@ -7974,7 +7970,7 @@ const ORG_CSS=`
 document.head.insertAdjacentHTML('beforeend','<style id="org-css">'+ORG_CSS+'</style>');
 const ORG=(()=>{
 let edit=false,scope='',zoom=1,zoomSet=false,el=null,ed=null,tx=null,hist=null;
-const opt={desc:true,av:true,en:false};
+const opt={desc:true,en:false};
 const ZOOMS=[.5,.6,.7,.8,.9,1,1.1,1.25];
 const blank=()=>({v:1,title:'KMT組織図',lead:'',nodes:[],work:{intro:'',diffTitle:'',diff:[]},grades:{lead:'',rows:[],note:''}});
 const D=()=>(data.orgChart&&data.orgChart.doc)||null;
@@ -7988,7 +7984,6 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 function under(id){const out=[id];for(let i=0;i<out.length;i++)N().forEach(n=>{if(n.p===out[i]&&!out.includes(n.id))out.push(n.id)});return out}
 /* 上にある部署・課の名前（自分が部署なら自分も入る） */
 function path(n){const a=[];let c=n,g=0;while(c&&g++<50){if(c.t==='u')a.unshift(c.n);c=c.p?byId(c.p):null}return a}
-function emailOf(n){const e=n.emp?empById(n.emp):null;return((e&&e.email)||n.email||'').toLowerCase()}
 function kindOf(n){const r=n.r||'';return /代表|取締役/.test(r)?'exec':/部長|室長|統括|マネージャー/.test(r)?'mgr':''}
 function jaOf(n){if(n.ja)return n.ja;return [path(n).join(' '),n.r].filter(Boolean).join(' ')+(n.tag?'（'+n.tag+'）':'')}
 const short=n=>n.nick||n.n||'空席';
@@ -7997,10 +7992,9 @@ const isHead=p=>/部長|室長/.test(p.r||'');
 /* ---- 図 ---- */
 function card(n,o){
   const k=kindOf(n),vac=!n.n,cls=['oc-card',k?'k-'+k:'',vac?'vac':'',n.kenmu?'ken':''].filter(Boolean).join(' ');
-  const av=o.av&&!vac?avatarFor(emailOf(n),n.n,'oc-av'):'';
   const tags=(n.r?`<span class="oc-role">${esc(n.r)}</span>`:'')+(n.tag?`<span class="oc-tag">${esc(n.tag)}</span>`:'')+(n.kenmu?'<span class="oc-tag ken">兼務</span>':'');
   const at=o.edit?` role="button" tabindex="0" data-oc="${esc(n.id)}" title="クリックで直す"`:'';
-  return `<div class="${cls}"${at}><div class="oc-nmrow">${av}<span class="oc-nm">${vac?'空席':esc(n.n)}</span></div>${n.note?`<div class="oc-note">${esc(n.note)}</div>`:''}${o.en&&n.en?`<div class="oc-en">${esc(n.en)}</div>`:''}${tags?`<div class="oc-tags">${tags}</div>`:''}</div>`;
+  return `<div class="${cls}"${at}><div class="oc-nmrow"><span class="oc-nm">${vac?'空席':esc(n.n)}</span></div>${n.note?`<div class="oc-note">${esc(n.note)}</div>`:''}${o.en&&n.en?`<div class="oc-en">${esc(n.en)}</div>`:''}${tags?`<div class="oc-tags">${tags}</div>`:''}</div>`;
 }
 function unit(n,o){
   const at=o.edit?` role="button" tabindex="0" data-oc="${esc(n.id)}" title="クリックで直す"`:'';
@@ -8073,7 +8067,7 @@ function render(target){
     bind();return;
   }
   if(scope&&!byId(scope))scope='';
-  const ids=scope?under(scope):N().map(n=>n.id),o={desc:opt.desc,av:opt.av,en:opt.en,edit,zoom};
+  const ids=scope?under(scope):N().map(n=>n.id),o={desc:opt.desc,en:opt.en,edit,zoom};
   const up=data.orgChart.updated_at?new Date(data.orgChart.updated_at).toLocaleString('ja-JP',{dateStyle:'medium',timeStyle:'short'}):'';
   const missing=edit?data.employees.filter(e=>e.status==='在籍'&&!/家族/.test(e.position||'')&&!N().some(n=>n.emp===e.id)):[];
   el.innerHTML=`<div id="oc-root">
@@ -8082,7 +8076,6 @@ function render(target){
       <div class="oc-tools">
         <label class="muted">範囲 <select class="sc" data-ocs="scope" aria-label="表示する範囲">${scopeOpts(scope)}</select></label>
         <label class="muted"><input type="checkbox" data-oco="desc" ${opt.desc?'checked':''}> 仕事の説明</label>
-        <label class="muted"><input type="checkbox" data-oco="av" ${opt.av?'checked':''}> アイコン</label>
         <label class="muted"><input type="checkbox" data-oco="en" ${opt.en?'checked':''}> 英語</label>
         <span class="oc-zm"><button class="btn" type="button" data-oca="zout" aria-label="小さくする">−</button><span>${Math.round(zoom*100)}%</span><button class="btn" type="button" data-oca="zin" aria-label="大きくする">＋</button></span>
         <button class="btn" type="button" data-oca="export">出力</button>
@@ -8163,7 +8156,7 @@ function drawEd(){
   modal(`<h3>${ed.isNew?(P?'人を追加':'部署・課を追加'):(P?'人のカードを直す':'部署・課を直す')}</h3>
   <div class="formgrid">
   ${P?`${f('oe-n','名前',n.n,'空欄なら「空席」')}
-    <div class="field"><label for="oe-emp">社員情報とつなぐ（アイコンが出ます）</label><select id="oe-emp">${empOpts(n.emp)}</select></div>
+    <div class="field"><label for="oe-emp">社員情報とつなぐ</label><select id="oe-emp">${empOpts(n.emp)}</select></div>
     ${f('oe-nick','呼び名（表で使う）',n.nick,'例：ナム')}
     ${f('oe-r','役割の帯',n.r,'例：リーダー','list="oe-roles"')}<datalist id="oe-roles">${ORG_ROLES.map(r=>`<option value="${r}">`).join('')}</datalist>
     <div class="field"><label for="oe-tag">区分</label><select id="oe-tag">${ORG_TAGS.map(t=>`<option value="${t}" ${(n.tag||'')===t?'selected':''}>${t||'なし'}</option>`).join('')}</select></div>
@@ -8197,8 +8190,7 @@ function tidy(n){Object.keys(n).forEach(k=>{if(n[k]===''||n[k]===false||n[k]==nu
 function saveEd(){
   if(!ed)return;const n=ed.n,P=n.t==='p';
   n.n=val('oe-n');n.p=val('oe-p');n.en=val('oe-en');
-  if(P){n.emp=val('oe-emp');n.nick=val('oe-nick');n.r=val('oe-r');n.tag=val('oe-tag');n.note=val('oe-note');n.ja=val('oe-ja');n.kenmu=val('oe-ken');n.side=val('oe-side')&&!!n.p;
-    const e=n.emp&&empById(n.emp);n.email=e&&/@k-m-t\.jp$/i.test(e.email||'')?e.email.toLowerCase():''}
+  if(P){n.emp=val('oe-emp');n.nick=val('oe-nick');n.r=val('oe-r');n.tag=val('oe-tag');n.note=val('oe-note');n.ja=val('oe-ja');n.kenmu=val('oe-ken');n.side=val('oe-side')&&!!n.p;delete n.email}
   else{n.sub=val('oe-sub');n.desc=val('oe-desc');n.work=val('oe-work');if(!n.n){alert('部署・課の名前を入れてください');return}}
   tidy(n);const isNew=ed.isNew;
   change(d=>{if(isNew)d.nodes.push(n);else{const i=d.nodes.findIndex(x=>x.id===n.id);if(i>=0)d.nodes[i]=n}});
@@ -8277,7 +8269,6 @@ function exportForm(){
   <p class="muted" style="margin:12px 0 2px">組織図のカードに入れるもの</p>
   <div class="oc-chks">
     <label class="oc-chk"><input type="checkbox" id="ox-desc" ${opt.desc?'checked':''}> 仕事の説明</label>
-    <label class="oc-chk"><input type="checkbox" id="ox-av" ${opt.av?'checked':''}> アイコン</label>
     <label class="oc-chk"><input type="checkbox" id="ox-en" ${opt.en?'checked':''}> 英語</label>
   </div>
   <p class="muted" style="font-size:12px;margin-top:12px">印刷・PDF：新しいタブで開いて印刷の画面を出します（送り先で「PDFに保存」を選ぶとPDFになります）。<br>HTMLで保存：ファイルにして、ブラウザで開いたりメールで送ったりできます。<br>CSV：人の一覧（部署・課・名前・役割・肩書・英語）を、Excelで開ける形で保存します。</p>
@@ -8296,7 +8287,7 @@ function doExport(kind){
     const rows=N().filter(n=>n.t==='p'&&ids.includes(n.id)).map(n=>{const p=path(n);return[p[0]||'',p.slice(1).join(' '),n.n||'空席',n.nick||'',n.r||'',n.tag||'',n.kenmu?'兼務':'',jaOf(n),n.en||'',n.note||''].map(csvCell).join(',')});
     download(fname+'.csv','﻿'+head.map(csvCell).join(',')+'\r\n'+rows.join('\r\n'),'text/csv');return;
   }
-  const o={desc:val('ox-desc'),av:val('ox-av'),en:val('ox-en'),edit:false};
+  const o={desc:val('ox-desc'),en:val('ox-en'),edit:false};
   const parts=[];
   if(val('ox-chart'))parts.push(`<section class="oc-sec oc-chartsec">${chartHTML(top?sc:'',o)}</section>`);
   if(val('ox-work'))parts.push(`<section class="oc-sec"><h2>各部のメインの仕事</h2>${workHTML(ids,!top)}</section>`);
