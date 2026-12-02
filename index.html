@@ -1691,7 +1691,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261203.67';
+const APP_VER = 'ver.20261203.68';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -5430,8 +5430,10 @@ function viewEmpDetail(id){
   const myEvals = data.evaluations.filter(v=>v.empId===id).sort((a,b)=>(b.period||'').localeCompare(a.period||''));
   const myKpis = data.kpis.filter(k=>k.empId===id);
   const zd = daysUntil(e.zairyuExpiry);
-  /* 編集できない人（自分の社員情報だけを見る人）には、書類作成・メモ・書類・資産・評価・KPI を出さない（調整中） */
-  const full = canEdit();
+  /* 編集できない人と、自分のページを見ている本人（全体管理を除く）には、
+     書類作成・メモ・スキル・書類チェックリスト・資産・評価・KPI を出さない（調整中） */
+  const own = id===myEmpId() && !canAdmin();
+  const full = canEdit() && !own;
   return `
   <div style="margin-bottom:12px"><button class="btn secondary" onclick="backFromEmp()">← 一覧へ</button></div>
   <div class="panel">
@@ -5517,7 +5519,7 @@ function viewEmpDetail(id){
     </div>
   </div>
 
-  ${!isFamilyRec(e)? `
+  ${full && !isFamilyRec(e)? `
   <div class="panel">
     <h2>🧭 スキル <span class="en">Skill Radar — カテゴリ別平均レベル（5段階）</span></h2>
     ${empHasSkills(e.id)? `
