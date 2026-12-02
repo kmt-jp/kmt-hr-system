@@ -31,31 +31,68 @@
 *{box-sizing:border-box;margin:0;padding:0}
 /* フォントは KMT業務管理システム と同じ指定に合わせている（両システムで見た目を揃えるため） */
 body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);font-size:14px}
-/* ===== 左サイドバー・レイアウト ===== */
-.app{display:flex;min-height:100vh}
-aside#sidebar{width:var(--sb-w);flex-shrink:0;background:var(--sb-bg);border-right:1px solid var(--border);box-shadow:1px 0 0 rgba(11,122,132,.04);
-  position:sticky;top:0;height:100vh;overflow-y:auto;padding:12px 10px 20px;scrollbar-width:thin}
-.app.nologin aside#sidebar,.app.nologin #sbToggle{display:none}
+/* ===== レイアウト：上のバー＋左のサイドバー＋本文 ===== */
+:root{--tb-h:68px;--sb-w:260px;--brand-grad:linear-gradient(150deg,#1e847c,#347ab7)}
+/* 上のバー：左にロゴ、中央寄りにアイコンのメニュー、右に更新とアカウント */
+#topbar{position:sticky;top:0;z-index:45;height:var(--tb-h);background:#fff;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:20px;padding:0 20px}
+body.nologin #topbar{display:none}
+.tb-logo{display:flex;align-items:center;gap:10px;width:calc(var(--sb-w) - 20px);flex-shrink:0;cursor:pointer;background:none;border:0;font:inherit;color:inherit;text-align:left}
+.tb-logo .mark{width:40px;height:40px;border-radius:11px;background:var(--brand-grad);color:#fff;font-weight:900;font-size:13px;
+  letter-spacing:.5px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.tb-logo .nm{line-height:1.2}
+.tb-logo .nm small{display:block;font-size:10px;color:var(--sub);letter-spacing:.08em}
+.tb-logo .nm b{font-size:17px;font-weight:800;color:var(--text);letter-spacing:.02em}
+.tb-nav,.tb-right{display:flex;align-items:stretch;gap:4px}
+.tb-right{margin-left:auto}
+.tb-wrap{position:relative;display:flex}
+.tb-btn{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:76px;padding:6px 8px;
+  background:none;border:0;border-radius:10px;cursor:pointer;color:var(--text);font:inherit}
+.tb-btn:hover,.tb-btn[aria-expanded="true"]{background:var(--accent-soft)}
+.tb-btn.on{color:var(--accent)}
+.tb-btn svg{width:28px;height:28px}
+.tb-btn .lb{font-size:11px;font-weight:700;white-space:nowrap}
+.tb-btn .bd{position:absolute;top:2px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--danger);
+  color:#fff;font-size:11px;font-weight:800;line-height:18px;text-align:center}
+.tb-btn .bd.dot{min-width:10px;width:10px;height:10px;padding:0;top:6px}
+.tb-btn .bd.ok{background:var(--ok)}
+.tb-right .tb-btn{min-width:64px}
+.tb-right .tb-btn svg{width:24px;height:24px}
+.tb-av{width:28px;height:28px;border-radius:50%;background:var(--brand-grad);color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center}
+/* 上のバーから開く小窓 */
+.tb-pop{position:absolute;top:calc(100% + 6px);left:0;z-index:46;width:300px;background:#fff;border:1px solid var(--border);border-radius:12px;
+  box-shadow:0 12px 32px rgba(18,54,61,.16);padding:12px}
+.tb-right .tb-pop{left:auto;right:0}
+.tb-pop .sb-alert,.tb-pop .sb-ann{margin:0;border:0;padding:0}
+.tb-pop .ttl{font-weight:800;font-size:13px;margin-bottom:6px}
+.tb-pop .menu{display:grid;gap:2px;margin-top:8px}
+.tb-pop .menu button{text-align:left;background:none;border:0;padding:8px 10px;border-radius:8px;font:inherit;font-size:13px;color:var(--text);cursor:pointer}
+.tb-pop .menu button:hover{background:var(--accent-soft)}
+#sbToggle{display:none;background:none;border:0;color:var(--accent);font-size:22px;width:38px;height:38px;border-radius:8px;cursor:pointer;flex-shrink:0}
+#sbToggle:hover{background:var(--accent-soft)}
+.app{display:flex;min-height:calc(100vh - var(--tb-h))}
+aside#sidebar{width:var(--sb-w);flex-shrink:0;background:#fff;border-right:1px solid var(--border);
+  position:sticky;top:var(--tb-h);height:calc(100vh - var(--tb-h));overflow-y:auto;padding:0 0 20px;scrollbar-width:thin}
+.app.nologin aside#sidebar{display:none}
 .content{flex:1;min-width:0;display:flex;flex-direction:column}
-main{width:100%;max-width:1280px;margin:0 auto;padding:20px;flex:1}
-/* ブランドカード */
-/* ブランドカードはターコイズ→青のグラデーション。地が濃いので文字は白。 */
-.sb-brand{background:linear-gradient(150deg,#1e847c,#347ab7);border-radius:14px;padding:14px 12px;text-align:center;color:#fff;margin-bottom:10px}
-.sb-brand .logo{background:#fff;border-radius:10px;width:64px;height:64px;margin:0 auto 8px;display:flex;align-items:center;justify-content:center;
-  color:var(--accent);font-weight:900;font-size:20px;letter-spacing:1px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
-.sb-brand h1{font-size:15px;font-weight:800;line-height:1.4}
-.sb-brand .ver{font-size:10px;text-decoration:underline;margin-top:2px;display:inline-block;color:#fff}
-.sb-brand .vercheck{font-size:9px;opacity:.9;color:#fff;margin-top:2px}
-/* ユーザー行 */
-.sb-user{display:flex;align-items:center;gap:6px;font-size:12px;padding:4px 6px;margin-bottom:8px}
-.sb-user .dot{width:8px;height:8px;border-radius:50%;background:#2ecc71;flex-shrink:0}
-.sb-user b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sb-user .st{color:var(--sub);font-size:11px}
-/* マイページボタン */
-.sb-mypage{display:flex;align-items:center;justify-content:center;gap:6px;background:#fff;border:1px solid var(--border);
-  border-radius:999px;padding:8px;font-size:13px;font-weight:800;color:var(--accent);cursor:pointer;width:100%;margin-bottom:10px;
-  box-shadow:0 1px 4px rgba(11,122,132,.12)}
-.sb-mypage:hover{background:var(--accent-soft)}
+main{width:100%;max-width:1280px;margin:0 auto;padding:24px 28px;flex:1}
+/* サイドバー上の自分のカード（ターコイズ→青のグラデーション、下を丸く） */
+.sb-profile{background:var(--brand-grad);color:#fff;text-align:center;padding:30px 16px 38px;border-radius:0 0 50% 50% / 0 0 34px 34px;margin-bottom:22px}
+.sb-profile .av{width:84px;height:84px;margin:0 auto 12px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 2px 10px rgba(0,0,0,.18);overflow:hidden}
+.sb-profile .av .avatar{width:72px;height:72px;font-size:24px;border-radius:50%;margin:0}
+.sb-profile .av .ini{width:72px;height:72px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:900;font-size:24px;
+  display:flex;align-items:center;justify-content:center}
+.sb-profile .nm{font-size:16px;font-weight:800;line-height:1.35;word-break:break-word}
+.sb-profile .id{font-size:11.5px;font-weight:700;opacity:.95;margin-top:3px;word-break:break-all}
+.sb-profile .st{font-size:11px;opacity:.9;margin-top:4px;display:flex;align-items:center;justify-content:center;gap:5px}
+.sb-profile .st i{width:7px;height:7px;border-radius:50%;background:#7ef0b4;display:inline-block}
+.sb-mypage{display:block;margin:14px auto 0;width:160px;background:transparent;border:1.5px solid #fff;border-radius:999px;padding:8px;
+  font:inherit;font-size:13px;font-weight:800;color:#fff;cursor:pointer}
+.sb-mypage:hover{background:rgba(255,255,255,.16)}
+/* 「人事管理」の帯（左端から伸びる丸い帯） */
+.sb-pill{background:var(--brand-grad);color:#fff;font-weight:800;font-size:15px;letter-spacing:.04em;padding:11px 24px 11px 30px;
+  border-radius:0 999px 999px 0;margin:0 24px 14px 0}
 /* アラートカード */
 .sb-alert{background:#fff;border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin-bottom:8px;cursor:pointer;font-size:12px}
 .sb-alert:hover{background:var(--accent-soft)}
@@ -123,7 +160,7 @@ td.goal-cur{outline:2px solid var(--accent);outline-offset:-2px}
 .upd-item.unread{background:var(--accent-soft);border-radius:6px;padding:8px 10px;margin:4px -4px}
 .upd-ver{font-weight:700;color:var(--accent)}
 .upd-more{display:inline-block;margin-top:8px;font-size:12px;color:var(--accent)}
-#updToast{position:fixed;top:16px;right:16px;z-index:80;max-width:340px}
+#updToast{position:fixed;top:calc(var(--tb-h) + 12px);right:16px;z-index:80;max-width:340px}
 .upd-toast{background:#2b1d17;color:#fff;border-radius:12px;padding:14px 16px;
   box-shadow:0 12px 32px rgba(0,0,0,.35);animation:banner-in .3s ease-out;position:relative}
 .upd-toast .x{position:absolute;top:8px;right:10px;background:none;border:none;color:#fff;
@@ -133,7 +170,7 @@ td.goal-cur{outline:2px solid var(--accent);outline-offset:-2px}
 .upd-toast .btn{background:var(--accent);color:#fff;font-size:12px;padding:6px 14px}
 @media(max-width:700px){#updToast{left:12px;right:12px;max-width:none}}
 /* 画面上部の更新バナー（見落とし防止のため大きく出す） */
-.update-banner{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:12px;
+.update-banner{position:sticky;top:calc(var(--tb-h) + 8px);z-index:40;display:flex;align-items:center;gap:12px;
   background:linear-gradient(100deg,#127d5a,#2a9e77);color:#fff;border-radius:10px;
   padding:12px 16px;margin-bottom:14px;cursor:pointer;box-shadow:0 4px 16px rgba(18,125,90,.3);
   animation:banner-in .3s ease-out}
@@ -162,31 +199,39 @@ td.goal-cur{outline:2px solid var(--accent);outline-offset:-2px}
 .ann-item.unread .t{color:var(--text);font-weight:700}
 /* メニューグループ */
 /* グループごとにパステル。--gc＝地の色、--gt＝その上の文字色（JS側で差し替える） */
-.sb-group{margin-bottom:6px;--gc:var(--sb-deep);--gt:var(--sb-on-deep)}
-.sb-group>button{width:100%;display:flex;align-items:center;gap:8px;background:var(--gc);border:none;color:var(--gt);
-  padding:9px 12px;border-radius:9px;cursor:pointer;font-size:13px;font-weight:800}
-.sb-group>button:hover{filter:brightness(.96)}
-.sb-group>button .arrow{font-size:10px;width:12px}
-.sb-group>button .gcnt{margin-left:auto;background:rgba(255,255,255,.65);border-radius:999px;padding:1px 8px;font-size:11px}
-.sb-items{padding:4px 0 2px;margin-left:6px;border-left:2px solid var(--gc)}
-.sb-item{width:100%;display:flex;align-items:center;gap:8px;background:transparent;border:none;text-align:left;
-  padding:8px 10px 8px 12px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600;color:var(--text)}
-.sb-item:hover{background:var(--gc)}
+/* 見出し＝線のアイコン＋太字。区切りは点線。グループの色（--gc 地／--gt 文字）はアイコンと選択中の項目に使う */
+.sb-group{--gc:var(--sb-deep);--gt:var(--sb-on-deep);margin:0 22px 0 26px;padding:6px 0 12px;border-bottom:1px dashed #b9cfd3}
+.sb-group+.sb-group{padding-top:14px}
+.sb-gh{width:100%;display:flex;align-items:center;gap:10px;background:none;border:none;color:var(--text);
+  padding:8px 4px;cursor:pointer;font:inherit;font-size:15px;font-weight:800;text-align:left}
+.sb-gh svg{width:22px;height:22px;flex-shrink:0;color:var(--gt)}
+.sb-gh .tri{margin-left:auto;font-size:10px;color:var(--text)}
+.sb-gh:hover{color:var(--gt)}
+.sb-items{padding:2px 0 0 32px}
+.sb-item{width:100%;display:flex;align-items:center;gap:6px;background:transparent;border:none;text-align:left;
+  padding:7px 10px;border-radius:8px;cursor:pointer;font:inherit;font-size:14px;font-weight:600;color:var(--text)}
+.sb-item:hover{background:var(--gc);color:var(--gt)}
 .sb-item.active{background:var(--gc);color:var(--gt);font-weight:800}
-.sb-item .ic{width:18px;text-align:center}
-.sb-single{margin-bottom:6px}
-.sb-foot{margin-top:10px;text-align:center;display:flex;justify-content:center;gap:8px;align-items:center;flex-wrap:wrap}
+.sb-item .ic{font-size:11px;color:var(--sub);width:14px}
+.sb-item.active .ic{color:var(--gt)}
+.sb-single{--gt:var(--accent);margin:0 22px 0 26px;padding:0 0 10px;border-bottom:1px dashed #b9cfd3}
+.sb-single .sb-gh.active{color:var(--accent)}
+.sb-foot{margin:16px 22px 0 26px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .sb-foot a{color:var(--accent);font-size:12px}
 .sb-foot .sep{color:var(--border);font-size:12px}
-/* モバイル：ハンバーガーで開閉 */
-#sbToggle{display:none;position:fixed;top:10px;left:10px;z-index:60;background:var(--accent);color:#fff;border:none;
-  border-radius:8px;width:38px;height:38px;font-size:18px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+/* 幅が狭いとき：サイドバーは☰で開閉、上のバーは文字を隠す */
+@media(max-width:1100px){.tb-btn .lb{display:none}.tb-btn{min-width:48px}.tb-right .tb-btn{min-width:44px}.tb-logo{width:auto}}
 @media(max-width:860px){
   #sbToggle{display:block}
-  aside#sidebar{position:fixed;left:0;top:0;z-index:55;transform:translateX(-105%);transition:transform .2s;box-shadow:4px 0 20px rgba(0,0,0,.15)}
+  #topbar{gap:8px;padding:0 10px}
+  .tb-logo .nm small{display:none}.tb-logo .nm b{font-size:14px}
+  aside#sidebar{position:fixed;left:0;top:var(--tb-h);z-index:44;transform:translateX(-105%);transition:transform .2s;box-shadow:4px 0 20px rgba(0,0,0,.15)}
   aside#sidebar.open{transform:translateX(0)}
-  main{padding:56px 12px 20px}
+  main{padding:16px 12px 20px}
+  .tb-pop{position:fixed;top:calc(var(--tb-h) + 4px);left:8px;right:8px;width:auto}
+  .tb-right .tb-pop{left:8px;right:8px}
 }
+@media(max-width:520px){.tb-logo .nm{display:none}}
 .panel{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:18px;margin-bottom:16px}
 .panel h2{font-size:16px;margin-bottom:12px;display:flex;align-items:center;gap:8px}
 .panel h2 .en{font-size:11px;color:var(--sub);font-weight:400}
@@ -489,12 +534,12 @@ footer{text-align:center;color:var(--sub);font-size:11px;padding:16px}
 .login-msg{font-size:12px;margin-top:10px;color:var(--danger)}
 .login-msg.ok{color:var(--ok)}
 @media(max-width:700px){.formgrid{grid-template-columns:1fr}}
-@media print{aside#sidebar,#sbToggle,.toolbar,button{display:none!important}}
+@media print{aside#sidebar,#topbar,.toolbar,button{display:none!important}}
 </style>
 </head>
-<body>
-<button id="sbToggle" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
-<div class="app" id="app">
+<body class="nologin">
+<header id="topbar"></header>
+<div class="app nologin" id="app">
   <aside id="sidebar"></aside>
   <div class="content">
     <main id="main"><div class="login-wrap"><div class="muted">読み込み中…</div></div></main>
@@ -1136,7 +1181,9 @@ async function autoSeed(){
 }
 function hideSidebar(){
   document.getElementById('sidebar').innerHTML='';
+  document.getElementById('topbar').innerHTML='';
   document.getElementById('app').classList.add('nologin');
+  document.body.classList.add('nologin');
 }
 function showLogin(msg, ok){
   hideSidebar();
@@ -1532,26 +1579,48 @@ function annCardHtml(){
   </div>`;
 }
 
-/* ===== サイドバー（白×ターコイズ・メニューはパステル・グループ折りたたみ式） ===== */
-const APP_VER = 'ver.20261203.61';
+/* ===== 上のバー＋サイドバー（白×ターコイズ。グループの色はパステル） ===== */
+/* 線のアイコン（stroke＝文字色）。上のバーとサイドバーの見出しで使う */
+const ICON = {
+  home:'<path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-6h4v6"/>',
+  alert:'<path d="M5 5h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-4 3v-3H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M12 8.5v4"/><path d="M12 14.6v.1"/>',
+  ann:'<path d="M5 5h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-4 3v-3H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M8 9.5h8"/><path d="M8 12.5h5"/>',
+  company:'<path d="M4 20V6l7-2v16"/><path d="M11 9h8v11"/><path d="M3 20h18"/><path d="M7 8h1M7 11h1M7 14h1M14 12h2M14 15h2"/>',
+  update:'<path d="M19 12a7 7 0 1 1-2.1-5"/><path d="M19 4v4h-4"/>',
+  people:'<circle cx="9" cy="8" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9" r="2.3"/><path d="M15.5 14.2A4.5 4.5 0 0 1 21 18.5"/>',
+  star:'<path d="M12 4l2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 16.4l-4.8 2.5.9-5.4-3.9-3.8 5.4-.8z"/>',
+  doc:'<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M10 12h5M10 15h5M10 18h3"/>',
+  chart:'<path d="M4 20h16"/><path d="M7 16v-5M12 16V7M17 16v-8"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/>',
+};
+const ic = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]||''}</svg>`;
+let tbOpen = null;   /* 上のバーで開いている小窓（alert / ann / ver / me） */
+function tbToggle(k){ tbOpen = (tbOpen===k ? null : k); renderNav(); }
+document.addEventListener('click', e=>{
+  if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
+});
+document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
+const APP_VER = 'ver.20261203.62';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
-  {key:'jinzai', label:'社員管理',   tone:'pink',  items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
-  {key:'hyoka',  label:'評価制度',   tone:'pink',  items:[['evals','評価管理'],['skills','スキル管理'],['selfing','SELFing'],['mental','こころの健康']]},
-  {key:'romu',   label:'労務・書類', tone:'lilac', items:[['docs','労務・書類管理'],['licenses','許可証管理'],['welfare','福利厚生'],['guide','手続きガイド']]},
-  {key:'keiei',  label:'経営管理',   tone:'mint',  items:[['geppo','GLT月報'],['kpi','KPI管理'],['assets','資産管理']]},
-  {key:'system', label:'設定',       tone:'sky',   items:[['users','ユーザー管理'],['data','データ管理']]},
+  {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
+  {key:'hyoka',  label:'評価制度',   tone:'pink',  icon:'star',   items:[['evals','評価管理'],['skills','スキル管理'],['selfing','SELFing'],['mental','こころの健康']]},
+  {key:'romu',   label:'労務・書類', tone:'lilac', icon:'doc',    items:[['docs','労務・書類管理'],['licenses','許可証管理'],['welfare','福利厚生'],['guide','手続きガイド']]},
+  {key:'keiei',  label:'経営管理',   tone:'mint',  icon:'chart',  items:[['geppo','GLT月報'],['kpi','KPI管理'],['assets','資産管理']]},
+  {key:'system', label:'設定',       tone:'sky',   icon:'gear',   items:[['users','ユーザー管理'],['data','データ管理']]},
 ];
 const CIRC='①②③④⑤⑥⑦⑧⑨⑩';
 let sbOpen = {jinzai:true, hyoka:true, romu:true, keiei:true, system:false};
 function toggleGroup(k){ sbOpen[k]=!sbOpen[k]; renderNav(); }
 function goMyPage(){
+  tbOpen = null;
   const id = myEmpId();
   if(id){ openEmp(id); } else { go('dashboard'); }
   document.getElementById('sidebar').classList.remove('open');
 }
 function renderNav(){
   document.getElementById('app').classList.remove('nologin');
+  document.body.classList.remove('nologin');
   const u = myUser()||{};
   const uname = u.name || (myEmail().split('@')[0]) || '';
   /* アラート集計（権限に応じて自分の担当分のみ） */
@@ -1568,9 +1637,8 @@ function renderNav(){
     if(!items.length) return '';
     const open = sbOpen[g.key]; gno++;
     return `<div class="sb-group" style="--gc:var(--g-${g.tone});--gt:var(--g-${g.tone}-t)">
-      <button onclick="toggleGroup('${g.key}')">
-        <span class="arrow">${open?'▼':'▶'}</span>${gno}. ${esc(g.label)}
-        <span class="gcnt">${items.length}</span>
+      <button class="sb-gh" onclick="toggleGroup('${g.key}')" aria-expanded="${open}">
+        ${ic(g.icon)}<span>${gno}. ${esc(g.label)}</span><span class="tri">${open?'▲':'▼'}</span>
       </button>
       ${open? `<div class="sb-items">${items.map(([k,l],i)=>`
         <button class="sb-item ${view===k?'active':''}" onclick="go('${k}')">
@@ -1578,36 +1646,69 @@ function renderNav(){
     </div>`;
   }).join('');
 
+  /* 自分の顔（社員情報にあればそのアバター、なければ名前の頭文字） */
+  const me = data.employees.find(e=>e.id===myEmpId());
+  const avHtml = me ? avatarOf(me) : `<div class="ini">${esc((uname||'?').replace(/\s/g,'').slice(0,2).toUpperCase())}</div>`;
+  const meName = me ? (me.nameKanji || me.nameRoma || uname) : uname;
+  const unread = myRank()>=1 ? annUnread().length : 0;
+  const verTime = verCheckedAt ? verCheckedAt.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'}) : '';
+  const tbBtn = (k, icon, label, badge, onclick, on) => `
+    <button type="button" class="tb-btn ${on?'on':''}" onclick="${onclick}" ${onclick.startsWith('tbToggle')?`aria-expanded="${tbOpen===k}" aria-haspopup="true"`:''}>
+      ${icon}${badge||''}<span class="lb">${label}</span></button>`;
+  const cnt = (n, cls) => n ? `<span class="bd ${cls||''}">${n>99?'99+':n}</span>` : '';
+
+  document.getElementById('topbar').innerHTML = `
+    <button id="sbToggle" type="button" aria-label="メニューを開く" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
+    <button type="button" class="tb-logo" onclick="go('dashboard')" title="ダッシュボードへ">
+      <span class="mark">KMT</span><span class="nm"><small>KMT HUMAN RESOURCES</small><b>人事管理システム</b></span>
+    </button>
+    <nav class="tb-nav" aria-label="よく使うもの">
+      ${tbBtn('home', ic('home'), 'ダッシュボード', '', "go('dashboard')", view==='dashboard')}
+      ${myRank()>=1? `<div class="tb-wrap">${tbBtn('alert', ic('alert'), alertTitle, cnt(red+yel, red?'':'ok'), "tbToggle('alert')")}
+        ${tbOpen==='alert'? `<div class="tb-pop">
+          <div class="sb-alert" onclick="tbOpen=null;go('dashboard')">
+            <div class="row"><b>${alertTitle}</b><span class="cnt ${red?'':'z'}">${red+yel}</span></div>
+            <div class="sub-row"><span><span style="color:#d64545">●</span> 要対応</span><span>${red}</span></div>
+            <div class="sub-row"><span><span style="color:#d9a400">●</span> 注意（90日以内など）</span><span>${yel}</span></div>
+          </div>
+          <div class="menu"><button type="button" onclick="tbOpen=null;go('dashboard')">ダッシュボードで見る →</button></div>
+        </div>`:''}</div>`:''}
+      ${myRank()>=1? `<div class="tb-wrap">${tbBtn('ann', ic('ann'), 'アナウンス', cnt(unread), "tbToggle('ann')")}
+        ${tbOpen==='ann'? `<div class="tb-pop">${annCardHtml()}</div>`:''}</div>`:''}
+      ${navAllowed('company')? tbBtn('company', ic('company'), '企業情報', '', "go('company')", view==='company'):''}
+    </nav>
+    <div class="tb-right">
+      <div class="tb-wrap">${tbBtn('ver', ic('update'), newVerAvailable?'更新あり':'バージョン', newVerAvailable?'<span class="bd dot"></span>':'', "tbToggle('ver')")}
+        ${tbOpen==='ver'? `<div class="tb-pop">
+          <div class="ttl">KMT 人事管理システム</div>
+          <div class="muted">いまのバージョン：${APP_VER}<br>${verTime? '更新の確認 '+verTime+' ✓' : '更新を自動で確認します'}</div>
+          ${newVerAvailable? `<div class="sb-update" style="margin-top:8px" onclick="applyUpdate()"><b>新しいバージョンがあります</b><div>${esc(newVerAvailable)} ・ クリックで更新</div></div>`:''}
+          <div class="menu"><button type="button" onclick="checkAppVersion(true)">更新があるか確認する</button></div>
+        </div>`:''}</div>
+      <div class="tb-wrap">${tbBtn('me', `<span class="tb-av">${esc((uname||'?').replace(/\s/g,'').slice(0,2).toUpperCase())}</span>`, 'アカウント', '', "tbToggle('me')")}
+        ${tbOpen==='me'? `<div class="tb-pop">
+          <div class="ttl">${esc(meName)}（${esc(myRole())}）</div>
+          <div class="muted" style="word-break:break-all">${esc(myEmail())}</div>
+          <div class="menu">
+            <button type="button" onclick="goMyPage()">マイページ</button>
+            <button type="button" onclick="tbOpen=null;openPasswordChange()">パスワード変更</button>
+            <button type="button" onclick="tbOpen=null;logout()">ログアウト</button>
+          </div>
+        </div>`:''}</div>
+    </div>`;
+
   document.getElementById('sidebar').innerHTML = `
-    <div class="sb-brand">
-      <div class="logo">KMT</div>
-      <h1>KMT 人事管理システム</h1>
-      <a class="ver" href="javascript:checkAppVersion(true)" title="クリックで更新の有無を確認します">${APP_VER}</a>
-      <div class="vercheck">${verCheckedAt
-        ? '更新確認 '+verCheckedAt.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})+' ✓'
-        : '更新を自動確認します'}</div>
+    <div class="sb-profile">
+      <div class="av">${avHtml}</div>
+      <div class="nm">${esc(meName)}</div>
+      <div class="id">ID：${esc(myEmail())}</div>
+      <div class="st"><i></i>${esc(myRole())}・アクティブ</div>
+      <button class="sb-mypage" onclick="goMyPage()">マイページ</button>
     </div>
-    <div class="sb-user">
-      <span class="dot"></span><b title="${esc(myEmail())}">${esc(uname)}（${esc(myRole())}）</b><span class="st">アクティブ</span>
-    </div>
-    <button class="sb-mypage" onclick="goMyPage()">マイページ</button>
-    ${myRank()>=1? `
-    <div class="sb-alert" onclick="go('dashboard')">
-      <div class="row"><b>${alertTitle}</b><span class="cnt ${red?'':'z'}">${red+yel}</span></div>
-      <div class="sub-row"><span><span style="color:#d64545">●</span> 要対応</span><span>${red}</span></div>
-      <div class="sub-row"><span><span style="color:#d9a400">●</span> 注意（90日以内など）</span><span>${yel}</span></div>
-    </div>`:''}
-    ${newVerAvailable? `
-    <div class="sb-update" onclick="applyUpdate()" title="クリックで再読み込みします">
-      <b>新しいバージョンがあります</b>
-      <div>${esc(newVerAvailable)} ・ クリックで更新</div>
-    </div>`:''}
-    ${myRank()>=1? annCardHtml() : ''}
+    <div class="sb-pill">人事管理</div>
     <div class="sb-single">
-      ${navAllowed('company')? `<button class="sb-item ${view==='company'?'active':''}" onclick="go('company')">
-        企業情報</button>`:''}
-      <button class="sb-item ${view==='dashboard'?'active':''}" onclick="go('dashboard')">
-        ダッシュボード</button>
+      ${navAllowed('company')? `<button class="sb-gh ${view==='company'?'active':''}" onclick="go('company')">${ic('company')}<span>企業情報</span></button>`:''}
+      <button class="sb-gh ${view==='dashboard'?'active':''}" onclick="go('dashboard')">${ic('home')}<span>ダッシュボード</span></button>
     </div>
     ${groups}
     <div class="sb-foot">
@@ -1618,6 +1719,7 @@ function renderNav(){
 }
 function go(v){
   if(!navAllowed(v)){ toast('このタブを表示する権限がありません', true); return; }
+  tbOpen=null;
   view=v; if(v!=='employees') currentEmpId=null; render(); window.scrollTo(0,0);
   document.getElementById('sidebar').classList.remove('open');
 }
