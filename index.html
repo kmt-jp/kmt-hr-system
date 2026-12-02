@@ -234,6 +234,9 @@ td.goal-cur{outline:2px solid var(--accent);outline-offset:-2px}
 .sb-item.active{background:var(--gc);color:var(--gt);font-weight:800}
 .sb-item .ic{font-size:11px;color:var(--sub);width:14px}
 .sb-item.active .ic{color:var(--gt)}
+.sb-item.sb-lock{color:var(--sub);cursor:default}
+.sb-item.sb-lock:hover{background:transparent;color:var(--sub)}
+.sb-item .soon{margin-left:auto;font-size:10px;font-weight:700;color:var(--sub);background:#eef3f4;border-radius:999px;padding:0 7px;white-space:nowrap}
 .sb-single{--gt:var(--accent);margin:0 22px 0 26px;padding:0 0 10px;border-bottom:1px dashed #b9cfd3}
 .sb-single .sb-gh.active{color:var(--accent)}
 .sb-foot{margin:16px 22px 0 26px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -1693,7 +1696,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261203.69';
+const APP_VER = 'ver.20261203.70';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -1727,9 +1730,13 @@ function renderNav(){
   let gno = 0;
   const groups = NAV_GROUPS.map(g=>{
     const items = g.items.filter(([k])=>navAllowed(k) && menuOn(k));
+    /* 管理者には、まだ開けない項目も「準備中」として名前だけ見せる（押しても開かない）。
+       権限レベルでそもそも使えない項目（ユーザー管理など）は出さない */
+    const rankOk = ([k])=>{ const it=NAV.find(n=>n[0]===k); return it && myRank()>=it[2]; };
+    const shown = myRank()>=2 ? g.items.filter(rankOk) : items;
     /* 見出しは出し、中身がまだ公開されていないグループは「準備中」にする
        （権限レベルでそもそも使えないグループ＝設定など、は出さない） */
-    if(!items.length){
+    if(!shown.length || (!items.length && myRank()<2)){
       if(!g.items.some(([k])=>{ const it=NAV.find(n=>n[0]===k); return it && myRank()>=it[2]; })) return '';
       gno++;
       return `<div class="sb-group" style="--gc:var(--g-${g.tone});--gt:var(--g-${g.tone}-t)">
@@ -1738,11 +1745,13 @@ function renderNav(){
     const open = sbOpen[g.key]; gno++;
     return `<div class="sb-group" style="--gc:var(--g-${g.tone});--gt:var(--g-${g.tone}-t)">
       <button class="sb-gh" onclick="toggleGroup('${g.key}')" aria-expanded="${open}">
-        ${ic(g.icon)}<span>${gno}. ${esc(g.label)}</span><span class="tri">${open?'▲':'▼'}</span>
+        ${ic(g.icon)}<span>${gno}. ${esc(g.label)}</span>${items.length?'':'<span class="soon">準備中</span>'}<span class="tri">${open?'▲':'▼'}</span>
       </button>
-      ${open? `<div class="sb-items">${items.map(([k,l],i)=>`
+      ${open? `<div class="sb-items">${shown.map(([k,l],i)=>items.some(x=>x[0]===k)? `
         <button class="sb-item ${view===k?'active':''}" onclick="go('${k}')">
-          <span class="ic">${CIRC[i]||''}</span>${esc(l)}</button>`).join('')}</div>`:''}
+          <span class="ic">${CIRC[i]||''}</span>${esc(l)}</button>` : `
+        <div class="sb-item sb-lock" aria-disabled="true" title="まだ開けません（準備中）">
+          <span class="ic">${CIRC[i]||''}</span>${esc(l)}<span class="soon">準備中</span></div>`).join('')}</div>`:''}
     </div>`;
   }).join('');
 
