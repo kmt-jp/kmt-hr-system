@@ -78,9 +78,13 @@ aside#sidebar{width:var(--sb-w);flex-shrink:0;background:#fff;border-right:1px s
 main{width:100%;max-width:1280px;margin:0 auto;padding:24px 28px;flex:1}
 /* サイドバー上の自分のカード（ターコイズ→青のグラデーション、下を丸く） */
 .sb-profile{background:var(--brand-grad);color:#fff;text-align:center;padding:30px 16px 38px;border-radius:0 0 50% 50% / 0 0 34px 34px;margin-bottom:22px}
-.sb-profile .av{width:84px;height:84px;margin:0 auto 12px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;
-  box-shadow:0 2px 10px rgba(0,0,0,.18);overflow:hidden}
+.sb-profile .av{position:relative;width:84px;height:84px;margin:0 auto 12px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 2px 10px rgba(0,0,0,.18);border:0;padding:0;cursor:pointer}
 .sb-profile .av .avatar{width:72px;height:72px;font-size:24px;border-radius:50%;margin:0}
+.sb-profile .av .avatar.av-emoji{font-size:38px}
+.sb-profile .av .pen{position:absolute;right:-2px;bottom:-2px;width:26px;height:26px;border-radius:50%;background:#fff;color:var(--accent);
+  font-size:13px;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.sb-profile .av:hover .pen{background:var(--accent-soft)}
 .sb-profile .av .ini{width:72px;height:72px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:900;font-size:24px;
   display:flex;align-items:center;justify-content:center}
 .sb-profile .nm{font-size:16px;font-weight:800;line-height:1.35;word-break:break-word}
@@ -436,6 +440,29 @@ button.btn.ghost{background:#fff;color:var(--sub);border:1px solid var(--border)
 .avatar{width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 8px;color:#fff;font-weight:800;font-size:22px;letter-spacing:.5px}
 .avatar.sm{width:34px;height:34px;font-size:13px;margin:0}
 .avatar.lg{width:80px;height:80px;font-size:28px}
+/* アイコン：絵文字・写真 */
+.avatar.av-photo{background:#fff;overflow:hidden}
+.avatar.av-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.avatar.av-emoji{font-size:34px;letter-spacing:0}
+.avatar.sm.av-emoji{font-size:19px}
+.avatar.lg.av-emoji{font-size:44px}
+.avatar.tbsz{width:28px;height:28px;font-size:11px;margin:0}
+.avatar.tbsz.av-emoji{font-size:17px}
+/* アイコンを変える画面 */
+.av-edit{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap}
+.av-prev{text-align:center;min-width:110px}
+.av-prev .avatar{margin:0 auto}
+.av-tabs{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:10px}
+.av-tabs button{font:inherit;font-size:13px;padding:6px 16px;border:0;background:#fff;color:var(--sub);cursor:pointer}
+.av-tabs button[aria-pressed="true"]{background:var(--accent);color:#fff;font-weight:700}
+.av-sws{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.av-sw{width:30px;height:30px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px var(--border);cursor:pointer}
+.av-sw.on{box-shadow:0 0 0 2px var(--text)}
+.av-emo{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:4px;margin-top:6px;max-height:210px;overflow:auto}
+.av-emo button{font-size:22px;height:40px;border:1px solid transparent;border-radius:8px;background:#fff;cursor:pointer}
+.av-emo button:hover{background:var(--accent-soft)}
+.av-emo button.on{border-color:var(--accent);background:var(--accent-soft)}
+.av-change{font:inherit;font-size:12px;color:var(--accent);background:none;border:0;cursor:pointer;text-decoration:underline;padding:0}
 .tcard .tname{font-weight:700;font-size:13px;line-height:1.3;word-break:break-word}
 .tcard .troma{font-size:10px;color:var(--sub);word-break:break-word}
 .tcard .tmeta{font-size:11px;color:var(--sub);margin-top:6px;line-height:1.5}
@@ -990,6 +1017,12 @@ async function loadAll(){
   try{
     const {data:ci} = await sb.from('company_info').select('*').eq('id',1).maybeSingle();
     if(ci) data.company = {name:ci.name||'', corporateNo:ci.corporate_no||'', empInsOfficeNo:ci.emp_ins_office_no||'', updatedAt:ci.updated_at, updatedBy:ci.updated_by||''};
+  }catch(err){}
+  /* 各ユーザーのアイコン（色・絵文字・写真）。メールアドレスで引く。読めなくても他の画面は動かす */
+  data.avatars = {};
+  try{
+    const {data:av} = await sb.from('user_avatars').select('*');
+    (av||[]).forEach(r=>{ data.avatars[(r.email||'').toLowerCase()] = r; });
   }catch(err){}
   data.skillDefs = skdefs;
   data.empSkills = {};
@@ -1600,7 +1633,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261203.63';
+const APP_VER = 'ver.20261203.64';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -1648,8 +1681,9 @@ function renderNav(){
 
   /* 自分の顔（社員情報にあればそのアバター、なければ名前の頭文字） */
   const me = data.employees.find(e=>e.id===myEmpId());
-  const avHtml = me ? avatarOf(me) : `<div class="ini">${esc((uname||'?').replace(/\s/g,'').slice(0,2).toUpperCase())}</div>`;
   const meName = me ? (me.nameKanji || me.nameRoma || uname) : uname;
+  const meIni  = me ? (me.nameRoma || me.nameKanji || uname) : uname;
+  const avHtml = avatarFor(myEmail(), meIni, '', AV_SELF_COLOR);
   const unread = myRank()>=1 ? annUnread().length : 0;
   const verTime = verCheckedAt ? verCheckedAt.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'}) : '';
   const tbBtn = (k, icon, label, badge, onclick, on) => `
@@ -1685,12 +1719,13 @@ function renderNav(){
           ${newVerAvailable? `<div class="sb-update" style="margin-top:8px" onclick="applyUpdate()"><b>新しいバージョンがあります</b><div>${esc(newVerAvailable)} ・ クリックで更新</div></div>`:''}
           <div class="menu"><button type="button" onclick="checkAppVersion(true)">更新があるか確認する</button></div>
         </div>`:''}</div>
-      <div class="tb-wrap">${tbBtn('me', `<span class="tb-av">${esc((uname||'?').replace(/\s/g,'').slice(0,2).toUpperCase())}</span>`, 'アカウント', '', "tbToggle('me')")}
+      <div class="tb-wrap">${tbBtn('me', avatarFor(myEmail(), meIni, 'tbsz', AV_SELF_COLOR), 'アカウント', '', "tbToggle('me')")}
         ${tbOpen==='me'? `<div class="tb-pop">
           <div class="ttl">${esc(meName)}（${esc(myRole())}）</div>
           <div class="muted" style="word-break:break-all">${esc(myEmail())}</div>
           <div class="menu">
             <button type="button" onclick="goMyPage()">マイページ</button>
+            <button type="button" onclick="openAvatarForm(myEmail(), avMeName())">アイコンを変える</button>
             <button type="button" onclick="tbOpen=null;openPasswordChange()">パスワード変更</button>
             <button type="button" onclick="tbOpen=null;logout()">ログアウト</button>
           </div>
@@ -1699,7 +1734,7 @@ function renderNav(){
 
   document.getElementById('sidebar').innerHTML = `
     <div class="sb-profile">
-      <div class="av">${avHtml}</div>
+      <button type="button" class="av" onclick="openAvatarForm(myEmail(), avMeName())" title="アイコンを変える" aria-label="アイコンを変える">${avHtml}<span class="pen" aria-hidden="true">✎</span></button>
       <div class="nm">${esc(meName)}</div>
       <div class="id">ID：${esc(myEmail())}</div>
       <div class="st"><i></i>${esc(myRole())}・アクティブ</div>
@@ -2328,8 +2363,10 @@ function mhSummaryHtml(){
 /* アバターの色。人を見分けるために「あえて」色相を散らしている
    （テーマ色に揃えると全員同じ色になり判別できないため） */
 const AVATAR_COLORS = ['#c2410c','#127d5a','#956712','#7c3aed','#0e7490','#a8324a','#4d7c0f','#3f4d8a'];
-function avatarOf(e, cls){
-  const src = (e.nameRoma||e.nameKanji||'?').trim();
+/* アイコンの描画。av＝user_avatars の1行（無ければ名前の頭文字＋名前から決めた色）。
+   defColor を渡すと、設定が無いときの色をそれにする（サイドバーの自分のアイコンなど） */
+function avatarView(av, name, cls, defColor){
+  const src = (name||'?').trim();
   const parts = src.split(/\s+/);
   let ini;
   if(/^[\x20-\x7e]+$/.test(src)){ // ローマ字 → 先頭2語の頭文字
@@ -2338,8 +2375,100 @@ function avatarOf(e, cls){
     ini = src.replace(/\s/g,'').slice(0,2); // 漢字・かな → 先頭2文字
   }
   let h=0; for(const ch of src) h=(h*31+ch.charCodeAt(0))>>>0;
-  const col = AVATAR_COLORS[h % AVATAR_COLORS.length];
-  return `<div class="avatar ${cls||''}" style="background:${col}">${esc(ini)}</div>`;
+  const okCol = c => /^#[0-9a-f]{6}$/i.test(c||'') ? c : '';
+  const col = okCol(av&&av.color) || okCol(defColor) || AVATAR_COLORS[h % AVATAR_COLORS.length];
+  cls = cls||'';
+  if(av && av.kind==='photo' && /^data:image\/(jpeg|png|webp);base64,/.test(av.photo||''))
+    return `<div class="avatar ${cls} av-photo"><img src="${av.photo}" alt=""></div>`;
+  if(av && av.kind==='emoji' && av.emoji)
+    return `<div class="avatar ${cls} av-emoji" style="background:${col}">${esc(av.emoji)}</div>`;
+  return `<div class="avatar ${cls}" style="background:${col}">${esc(ini)}</div>`;
+}
+function avatarFor(email, name, cls, defColor){
+  return avatarView((data.avatars||{})[(email||'').toLowerCase()], name, cls, defColor);
+}
+function avatarOf(e, cls){ return avatarFor(e.email, e.nameRoma||e.nameKanji, cls); }
+
+/* ---- アイコンを変える（本人か、管理者以上） ---- */
+const AV_SELF_COLOR = '#19b9ee';   /* 自分のアイコンの既定（鮮やかな水色） */
+const AV_COLORS = ['#19b9ee','#0b7a84','#35a098','#5293cc','#2b6aa5','#3f4d8a','#7c3aed','#a83a68','#be4058','#c2410c','#956712','#4d7c0f','#127d5a','#52747d'];
+const AV_EMOJI = ['😀','😊','😎','🤓','🥳','🤗','😺','🐶','🐱','🐼','🐨','🦊','🐯','🐰','🐻','🐧','🐣','🦁','🌸','🌻','🌷','🍀','🌈','⭐','🌙','☀️','🍎','🍙','🍜','☕','⚽','🏸','🎵','🎨','📚','💼','💡','✈️','🚀','🏠','❤️','💎','🌏','🗻','🌴','🍣','🎓','🏢'];
+let avEdit = null;
+function avMeName(){
+  const me = data.employees.find(e=>e.id===myEmpId());
+  return me ? (me.nameRoma||me.nameKanji) : ((myUser()||{}).name || myEmail().split('@')[0]);
+}
+function canEditAvatar(email){ return !!email && ((email||'').toLowerCase()===myEmail() || myRank()>=2); }
+function openAvatarForm(email, name){
+  email = (email||'').toLowerCase();
+  if(!canEditAvatar(email)){ toast('このアイコンを変える権限がありません', true); return; }
+  tbOpen = null;
+  const cur = (data.avatars||{})[email] || {};
+  const isMe = email===myEmail();
+  avEdit = {email, name:name||email, kind:cur.kind||'color', color:cur.color||(isMe?AV_SELF_COLOR:''), emoji:cur.emoji||'', photo:cur.photo||'', has:!!cur.email};
+  avDraw();
+}
+function avDraw(){
+  const a = avEdit; if(!a) return;
+  const sw = (c, on) => `<button type="button" class="av-sw ${on?'on':''}" style="background:${c}" onclick="avEdit.color='${c}';avDraw()" aria-label="色 ${c}"></button>`;
+  const colors = AV_COLORS.map(c=>sw(c, a.color===c)).join('');
+  let body = '';
+  if(a.kind==='color'){
+    body = `<p class="muted">背景の色を選びます。文字は名前の頭文字です。</p><div class="av-sws">${colors}</div>`;
+  }else if(a.kind==='emoji'){
+    body = `<p class="muted">絵文字を選びます（下の欄に好きな絵文字を入れてもかまいません）。</p>
+      <div class="av-emo">${AV_EMOJI.map(x=>`<button type="button" class="${a.emoji===x?'on':''}" onclick="avEdit.emoji='${x}';avDraw()">${x}</button>`).join('')}</div>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><label class="muted">自分で入れる</label>
+        <input id="avEmoIn" value="${esc(a.emoji)}" maxlength="8" style="width:90px;padding:6px 8px;border:1px solid var(--border);border-radius:7px;font-size:18px"
+          oninput="avEdit.emoji=this.value.trim();document.getElementById('avPrev').innerHTML=avatarView(avEdit,avEdit.name,'lg')"></div>
+      <p class="muted" style="margin-top:10px">背景の色</p><div class="av-sws">${colors}</div>`;
+  }else{
+    body = `<p class="muted">写真を選ぶと、真ん中を正方形に切り抜いて小さくして保存します。</p>
+      <input type="file" accept="image/*" onchange="avPickPhoto(this.files[0])" style="margin-top:6px">
+      ${a.photo? '':'<p class="muted" style="margin-top:6px">まだ写真が選ばれていません。</p>'}`;
+  }
+  const tab = (k,l) => `<button type="button" aria-pressed="${a.kind===k}" onclick="avEdit.kind='${k}';avDraw()">${l}</button>`;
+  modal(`<h3>アイコンを変える</h3>
+    <div class="av-edit">
+      <div class="av-prev"><div id="avPrev">${avatarView(a, a.name, 'lg')}</div><div class="muted" style="margin-top:6px">${esc(a.name)}</div></div>
+      <div style="flex:1;min-width:0">
+        <div class="av-tabs">${tab('color','色')}${tab('emoji','絵文字')}${tab('photo','写真')}</div>
+        ${body}
+      </div>
+    </div>
+    <div class="modal-actions">
+      ${a.has? '<button class="btn ghost" onclick="avReset()">元に戻す</button>':''}
+      <span style="flex:1"></span>
+      <button class="btn ghost" onclick="closeModal()">キャンセル</button>
+      <button class="btn" onclick="avSave()">保存</button>
+    </div>`);
+}
+function avPickPhoto(file){
+  if(!file) return;
+  const img = new Image(), url = URL.createObjectURL(file);
+  img.onload = ()=>{
+    const S = 192, c = document.createElement('canvas'); c.width = c.height = S;
+    const m = Math.min(img.width, img.height);
+    c.getContext('2d').drawImage(img, (img.width-m)/2, (img.height-m)/2, m, m, 0, 0, S, S);
+    URL.revokeObjectURL(url);
+    avEdit.photo = c.toDataURL('image/jpeg', 0.85); avEdit.kind = 'photo'; avDraw();
+  };
+  img.onerror = ()=>{ URL.revokeObjectURL(url); toast('この写真は読み込めませんでした', true); };
+  img.src = url;
+}
+async function avSave(){
+  const a = avEdit; if(!a) return;
+  if(a.kind==='emoji' && !a.emoji){ toast('絵文字を選んでください', true); return; }
+  if(a.kind==='photo' && !a.photo){ toast('写真を選んでください', true); return; }
+  const row = {email:a.email, kind:a.kind, color:a.color||null, emoji:a.kind==='emoji'?a.emoji:null,
+    photo:a.kind==='photo'?a.photo:null, updated_at:new Date().toISOString(), updated_by:myEmail()};
+  try{ await q(sb.from('user_avatars').upsert(row)); }catch(e){ return; }
+  data.avatars[a.email] = row; avEdit = null; closeModal(); render(); toast('アイコンを変えました');
+}
+async function avReset(){
+  const a = avEdit; if(!a) return;
+  try{ await q(sb.from('user_avatars').delete().eq('email', a.email)); }catch(e){ return; }
+  delete data.avatars[a.email]; avEdit = null; closeModal(); render(); toast('アイコンを元に戻しました');
 }
 function isFamilyRec(e){ return (e.position||'')==='家族（社員外）'; }
 
@@ -5237,8 +5366,12 @@ function viewEmpDetail(id){
   const myKpis = data.kpis.filter(k=>k.empId===id);
   const zd = daysUntil(e.zairyuExpiry);
   return `
+  <div style="margin-bottom:12px"><button class="btn secondary" onclick="backFromEmp()">← 一覧へ</button></div>
   <div class="panel">
     <div class="detail-head">
+      <div style="display:flex;gap:14px;align-items:center">
+        <div style="text-align:center">${avatarOf(e,'lg')}
+          ${canEditAvatar(e.email)? `<button type="button" class="av-change" onclick="openAvatarForm('${esc(e.email)}','${esc((e.nameRoma||e.nameKanji||'').replace(/'/g,''))}')">アイコンを変える</button>`:''}</div>
       <div>
         <h2>${esc(e.nameKanji||e.nameRoma)} <span class="en">${esc(e.nameRoma||'')}</span></h2>
         <div class="tag-row" style="margin-top:6px">
@@ -5250,8 +5383,8 @@ function viewEmpDetail(id){
           ${e.socialIns?'<span class="badge b-gray">社保加入</span>':''}
         </div>
       </div>
+      </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        <button class="btn secondary" onclick="backFromEmp()">← 一覧へ</button>
         <select id="docSelect" style="padding:7px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px">
           ${Object.entries(PRINT_DOCS).map(([k,d])=>`<option value="${k}">${d.title}</option>`).join('')}
         </select>
