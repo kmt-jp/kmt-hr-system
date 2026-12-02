@@ -1533,7 +1533,7 @@ function annCardHtml(){
 }
 
 /* ===== サイドバー（白×ターコイズ・メニューはパステル・グループ折りたたみ式） ===== */
-const APP_VER = 'ver.20261202.58';
+const APP_VER = 'ver.20261202.59';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -6879,7 +6879,7 @@ const SHEET_KEYS=['submitted','published','seikaIn','mix','companies','workers',
 const GRADE_OPTS=['','1','2','3','4M','4S','5','現地','アルバイト'];
 const GCODE=g=>g==='現地'?'L':g==='アルバイト'?'P':(g||'2');
 const GORDER=['5','4M','4S','3','2','1','L','P'];
-let S={m:{},viewer:'admin',sel:null,tab:'seika',stab:'self',rmode:'group',page:'list',phase:1,period:'',pid:null,pleg:null};
+let S={m:{},viewer:'admin',sel:null,tab:'seika',stab:'self',rmode:'group',page:'list',phase:1,period:'',pid:null,pleg:null,ltab:'sum',lcat:'all'};
 let VIEWERS=[];const snap={};
 const leadName=m=>!m.lead?'未設定':m.lead==='代表'?'代表':empName(m.lead);
 const STAFF=()=>Object.values(S.m).filter(x=>x.kind==='staff'&&['1','2','3'].includes(x.grade)).map(x=>x.name);
@@ -7121,7 +7121,7 @@ function renderPerson(){
     if(b.dataset.k==='lg'){S.pleg=p;render();return}
     S.pleg=null;if(p!==S.period){flush();S.period=p;build();S.sel=id;shell()}render();
     const d=document.getElementById('detail');if(d)d.scrollIntoView({block:'start'})}));
-  if(S.pleg){S['lp-'+id]=S.pleg;tabLegacy(id,app.querySelector('#plegbody'),inT?S.m[id]:null);const sel=app.querySelector('#lp-sel');if(sel)sel.closest('.addrow').querySelector('label').style.display=sel.style.display='none'}
+  if(S.pleg){S['lp-'+id]=S.pleg;tabLegacy(id,app.querySelector('#plegbody'),inT?S.m[id]:null)}
   else if(inT)renderDetail();
 }
 
@@ -7333,29 +7333,47 @@ function tabLegacy(id,b,m){
     const ob=oldAvg(hit,'boss'),os=oldAvg(hit,'self'),nb=m&&m.boss[it]!=null&&m.boss[it]!==''?+m.boss[it]:null,base=ob!=null?oldToNew(ob):os!=null?oldToNew(os):null,d=nb!=null&&base!=null?nb-base:null;
     return `<tr><td><span class="ino">${n+1}</span>${esc(it)}</td><td class="muted" style="font-size:12px">${hit.length?hit.map(i=>esc(i.q)).join('<br>'):'前のシートに近い項目なし'}</td>
       <td class="n">${fx(os)}</td><td class="n">${fx(ob)}</td><td class="n"><b>${fx(base)}</b></td>${m?`<td class="n">${nb==null?'—':nb}</td><td class="n">${d==null?'':d>0?'<span class="diff-up">+'+f1(d)+'</span>':d<0?'<span class="diff-down">'+f1(d)+'</span>':'0'}</td>`:''}</tr>`}).join('');
+  const CIRC='①②③④⑤⑥⑦⑧⑨⑩';
+  const cats=[];its.forEach(i=>{if(i.cat&&!cats.includes(i.cat))cats.push(i.cat)});
+  if(S.lcat!=='all'&&!cats.includes(S.lcat))S.lcat='all';
+  const numOf=new Map(its.map((i,n)=>[i,n+1]));
+  const shown=S.lcat==='all'?its:its.filter(i=>i.cat===S.lcat);
   let cat='';
-  const full=its.map((i,n)=>{const head=i.cat&&i.cat!==cat?(cat=i.cat,`<tr><th colspan="${team?5:4}">${esc(i.cat)}</th></tr>`):'';
-    return head+`<tr><td>${esc(i.q)}${i.ep?`<div class="idesc">${esc(i.ep)}</div>`:''}</td><td class="n">${fx(i.self)}</td>${team?`<td class="n">${fx(i.team)}</td>`:''}<td class="n">${fx(i.boss)}</td><td class="n">${fx(oldToNew(i.boss!=null?i.boss:null))}</td></tr>`}).join('');
-  const txt=(t,body)=>body?`<div class="box" style="margin-top:12px"><b>${t}</b><div class="epread" style="margin-top:6px">${esc(body)}</div></div>`:'';
+  const full=shown.map(i=>{const head=S.lcat==='all'&&i.cat&&i.cat!==cat?(cat=i.cat,`<tr><th colspan="${team?5:4}">${cats.indexOf(i.cat)+1}. ${esc(i.cat)}</th></tr>`):'';
+    return head+`<tr><td class="item"><div class="iname"><span class="ino">${numOf.get(i)}</span>${esc(i.q)}</div>${i.ep?`<details style="margin-top:4px"><summary class="muted">本人のエピソードを見る</summary><div class="epread" style="margin-top:6px">${esc(i.ep)}</div></details>`:''}</td><td class="n">${fx(i.self)}</td>${team?`<td class="n">${fx(i.team)}</td>`:''}<td class="n">${fx(i.boss)}</td><td class="n">${fx(oldToNew(i.boss!=null?i.boss:null))}</td></tr>`}).join('');
+  const catAvg=cats.map((c,k)=>{const l=its.filter(i=>i.cat===c);return `<tr><td>${k+1}. ${esc(c)}</td><td class="n">${l.length}問</td><td class="n">${fx(oldAvg(l,'self'))}</td>${team?`<td class="n">${fx(oldAvg(l,'team'))}</td>`:''}<td class="n">${fx(oldAvg(l,'boss'))}</td></tr>`}).join('');
+  const box=body=>`<div class="box" style="margin-top:12px"><div class="epread">${esc(body)}</div></div>`;
   const parts=o=>o&&o.parts?o.parts.filter(p=>p.body).map(p=>(p.title?'【'+p.title+'】\n':'')+p.body).join('\n\n'):'';
   const hr=sh.hearing&&Object.keys(sh.hearing).length?Object.entries(sh.hearing).filter(([k])=>k!=='氏名'&&k!=='面談日').map(([k,v])=>'【'+k+'】'+v).join('\n'):'';
+  const raise=sh.raise&&(sh.raise.amount||sh.raise.reason)?((sh.raise.amount?'希望額：'+sh.raise.amount+'\n\n':'')+(sh.raise.reason||'')):'';
+  const goals=parts(sh.goals),review=parts(sh.review);
+  const T=[['sum','まとめ']].concat(m?[['cmp','今の項目と比べる']]:[]).concat([['full','前のシートの項目（'+its.length+'問）']])
+    .concat(raise?[['raise','昇給希望']]:[]).concat(goals?[['goals','目標シート']]:[]).concat(review?[['review','振り返り']]:[]).concat(hr?[['hear','個人面談ヒアリング']]:[]);
+  if(!T.some(t=>t[0]===S.ltab))S.ltab='sum';
+  const body={
+    sum:()=>`<div class="warnline" style="background:var(--soft);color:var(--fg)">前のシートは点の付け方が違います（0〜5点、<b>3＝メンバーの見本</b>、2＝行動できている）。今は<b>3＝期待どおり</b>なので、比べるときは前の点に1を足した「今の基準の目安」を使います（5が上限）。この換算は目安です。</div>
+      <div class="cards">${card('前の自己評価の平均',a.self)}${team?card('前のチーム評価の平均',a.team):''}${card('前の上司評価の平均',a.boss)}${m?`<div class="card"><span>今の行動点（管理者の評価）</span><b>${fx(koudou(m).a)}</b><small>${esc(S.period)}</small></div>`:''}</div>
+      <h3>分類ごとの平均</h3>
+      <div class="tw"><table><thead><tr><th>分類</th><th class="n">質問の数</th><th class="n">自己</th>${team?'<th class="n">チーム</th>':''}<th class="n">上司</th></tr></thead><tbody>${catAvg}</tbody></table></div>
+      <p class="note">元のファイル：${esc(sh.file||'')}</p>`,
+    cmp:()=>`<div class="tw" style="margin-top:10px"><table><thead><tr><th>今の項目</th><th>前のシートで近い質問</th><th class="n">前・自己</th><th class="n">前・上司</th><th class="n">目安</th><th class="n">今・管理者</th><th class="n">差</th></tr></thead><tbody>${cmp}</tbody></table></div>
+      <p class="note">「目安」は前の上司評価（無いときは自己評価）に1を足した点です。差＝今の管理者の評価−目安。前のシートに近い質問がない項目（記録・アラート対応、届出など）は比べられません。</p>`,
+    full:()=>`<div class="seg" role="group" aria-label="分類" style="margin-top:10px;flex-wrap:wrap"><button type="button" data-lcat="all" aria-pressed="${S.lcat==='all'}">全部</button>${cats.map((c,k)=>`<button type="button" data-lcat="${esc(c)}" aria-pressed="${S.lcat===c}">${k+1}. ${esc(c)}</button>`).join('')}</div>
+      <div class="tw" style="margin-top:10px"><table><thead><tr><th>質問</th><th class="n">自己</th>${team?'<th class="n">チーム</th>':''}<th class="n">上司</th><th class="n">目安</th></tr></thead><tbody>${full}</tbody></table></div>`,
+    raise:()=>box(raise),
+    goals:()=>`<p class="muted" style="margin:10px 0 0">${esc(sh.goals&&sh.goals.date||'')}</p>`+box(goals),
+    review:()=>`<p class="muted" style="margin:10px 0 0">${esc(sh.review&&sh.review.date||'')}</p>`+box(review),
+    hear:()=>box(hr)}[S.ltab];
   b.innerHTML=`
-  <div class="addrow" style="margin-top:10px"><label class="muted" for="lp-sel">期</label><select class="sc" id="lp-sel">${L.map(v=>`<option ${v.period===S[key]?'selected':''}>${esc(v.period)}</option>`).join('')}</select>
+  <div class="addrow" style="margin-top:10px">${b.id==='plegbody'?'':`<label class="muted" for="lp-sel">期</label><select class="sc" id="lp-sel">${L.map(v=>`<option ${v.period===S[key]?'selected':''}>${esc(v.period)}</option>`).join('')}</select>`}
     <span class="muted">前の形のシート（${esc(sh.label||'')}）。見るだけです。${sh.note?esc(sh.note):''}</span></div>
-  <div class="warnline" style="background:var(--soft);color:var(--fg)">前のシートは点の付け方が違います（0〜5点、<b>3＝メンバーの見本</b>、2＝行動できている）。今は<b>3＝期待どおり</b>なので、比べるときは前の点に1を足した「今の基準の目安」を使います（5が上限）。この換算は目安です。</div>
-  <div class="cards">${card('前の自己評価の平均',a.self)}${team?card('前のチーム評価の平均',a.team):''}${card('前の上司評価の平均',a.boss)}${m?`<div class="card"><span>今の行動点（管理者の評価）</span><b>${fx(koudou(m).a)}</b><small>${esc(S.period)}</small></div>`:''}</div>
-  ${m?`<h3>今の項目と比べる</h3>
-  <div class="tw"><table><thead><tr><th>今の項目</th><th>前のシートで近い質問</th><th class="n">前・自己</th><th class="n">前・上司</th><th class="n">目安</th><th class="n">今・管理者</th><th class="n">差</th></tr></thead><tbody>${cmp}</tbody></table></div>
-  <p class="note">「目安」は前の上司評価（無いときは自己評価）に1を足した点です。差＝今の管理者の評価−目安。前のシートに近い質問がない項目（記録・アラート対応、届出など）は比べられません。</p>`:''}
-  <h3>前のシートの全項目</h3>
-  <div class="tw"><table><thead><tr><th>質問</th><th class="n">自己</th>${team?'<th class="n">チーム</th>':''}<th class="n">上司</th><th class="n">目安</th></tr></thead><tbody>${full}</tbody></table></div>
-  ${txt('昇給希望',sh.raise&&(sh.raise.amount||sh.raise.reason)?((sh.raise.amount?'希望額：'+sh.raise.amount+'\n':'')+(sh.raise.reason||'')):'')}
-  ${txt('目標シート'+(sh.goals&&sh.goals.date?'（'+sh.goals.date+'）':''),parts(sh.goals))}
-  ${txt('振り返り'+(sh.review&&sh.review.date?'（'+sh.review.date+'）':''),parts(sh.review))}
-  ${txt('個人面談ヒアリング',hr)}
-  <p class="note">元のファイル：${esc(sh.file||'')}</p>`;
-  b.querySelector('#lp-sel').addEventListener('change',e=>{S[key]=e.target.value;tabLegacy(id,b,m)});
+  <div class="tabs" role="tablist">${T.map(([k,l],n)=>`<button class="tab" role="tab" type="button" data-ltab="${k}" aria-selected="${S.ltab===k}">${CIRC[n]} ${l}</button>`).join('')}</div>
+  ${body()}`;
+  const ls=b.querySelector('#lp-sel');if(ls)ls.addEventListener('change',e=>{S[key]=e.target.value;tabLegacy(id,b,m)});
+  b.querySelectorAll('[data-ltab]').forEach(x=>x.addEventListener('click',()=>{S.ltab=x.dataset.ltab;tabLegacy(id,b,m)}));
+  b.querySelectorAll('[data-lcat]').forEach(x=>x.addEventListener('click',()=>{S.lcat=x.dataset.lcat;tabLegacy(id,b,m)}));
 }
+
 
 /* ---------- グラフ ---------- */
 function grpAvg(m,src){
