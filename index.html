@@ -7941,6 +7941,32 @@ const ORG_CSS=`
 .oc-sub{display:block;font-size:10.5px;color:#2b4d70;line-height:1.3}
 .oc-desc{display:block;font-size:10.5px;color:#2b4d70;margin-top:3px;line-height:1.35;border-top:1px solid rgba(18,48,79,.2);padding-top:3px}
 .oc-mem{display:grid;grid-template-columns:repeat(var(--cols),138px);gap:8px}
+.oc.dept{--oc-line:#9a9fa8}
+.oc.dept li>.oc-panel{flex:1}
+.oc-pbox{background:#fff;border:1.5px solid #9a9fa8;border-radius:8px;padding:5px 18px;text-align:center;min-width:130px;color:#1f242e;box-sizing:border-box}
+.oc-pbox .r{display:block;font-size:11px;color:#5f6673;line-height:1.4;white-space:nowrap}
+.oc-pbox b{display:block;font-size:14px;line-height:1.4}
+.oc-pbox.vac b{color:#5f6673;font-weight:600}
+.oc-panel{box-sizing:border-box;border-radius:10px;padding:10px 10px 12px;text-align:center;color:#1f242e}
+.oc-panel.big{width:300px;background:#f1f5fc;border:1.5px solid #3b6fd4}
+.oc-panel.plain{width:170px;background:#fff;border:1.5px solid #b8bcc4}
+.oc-panel.sub{width:280px;padding:0;background:none}
+.oc-panel.sub .oc-sbox{margin-top:0}
+.oc-pt{font-size:15.5px;font-weight:700;line-height:1.4}
+.oc-ps{font-size:11.5px;color:#5f6673}
+.oc-ph{font-size:12.5px;color:#5f6673;margin-top:3px}
+.oc-panel.plain .oc-ph{color:#1f242e;font-weight:700;font-size:13px;margin-top:8px}
+.oc-sbox{background:#e8e8ea;border-radius:8px;padding:8px 10px;margin-top:8px;text-align:center}
+.oc-sbox b{font-size:13.5px;display:block}
+.oc-sbox .oc-sbox{background:#f6f6f7}
+.oc-ml{font-size:12.5px;line-height:1.55;margin-top:2px}
+.oc-pd{font-size:11.5px;color:#5f6673;margin-top:3px;line-height:1.45}
+.oc-panel .oc-en{margin-top:1px}
+.editing .oc-nmx[data-oc],.editing .oc-pbox{cursor:pointer;border-radius:3px}
+.editing .oc-nmx[data-oc]:hover,.editing .oc-pbox:hover,.editing .oc-nmx[data-oc]:focus-visible,.editing .oc-pbox:focus-visible{outline:2px solid #f5b400;outline-offset:1px}
+.oc-seg{display:inline-flex;border:1px solid #c9d6e3;border-radius:8px;overflow:hidden}
+.oc-seg button{font:inherit;font-size:12.5px;padding:5px 11px;border:0;background:#fff;color:#5b687c;cursor:pointer}
+.oc-seg button[aria-pressed="true"]{background:#0b7a84;color:#fff;font-weight:700}
 .oc-empty{color:#5b687c;font-size:13px}
 .oc-pre{white-space:pre-wrap;margin:4px 0 0;font-size:13px;line-height:1.7}
 .oc-work{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:10px}
@@ -7969,7 +7995,8 @@ const ORG_CSS=`
 `;
 document.head.insertAdjacentHTML('beforeend','<style id="org-css">'+ORG_CSS+'</style>');
 const ORG=(()=>{
-let edit=false,scope='',zoom=1,zoomSet=false,el=null,ed=null,tx=null,hist=null;
+let edit=false,scope='',mode='person',zoom=1,zoomSet=false,el=null,ed=null,tx=null,hist=null;
+const MODES={person:'1人ずつ',dept:'部署ごと（PPTの形）'};
 const opt={desc:true,en:false};
 const ZOOMS=[.5,.6,.7,.8,.9,1,1.1,1.25];
 const blank=()=>({v:1,title:'KMT組織図',lead:'',nodes:[],work:{intro:'',diffTitle:'',diff:[]},grades:{lead:'',rows:[],note:''}});
@@ -8009,18 +8036,50 @@ function li(n,o,g){
   const br=ch.filter(c=>!mem.includes(c));
   return `<li>${head}${mem.length?`<span class="oc-v"></span><div class="oc-mem" style="--cols:${mem.length>1?2:1}">${mem.map(m=>card(m,o)).join('')}</div>`:''}${br.length?(mem.length?'<span class="oc-v"></span>':'')+`<ul>${br.map(c=>li(c,o,g)).join('')}</ul>`:''}</li>`;
 }
+/* ---- 部署ごとの形（PPTと同じ）：部署を1つの箱にまとめ、中に課と名前を並べる ---- */
+/* 部署の中の人（部長・室長を除く）を「ふつうの人」と「区分ごと（現地スタッフ：…）」に分ける */
+function memParts(u){
+  const main=[],grp={};
+  kids(u.id).filter(c=>c.t==='p'&&!isHead(c)).forEach(p=>{if(!p.tag||p.tag==='現地')main.push(p);else(grp[p.tag]=grp[p.tag]||[]).push(p)});
+  return [{label:'',items:main},...Object.entries(grp).map(([k,v])=>({label:k,items:v}))].filter(x=>x.items.length);
+}
+const editAt=(n,o)=>o.edit?` role="button" tabindex="0" data-oc="${esc(n.id)}" title="クリックで直す"`:'';
+function nmx(p,o){return `<span class="oc-nmx"${editAt(p,o)}>${esc(short(p))}${p.r?'（'+esc(p.r)+'）':''}</span>`}
+function sbox(s,o,g){
+  if((g=(g||0)+1)>20)return '';
+  const heads=kids(s.id).filter(c=>c.t==='p'&&isHead(c));
+  return `<div class="oc-sbox"><b class="oc-nmx"${editAt(s,o)}>${esc(s.n)}</b>${o.en&&s.en?`<span class="oc-en">${esc(s.en)}</span>`:''}
+    ${heads.map(p=>`<div class="oc-ml">${esc(p.r)}　<span class="oc-nmx"${editAt(p,o)}>${esc(short(p))}</span></div>`).join('')}
+    ${memParts(s).map(x=>`<div class="oc-ml">${x.label?esc(x.label)+'：':''}${x.items.map(p=>nmx(p,o)).join('・')}</div>`).join('')}
+    ${o.desc&&s.desc?`<div class="oc-pd">${esc(s.desc)}</div>`:''}${kids(s.id).filter(c=>c.t==='u').map(c=>sbox(c,o,g)).join('')}</div>`;
+}
+function panel(u,o){
+  const subs=kids(u.id).filter(c=>c.t==='u'),heads=kids(u.id).filter(c=>c.t==='p'&&isHead(c)),top=path(u).length===1;
+  if(!top&&!subs.length)return `<div class="oc-panel sub">${sbox(u,o)}</div>`;
+  return `<div class="oc-panel ${subs.length?'big':'plain'}"><div class="oc-pt"><span class="oc-nmx"${editAt(u,o)}>${esc(u.n)}</span></div>
+    ${u.sub?`<div class="oc-ps">${esc(u.sub)}</div>`:''}${o.en&&u.en?`<span class="oc-en">${esc(u.en)}</span>`:''}
+    ${heads.map(p=>`<div class="oc-ph">${esc(p.r)}　<span class="oc-nmx"${editAt(p,o)}>${esc(short(p))}</span></div>`).join('')}
+    ${subs.length?'':memParts(u).map(x=>`<div class="oc-ml">${x.label?esc(x.label)+'：':''}${x.items.map(p=>nmx(p,o)).join('・')}</div>`).join('')}
+    ${!subs.length&&o.desc&&u.desc?`<div class="oc-pd">${esc(u.desc)}</div>`:''}${subs.map(s=>sbox(s,o)).join('')}</div>`;
+}
+function pbox(n,o){
+  return `<div class="oc-pbox${n.n?'':' vac'}"${editAt(n,o)}>${n.r?`<span class="r">${esc(n.r)}</span>`:''}<b>${n.n?esc(n.n):'空席'}</b>${n.note?`<span class="r">${esc(n.note)}</span>`:''}${o.en&&n.en?`<span class="oc-en">${esc(n.en)}</span>`:''}</div>`;
+}
+function li2(n,o,g){
+  if((g=(g||0)+1)>40)return '';
+  if(n.t==='u')return `<li>${panel(n,o)}</li>`;
+  const ch=kids(n.id);
+  return `<li><div class="oc-row">${pbox(n,o)}${sides(n.id).map(s=>'<span class="oc-h"></span>'+pbox(s,o)).join('')}</div>${ch.length?`<ul>${ch.map(c=>li2(c,o,g)).join('')}</ul>`:''}</li>`;
+}
+/* o.mode：'person'＝1人ずつのカード／'dept'＝部署ごと（PPTの形） */
 function chartHTML(sc,o){
-  const top=sc&&byId(sc)?[byId(sc)]:kids('');
-  return top.length?`<div class="oc"><div class="oc-zoom"${o.zoom&&o.zoom!==1?` style="zoom:${o.zoom}"`:''}><ul>${top.map(n=>li(n,o)).join('')}</ul></div></div>`:'<p class="oc-empty">まだカードがありません。</p>';
+  const top=sc&&byId(sc)?[byId(sc)]:kids(''),dept=o.mode==='dept',fn=dept?li2:li;
+  return top.length?`<div class="oc${dept?' dept':''}"><div class="oc-zoom"${o.zoom&&o.zoom!==1?` style="zoom:${o.zoom}"`:''}><ul>${top.map(n=>fn(n,o)).join('')}</ul></div></div>`:'<p class="oc-empty">まだカードがありません。</p>';
 }
 
 /* ---- 各部のメインの仕事 ---- */
 function memLine(u){
-  const main=[],grp={};
-  kids(u.id).filter(c=>c.t==='p'&&!isHead(c)).forEach(p=>{
-    const nm=short(p)+(p.r?'（'+p.r+'）':'')+(p.tag==='現地'?'（現地）':'');
-    if(!p.tag||p.tag==='現地')main.push(nm);else(grp[p.tag]=grp[p.tag]||[]).push(nm)});
-  return [main.join('・'),...Object.entries(grp).map(([k,v])=>k+'：'+v.join('・'))].filter(Boolean);
+  return memParts(u).map(x=>(x.label?x.label+'：':'')+x.items.map(p=>short(p)+(p.r?'（'+p.r+'）':'')+(p.tag==='現地'?'（現地）':'')).join('・'));
 }
 function workHTML(ids,full){
   const w=(D()&&D().work)||{},has=id=>ids.includes(id);
@@ -8067,13 +8126,14 @@ function render(target){
     bind();return;
   }
   if(scope&&!byId(scope))scope='';
-  const ids=scope?under(scope):N().map(n=>n.id),o={desc:opt.desc,en:opt.en,edit,zoom};
+  const ids=scope?under(scope):N().map(n=>n.id),o={desc:opt.desc,en:opt.en,edit,zoom,mode};
   const up=data.orgChart.updated_at?new Date(data.orgChart.updated_at).toLocaleString('ja-JP',{dateStyle:'medium',timeStyle:'short'}):'';
   const missing=edit?data.employees.filter(e=>e.status==='在籍'&&!/家族/.test(e.position||'')&&!N().some(n=>n.emp===e.id)):[];
   el.innerHTML=`<div id="oc-root">
   <section class="hpanel oc-wrap${edit?' editing':''}">
     <div class="head"><div><h1>${esc(d.title||'組織図')}</h1>${d.lead?`<p class="note" style="font-size:13px;margin-top:2px">${esc(d.lead)}</p>`:''}</div>
       <div class="oc-tools">
+        <span class="oc-seg" role="group" aria-label="組織図の形">${Object.entries(MODES).map(([k,l])=>`<button type="button" data-oca="m-${k}" aria-pressed="${mode===k}">${l}</button>`).join('')}</span>
         <label class="muted">範囲 <select class="sc" data-ocs="scope" aria-label="表示する範囲">${scopeOpts(scope)}</select></label>
         <label class="muted"><input type="checkbox" data-oco="desc" ${opt.desc?'checked':''}> 仕事の説明</label>
         <label class="muted"><input type="checkbox" data-oco="en" ${opt.en?'checked':''}> 英語</label>
@@ -8081,7 +8141,7 @@ function render(target){
         <button class="btn" type="button" data-oca="export">出力</button>
         ${canEd()?`<button class="btn${edit?' primary':''}" type="button" data-oca="edit">${edit?'編集を終える':'編集する'}</button>`:''}
       </div></div>
-    ${edit?`<div class="oc-editbar"><span>カードや部署の箱をクリックすると、名前・役割・所属・並び順を直せます。直すとすぐ保存されます。</span>
+    ${edit?`<div class="oc-editbar"><span>カード・名前・部署の名前をクリックすると、名前・役割・所属・並び順を直せます。直すとすぐ保存され、2つの形の両方に出ます。</span>
       <span><button class="btn" type="button" data-oca="addp">＋ 人を追加</button> <button class="btn" type="button" data-oca="addu">＋ 部署を追加</button> <button class="btn" type="button" data-oca="text">文章を直す</button> <button class="btn" type="button" data-oca="hist">変更の履歴</button></span>
       ${missing.length?`<div class="oc-miss">組織図にまだいない在籍者（${missing.length}名）：${missing.map(e=>esc(empName(e.id))).join('、')}</div>`:''}</div>`:''}
     ${chartHTML(scope,o)}
@@ -8109,6 +8169,7 @@ function bind(){
 function act(a){
   if(a==='zin'||a==='zout'){const i=ZOOMS.indexOf(zoom);zoom=ZOOMS[Math.max(0,Math.min(ZOOMS.length-1,(i<0?5:i)+(a==='zin'?1:-1)))];render();return}
   if(a==='edit'){edit=!edit;render();return}
+  if(a.indexOf('m-')===0){const m=a.slice(2);if(MODES[m]&&m!==mode){mode=m;zoom=1;zoomSet=false;render()}return}
   if(a==='export'){exportForm();return}
   if(!canEd())return;
   if(a==='addp'){add(kids('')[0]?kids('')[0].id:'','p');return}
@@ -8257,6 +8318,7 @@ function exportForm(){
   modal(`<h3>組織図を出力する</h3>
   <div class="formgrid">
     <div class="field"><label for="ox-scope">範囲</label><select id="ox-scope">${scopeOpts(scope)}</select></div>
+    <div class="field"><label for="ox-mode">組織図の形</label><select id="ox-mode">${Object.entries(MODES).map(([k,l])=>`<option value="${k}" ${k===mode?'selected':''}>${l}</option>`).join('')}<option value="both">両方（2ページ）</option></select></div>
     <div class="field"><label for="ox-or">用紙の向き（印刷・PDF）</label><select id="ox-or"><option value="landscape">横</option><option value="portrait">縦</option></select></div>
   </div>
   <p class="muted" style="margin:12px 0 2px">入れる内容</p>
@@ -8289,7 +8351,8 @@ function doExport(kind){
   }
   const o={desc:val('ox-desc'),en:val('ox-en'),edit:false};
   const parts=[];
-  if(val('ox-chart'))parts.push(`<section class="oc-sec oc-chartsec">${chartHTML(top?sc:'',o)}</section>`);
+  if(val('ox-chart')){const m=val('ox-mode'),ms=m==='both'?['person','dept']:[MODES[m]?m:'person'];
+    ms.forEach(k=>parts.push(`<section class="oc-sec oc-chartsec">${ms.length>1?`<h2>組織図：${MODES[k]}</h2>`:''}${chartHTML(top?sc:'',Object.assign({},o,{mode:k}))}</section>`))}
   if(val('ox-work'))parts.push(`<section class="oc-sec"><h2>各部のメインの仕事</h2>${workHTML(ids,!top)}</section>`);
   if(val('ox-title'))parts.push(`<section class="oc-sec"><h2>肩書と所属（日本語・英語）</h2>${titleHTML(ids)}</section>`);
   if(val('ox-grade'))parts.push(`<section class="oc-sec"><h2>等級設定</h2>${gradeHTML()}</section>`);
@@ -8305,13 +8368,13 @@ h2{font-size:16px;margin:0 0 8px;color:#173a5e;border-left:5px solid #2a5d8a;pad
 .bar{position:fixed;top:8px;right:8px;background:#173a5e;padding:6px 8px;border-radius:8px}
 .bar button{font:inherit;font-size:13px;padding:5px 12px;cursor:pointer}
 .foot{margin-top:18px;font-size:11px;color:#5b687c}
-@media print{.bar{display:none}body{padding:0}.oc-sec{break-inside:avoid}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+@media print{.bar{display:none}body{padding:0}.oc-sec{break-inside:avoid}.oc-chartsec+.oc-chartsec{break-before:page}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style></head><body>
 <div class="bar"><button type="button" onclick="window.print()">印刷 / PDF保存</button></div>
 <h1>${esc(d.title||'組織図')}${top?'　<small>'+esc(scName)+'</small>':''}</h1>${d.lead?'<p class="lead">'+esc(d.lead)+'</p>':''}
 ${parts.join('\n')}
 <p class="foot">出力日：${today()}　株式会社KMT 人事管理システム</p>
-<script>(function(){var P=${pagePx};function fit(pr){var z=document.querySelector('.oc-zoom');if(!z)return;z.style.zoom=1;var s=z.scrollWidth,a=pr?P:document.documentElement.clientWidth-50;z.style.zoom=s>a?(a/s):1}
+<script>(function(){var P=${pagePx};function fit(pr){var zs=document.querySelectorAll('.oc-zoom');for(var i=0;i<zs.length;i++){var z=zs[i];z.style.zoom=1;var s=z.scrollWidth,a=pr?P:document.documentElement.clientWidth-50;z.style.zoom=s>a?(a/s):1}}
 fit(false);window.addEventListener('resize',function(){fit(false)});window.addEventListener('beforeprint',function(){fit(true)});window.addEventListener('afterprint',function(){fit(false)});})();<\/script>
 </body></html>`;
   if(kind==='html'){download(fname+'.html',html,'text/html');return}
