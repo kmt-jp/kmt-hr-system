@@ -1084,6 +1084,7 @@ async function loadAll(){
     role: ROLES.includes(a.role) ? a.role : '社員',
     mhStaff: !!a.mh_staff,
     menus: Array.isArray(a.menus) ? a.menus : null,
+    evalView: Array.isArray(a.eval_view) ? a.eval_view : [],
     addedAt: (a.added_at||'').slice(0,10),
   }));
   await loadMental();
@@ -1285,7 +1286,8 @@ async function signup(){
   const email = document.getElementById('lg_email').value.trim();
   const pass = document.getElementById('lg_pass').value;
   if(!email||!pass){ document.getElementById('lg_msg').textContent='メールとパスワード（6文字以上）を入力してください'; return; }
-  const {error} = await sb.auth.signUp({email, password:pass});
+  /* 確認メールのリンクの戻り先を、今開いているページにする（Redirect URLs に入っていれば有効） */
+  const {error} = await sb.auth.signUp({email, password:pass, options:{emailRedirectTo: location.origin + location.pathname}});
   if(error){
     // 許可リスト（allowed_users）に無いメールはDB側で新規登録を拒否している
     const msg = /signup_not_allowed/.test(error.message)
@@ -1696,7 +1698,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261203.70';
+const APP_VER = 'ver.20261203.71';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -6375,7 +6377,9 @@ function menuSummary(u){
   if(u.role==='全体管理') return 'すべて';
   const ms = (Array.isArray(u.menus)? u.menus : []).filter(k=>!ALWAYS_MENUS.includes(k));
   if(!ms.length) return '自分の社員情報のみ（調整中）';
-  return '社員情報（自分）＋ ' + ms.map(menuLabel).join('・');
+  const ev = (ms.includes('evals') && (u.evalView||[]).length)
+    ? '（評価で見られる人：' + u.evalView.map(id=>{const e=data.employees.find(x=>x.id===id);return e?(e.nameKanji||e.nameRoma):'?';}).join('・') + '）' : '';
+  return '社員情報（自分）＋ ' + ms.map(menuLabel).join('・') + ev;
 }
 function openMenuForm(em){
   if(!canAdmin() || viewAs) return;
@@ -6395,6 +6399,12 @@ function openMenuForm(em){
       <fieldset><legend>上のバー・全体</legend>${MENU_EXTRA.map(m=>box(m[0],m[1])).join('')}</fieldset>
       ${NAV_GROUPS.map(g=>`<fieldset><legend>${esc(g.label)}</legend>${g.items.map(i=>box(i[0],i[1])).join('')}</fieldset>`).join('')}
     </div>
+    ${rank===2?`<fieldset class="mn-grid" style="display:block;border:1px solid var(--border);border-radius:8px;padding:6px 12px 10px;margin-top:12px">
+      <legend style="font-weight:700;font-size:13px;padding:0 4px">評価管理で見られる人（自分と、自分が評価者の人のほかに）</legend>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:0 14px">
+      ${data.employees.filter(e=>e.status==='在籍'&&e.evalTarget&&(e.email||'').toLowerCase()!==em.toLowerCase())
+        .map(e=>`<label><input type="checkbox" class="ev-ck" value="${esc(e.id)}" ${(u.evalView||[]).includes(e.id)?'checked':''}>${esc(e.nameKanji||e.nameRoma||'')}</label>`).join('')}
+      </div><p class="muted" style="font-size:12px;margin:6px 0 0">「評価管理」のメニューがあるときだけ使われます。見るだけで、入力はできません。</p></fieldset>`:''}
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
       <button class="btn ghost" onclick="closeModal()">やめる</button>
       <button class="btn" onclick="saveMenus('${esc(em)}')">保存</button>
@@ -6403,10 +6413,13 @@ function openMenuForm(em){
 async function saveMenus(em){
   if(!canAdmin() || viewAs){ toast(denyMsg(), true); return; }
   const ms = [...document.querySelectorAll('.mn-ck:checked:not(:disabled)')].map(c=>c.value);
-  const r = await sb.from('allowed_users').update({menus: ms}).eq('email', em);
+  const evBoxes = document.querySelectorAll('.ev-ck');
+  const patch = {menus: ms};
+  if(evBoxes.length) patch.eval_view = [...evBoxes].filter(c=>c.checked).map(c=>c.value);
+  const r = await sb.from('allowed_users').update(patch).eq('email', em);
   if(r.error){ toast('保存できませんでした：'+r.error.message, true); return; }
   const u = data.allowedUsers.find(x=>x.email===em);
-  if(u) u.menus = ms;
+  if(u){ u.menus = ms; if(patch.eval_view) u.evalView = patch.eval_view; }
   closeModal(); render(); toast((u&&u.name||em)+' のメニューを保存しました');
 }
 async function setUserMhStaff(em, on){
@@ -7399,7 +7412,8 @@ const V=()=>VIEWERS.find(v=>v.id===S.viewer)||VIEWERS[0]||{id:'',role:'view'};
    管理者は「評価者の画面」で、自分と、自分が評価者になっている人だけを見られる（見るだけ） */
 function evAdm(){return myRank()>=3}
 function evLead(){return !evAdm()&&myRank()>=2}
-function visIds(){const me=myEmpId();return evAdm()?Object.keys(S.m):Object.keys(S.m).filter(id=>id===me||(me&&S.m[id].lead===me))}
+function visIds(){const me=myEmpId(),u=myUser(),extra=(u&&u.evalView)||[];
+  return evAdm()?Object.keys(S.m):Object.keys(S.m).filter(id=>id===me||(me&&S.m[id].lead===me)||(evLead()&&extra.includes(id)))}
 function canOpen(id){return evAdm()||(id!==myEmpId()&&visIds().includes(id))}
 function canEdit(m,item){return V().role==='admin'}
 function canEditAny(m){return V().role==='admin'}
