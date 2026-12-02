@@ -42,7 +42,9 @@ body.nologin #topbar{display:none}
   letter-spacing:.5px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .tb-logo .nm{line-height:1.2}
 .tb-logo .nm small{display:block;font-size:10px;color:var(--sub);letter-spacing:.08em}
-.tb-logo .nm b{font-size:17px;font-weight:800;color:var(--text);letter-spacing:.02em}
+.tb-logo .nm b{display:block;font-size:17px;font-weight:800;color:var(--text);letter-spacing:.02em}
+.tb-logo .nm .v{display:block;font-size:10.5px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums;margin-top:1px}
+.tb-logo .nm .v em{font-style:normal;color:var(--ok)}
 .tb-nav,.tb-right{display:flex;align-items:stretch;gap:4px}
 .tb-right{margin-left:auto}
 .tb-wrap{position:relative;display:flex}
@@ -235,7 +237,7 @@ td.goal-cur{outline:2px solid var(--accent);outline-offset:-2px}
   .tb-pop{position:fixed;top:calc(var(--tb-h) + 4px);left:8px;right:8px;width:auto}
   .tb-right .tb-pop{left:8px;right:8px}
 }
-@media(max-width:520px){.tb-logo .nm{display:none}}
+@media(max-width:520px){.tb-logo .nm b{display:none}.tb-logo .nm .v{font-size:10px}}
 .panel{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:18px;margin-bottom:16px}
 .panel h2{font-size:16px;margin-bottom:12px;display:flex;align-items:center;gap:8px}
 .panel h2 .en{font-size:11px;color:var(--sub);font-weight:400}
@@ -1633,7 +1635,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261203.64';
+const APP_VER = 'ver.20261203.65';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -1694,7 +1696,7 @@ function renderNav(){
   document.getElementById('topbar').innerHTML = `
     <button id="sbToggle" type="button" aria-label="メニューを開く" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
     <button type="button" class="tb-logo" onclick="go('dashboard')" title="ダッシュボードへ">
-      <span class="mark">KMT</span><span class="nm"><small>KMT HUMAN RESOURCES</small><b>人事管理システム</b></span>
+      <span class="mark">KMT</span><span class="nm"><small>KMT HUMAN RESOURCES</small><b>人事管理システム</b><span class="v">${APP_VER}${newVerAvailable?' <em>→ 新しい版あり</em>':''}</span></span>
     </button>
     <nav class="tb-nav" aria-label="よく使うもの">
       ${tbBtn('home', ic('home'), 'ダッシュボード', '', "go('dashboard')", view==='dashboard')}
