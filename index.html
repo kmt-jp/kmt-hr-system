@@ -255,6 +255,19 @@ button.btn.ghost{background:#fff;color:var(--sub);border:1px solid var(--border)
 .hy-top{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
 .hy-title{font-size:18px;margin-right:6px}
 .hy-main{display:grid;gap:18px;min-width:0}
+.hy-menu{display:flex;gap:4px;flex-wrap:wrap;border-bottom:2px solid var(--line);margin:-2px 0 16px}
+.hy-menu button{font:inherit;font-size:14px;font-weight:700;padding:9px 16px;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;background:none;color:var(--sub);cursor:pointer}
+.hy-menu button:hover{color:var(--fg)}
+.hy-menu button[aria-current="page"]{color:var(--accent);border-bottom-color:var(--accent)}
+.hy .ycell{display:block;width:100%;text-align:left;font:inherit;font-size:13px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer;color:inherit;min-height:54px}
+.hy .ycell:hover{border-color:var(--accent)}
+.hy .ycell.on{background:var(--accent-soft);border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.hy .ycell.none{cursor:default;background:var(--soft);color:var(--sub);border-color:transparent}
+.hy .ycell .rank{width:24px;height:24px;font-size:13px;vertical-align:middle}
+.hy .linkname{font:inherit;font-weight:700;background:none;border:0;padding:0;color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-align:left}
+.hy .back{font:inherit;font-size:13px;background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font-weight:700}
+.hy .ov-list{margin:6px 0 0;padding-left:1.3em;font-size:13.5px}
+.hy .ov-list li{margin:3px 0}
 .hy th{border-bottom:1px solid var(--line)}
 .hy .btn{box-shadow:none;font-weight:500}
 .hy .kv dd{font-weight:400}
@@ -1520,7 +1533,7 @@ function annCardHtml(){
 }
 
 /* ===== サイドバー（白×ターコイズ・メニューはパステル・グループ折りたたみ式） ===== */
-const APP_VER = 'ver.20261126.57';
+const APP_VER = 'ver.20261202.58';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -6866,7 +6879,7 @@ const SHEET_KEYS=['submitted','published','seikaIn','mix','companies','workers',
 const GRADE_OPTS=['','1','2','3','4M','4S','5','現地','アルバイト'];
 const GCODE=g=>g==='現地'?'L':g==='アルバイト'?'P':(g||'2');
 const GORDER=['5','4M','4S','3','2','1','L','P'];
-let S={m:{},viewer:'admin',sel:null,tab:'seika',stab:'self',rmode:'group',page:'hyoka',phase:1,period:''};
+let S={m:{},viewer:'admin',sel:null,tab:'seika',stab:'self',rmode:'group',page:'list',phase:1,period:'',pid:null,pleg:null};
 let VIEWERS=[];const snap={};
 const leadName=m=>!m.lead?'未設定':m.lead==='代表'?'代表':empName(m.lead);
 const STAFF=()=>Object.values(S.m).filter(x=>x.kind==='staff'&&['1','2','3'].includes(x.grade)).map(x=>x.name);
@@ -6935,7 +6948,7 @@ function bindFlow(mode){
     if(mode==='self'){S.stab=a}
     else if(a==='inc'){S.page='inc'}
     else if(a==='selfview'){S.viewer='self-'+S.sel;S.stab='self'}
-    else{S.page='hyoka';S.tab=a}
+    else{S.tab=a;if(S.sel){S.page='person';S.pid=S.sel;S.pleg=null}}
     save();render();const d=document.getElementById(mode==='self'?'sbody':'detail');if(d&&a!=='inc'&&a!=='selfview')d.scrollIntoView({block:'start'})});
 }
 
@@ -6979,45 +6992,147 @@ function render(){
   const v=V();
   syncTop();
   if(S.page==='settings'){renderSettings();return}
-  if(!Object.keys(S.m).length){app.innerHTML=`<section class="hpanel"><div class="lock"><b>評価の対象者がまだいません</b><p class="muted">${myRank()>=2?'右上の「対象者の設定」で、評価する人と等級・評価者を選んでください。':'評価シートがまだ作られていません。'}</p></div></section>`;return}
+  if(S.page==='overview'){renderOverview();return}
   if(v.role==='self'){renderSelf(v.mid);return}
+  if(S.page==='person'){renderPerson();return}
+  if(!Object.keys(S.m).length){app.innerHTML=`<section class="hpanel"><div class="lock"><b>評価の対象者がまだいません</b><p class="muted">${myRank()>=2?'上の「対象者の設定」で、評価する人と等級・評価者を選んでください。':'評価シートがまだ作られていません。'}</p></div></section>${pastLegacyHtml()}`;bindPast();return}
+  const ph=FLOW[S.phase??1];
   app.innerHTML=`
   <section class="hpanel">
-    <div class="head"><h1>${esc(S.period)}の人事評価</h1>
-      <span class="pill ${v.role==='admin'?'p-acc':'p-soft'}">${v.role==='admin'?'管理者：全員の評価を入力できます':'閲覧のみ'}</span></div>
-    ${flowHTML('admin')}
-    <p class="note">数字と点は、入力するとすぐに保存されます。仕事の割合（担当・営業・管理）は仮の値から始まるので、期初に決めた割合に直してください。本人の自己評価は、上の「表示」で本人の画面に切り替えると入力できます。</p>
-  </section>
-  <section class="hpanel">
-    <h2>メンバー一覧（${Object.keys(S.m).length}名）</h2>
+    <div class="head"><h1>社員の一覧　<span class="muted">${esc(S.period)}・${Object.keys(S.m).length}名</span></h1>
+      <span class="pill p-soft">いまの段階：${esc(ph.t)}（${esc(ph.d)}）</span></div>
+    <p class="note">名前をクリックすると、その人のページ（社員情報・入社年数・毎年の前半と後半の評価）が開きます。点とランクは上で選んでいる期（${esc(S.period)}）のものです。</p>
     <div class="tw"><table id="list"><thead><tr>
       <th>名前</th><th>等級</th><th>所属・肩書</th><th>評価者</th><th class="n">成果</th><th class="n">行動</th><th class="n">総合</th><th>ランク</th><th>状況</th>
     </tr></thead><tbody>${Object.entries(S.m).map(([id,m])=>{const t=total(m),k=koudou(m),r=rank(t,m.cap);
-      return `<tr data-id="${id}" tabindex="0" class="${S.sel===id?'sel':''}"><td class="name">${esc(m.name)}</td><td>${m.grade==='L'?'現地':m.grade==='P'?'アルバイト':m.grade}</td><td>${esc(m.dept)}${m.title?'　'+esc(m.title):''}</td><td>${leadName(m)}</td>
+      return `<tr data-id="${id}" tabindex="0"><td><button type="button" class="linkname" data-open="${id}">${esc(m.name)}</button></td><td>${m.grade==='L'?'現地':m.grade==='P'?'アルバイト':m.grade}</td><td>${esc(m.dept)}${m.title?'　'+esc(m.title):''}</td><td>${leadName(m)}</td>
       <td class="n">${fx(seika(m))}</td><td class="n">${k.a==null?'—':f1(k.a)}</td><td class="n">${t==null?'—':f1(t)}</td>
       <td><span class="rank r-${r}">${r}</span>${m.cap?' <span class="pill p-warn">上限B</span>':''}</td>
       <td><span class="pill ${statusOf(m)[1]}">${statusOf(m)[0]}</span></td></tr>`}).join('')}</tbody></table></div>
   </section>
-  <section class="hpanel" id="detail"></section>
   ${pastLegacyHtml()}`;
   document.querySelectorAll('#list tbody tr').forEach(tr=>{
-    const go=()=>{S.sel=tr.dataset.id;save();render()};
-    tr.addEventListener('click',go);tr.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}})});
-  bindFlow('admin');
-  renderDetail();
+    const go=()=>openPerson(tr.dataset.id);
+    tr.addEventListener('click',go);tr.addEventListener('keydown',e=>{if(e.target===tr&&(e.key==='Enter'||e.key===' ')){e.preventDefault();go()}})});
   bindPast();
+}
+
+/* ---------- 評価制度の概要 ---------- */
+function renderOverview(){
+  const gname={'5':'等級5','4M':'等級4M','4S':'等級4S','3':'等級3','2':'等級2','1':'等級1','L':'現地スタッフ','P':'アルバイト'};
+  const pct=x=>Math.round(x*100)+'%';
+  app.innerHTML=`
+  <section class="hpanel">
+    <h1>評価制度の概要</h1>
+    <p class="note">評価は年2回です。<b>前半＝上期（1月〜6月）</b>、<b>後半＝下期（7月〜12月）</b>。期の名前は「2026上期」「2026下期」のように書きます。</p>
+    <h3>半期の流れ</h3>
+    ${flowHTML(V().role==='self'?'self':'admin')}
+  </section>
+  <section class="hpanel">
+    <h2>総合点の出し方</h2>
+    <p class="note" style="margin-top:0">総合点 ＝ 成果点 × 成果の割合 ＋ 行動点 × 行動の割合。行動点は管理者（評価者）の評価の平均です。自己評価は話し合いの材料で、総合点には入りません。</p>
+    <div class="tw"><table><thead><tr><th>等級</th><th class="n">成果</th><th class="n">行動</th><th>成果で見るもの</th></tr></thead><tbody>
+    ${GORDER.map(g=>`<tr><td>${gname[g]}</td><td class="n">${pct(RATIO[g])}</td><td class="n">${pct(1-RATIO[g])}</td><td>${g==='P'?'成果の数字はなし（行動だけで評価）':g==='L'?'動いた数・確率・決まった数（同僚の評価もあり）':'担当・営業・管理の3つを、仕事の割合で合わせる'}</td></tr>`).join('')}
+    </tbody></table></div>
+  </section>
+  <div class="grid2">
+    <section class="hpanel">
+      <h2>点の意味（1〜5点）</h2>
+      <ul class="ov-list"><li><b>5</b>：等級より上の水準</li><li><b>4</b>：期待以上に安定</li><li><b>3</b>：期待どおり</li><li><b>2</b>：ときどきできない</li><li><b>1</b>：改善が必要</li></ul>
+      <p class="note">自分の等級に期待される水準と比べて付けます。休暇の回数や長さは点になりません。</p>
+    </section>
+    <section class="hpanel">
+      <h2>ランク</h2>
+      <ul class="ov-list"><li><span class="rank r-S">S</span>　4.5以上</li><li><span class="rank r-A">A</span>　3.7以上</li><li><span class="rank r-B">B</span>　2.8以上</li><li><span class="rank r-C">C</span>　2.0以上</li><li><span class="rank r-D">D</span>　2.0未満</li></ul>
+      <p class="note">記録簿の未記入放置・届出漏れ・個人情報の事故のいずれかがあった期は、ランクの上限がBになります。</p>
+    </section>
+  </div>
+  <section class="hpanel">
+    <h2>行動の項目</h2>
+    <div class="grid2">${BEHAVIOR.map(g=>`<div class="box"><b>${esc(g.g)}</b><ul class="ov-list">${g.items.map(i=>`<li>${esc(i)}${NEW.has(i)?' <span class="new">新</span>':''}${DESC[i]?`<div class="muted">${esc(DESC[i][0])}</div>`:''}</li>`).join('')}</ul></div>`).join('')}</div>
+    <h3>等級で増える項目</h3>
+    <ul class="ov-list">${Object.entries(EXTRA).map(([g,l])=>`<li>${gname[g]||g}：${l.map(esc).join('、')}</li>`).join('')}</ul>
+  </section>`;
+  bindFlow(V().role==='self'?'self':'admin');
+}
+
+/* ---------- 社員のページ（社員情報・入社年数・毎年の前半と後半） ---------- */
+function openPerson(id){
+  flush();S.page='person';S.pid=id;
+  const inT=!!S.m[id];
+  S.pleg=inT?null:((legacyOf(id)[0]||{}).period||null);
+  if(inT)S.sel=id;
+  save();shell();render();window.scrollTo(0,0);
+}
+const perOf=p=>{const r=/^(\d{4})(上期|下期)$/.exec(p||'');return r?{y:+r[1],h:r[2]}:null};
+function tenure(from,to){
+  if(!from)return '—';const a=new Date(from),b=to?new Date(to):new Date();if(isNaN(a)||isNaN(b)||b<a)return '—';
+  let mo=(b.getFullYear()-a.getFullYear())*12+(b.getMonth()-a.getMonth());if(b.getDate()<a.getDate())mo--;
+  mo=Math.max(0,mo);return (mo>=12?Math.floor(mo/12)+'年':'')+(mo%12)+'か月'}
+function renderPerson(){
+  const id=S.pid,e=empById(id);
+  if(!e){S.page='list';render();return}
+  const inT=!!S.m[id]&&e.status==='在籍';
+  if(inT)S.sel=id;
+  const evs=data.evaluations.filter(v=>v.empId===id);
+  const ys=evs.map(v=>perOf(v.period)).filter(Boolean).map(x=>x.y);
+  const cur=perOf(S.period);if(inT&&cur)ys.push(cur.y);
+  if(!ys.length)ys.push(new Date().getFullYear());
+  const years=[];for(let y=Math.max(...ys);y>=Math.min(...ys);y--)years.push(y);
+  const lead=!e.evalLead?'未設定':e.evalLead==='代表'?'代表':empName(e.evalLead);
+  const retired=e.status!=='在籍';
+  const cell=p=>{
+    const v2=evs.find(v=>v.period===p&&!isLegacy(v)),lg=evs.find(v=>v.period===p&&isLegacy(v));
+    const on=S.pleg?S.pleg===p:(inT&&S.period===p);
+    if(v2&&inT){const m=memberFrom(e,v2),t=total(m),r=rank(t,m.cap),st=statusOf(m);
+      return `<button type="button" class="ycell ${on?'on':''}" data-p="${esc(p)}" data-k="v2"><b>総合 ${t==null?'—':f1(t)}</b> <span class="rank r-${r}">${r}</span><br><span class="pill ${st[1]}">${st[0]}</span>${lg?'<br><span class="muted">前の形のシートもあり</span>':''}</button>`}
+    if(lg){const its=legacyItems(lg.sheet),sa=oldAvg(its,'self'),ba=oldAvg(its,'boss');
+      return `<button type="button" class="ycell ${on?'on':''}" data-p="${esc(p)}" data-k="lg"><b>前の形のシート</b><br><span class="muted">自己 ${fx(sa)}・上司 ${fx(ba)}（0〜5点）</span></button>`}
+    if(inT&&S.period===p)return `<button type="button" class="ycell ${on?'on':''}" data-p="${esc(p)}" data-k="v2"><b>まだ入力なし</b><br><span class="muted">クリックで入力する</span></button>`;
+    if(inT&&cur&&perOf(p)&&(perOf(p).y>cur.y||(perOf(p).y===cur.y&&p.endsWith('下期')&&S.period.endsWith('上期'))))return `<button type="button" class="ycell" data-p="${esc(p)}" data-k="v2"><span class="muted">これからの期</span><br><span class="muted">クリックで始める</span></button>`;
+    return `<div class="ycell none">—</div>`};
+  app.innerHTML=`
+  <section class="hpanel">
+    <button type="button" class="back" id="pback">← 社員の一覧にもどる</button>
+    <div class="head" style="margin-top:8px"><h1>${esc(empName(id))}</h1>${retired?`<span class="pill p-soft">${esc(e.status)}</span>`:inT?'<span class="pill p-acc">評価の対象</span>':'<span class="pill p-soft">評価の対象外</span>'}</div>
+    <h3>社員情報</h3>
+    <div class="cards">
+      <div class="card"><span>等級</span><b>${esc(e.grade||'未設定')}</b></div>
+      <div class="card"><span>所属</span><b style="font-size:15px">${esc(e.department||'—')}</b><small>${esc(e.position||'')}</small></div>
+      <div class="card"><span>入社日</span><b style="font-size:15px">${e.hireDate?esc(fmtDate(e.hireDate)):'未登録'}</b>${retired&&e.resignDate?`<small>退職日 ${esc(fmtDate(e.resignDate))}</small>`:''}</div>
+      <div class="card"><span>${retired?'在籍期間':'入社年数'}</span><b style="font-size:17px">${tenure(e.hireDate,retired?e.resignDate:null)}</b></div>
+      <div class="card"><span>評価者</span><b style="font-size:15px">${esc(lead)}</b></div>
+    </div>
+    <dl class="kv">${e.empNo?`<dt>社員番号</dt><dd>${esc(e.empNo)}</dd>`:''}${e.employmentType?`<dt>雇用形態</dt><dd>${esc(e.employmentType)}</dd>`:''}${e.nationality?`<dt>国籍</dt><dd>${esc(e.nationality)}</dd>`:''}</dl>
+    ${typeof openEmp==='function'?'<div class="addrow"><button type="button" class="btn" id="pemp">従業員・人事情報のページを開く</button></div>':''}
+  </section>
+  <section class="hpanel">
+    <h2>毎年の評価</h2>
+    <p class="note" style="margin-top:0">マスをクリックすると、その期の評価が下に出ます。2026上期までは前の形のシート（Excel から取り込んだもの、見るだけ）です。</p>
+    <div class="tw"><table><thead><tr><th style="width:90px">年</th><th>前半（上期・1月〜6月）</th><th>後半（下期・7月〜12月）</th></tr></thead><tbody>
+    ${years.map(y=>`<tr><td class="name">${y}年</td><td>${cell(y+'上期')}</td><td>${cell(y+'下期')}</td></tr>`).join('')}
+    </tbody></table></div>
+  </section>
+  ${S.pleg?`<section class="hpanel"><h2>${esc(S.pleg)}の評価（前の形のシート）</h2><div id="plegbody"></div></section>`:inT?`<section class="hpanel"><h2>${esc(S.period)}の評価</h2><div id="detail"></div></section>`:''}`;
+  app.querySelector('#pback').addEventListener('click',()=>{S.page='list';S.pleg=null;shell();render();window.scrollTo(0,0)});
+  const pe=app.querySelector('#pemp');if(pe)pe.addEventListener('click',()=>openEmp(id));
+  app.querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>{
+    const p=b.dataset.p;
+    if(b.dataset.k==='lg'){S.pleg=p;render();return}
+    S.pleg=null;if(p!==S.period){flush();S.period=p;build();S.sel=id;shell()}render();
+    const d=document.getElementById('detail');if(d)d.scrollIntoView({block:'start'})}));
+  if(S.pleg){S['lp-'+id]=S.pleg;tabLegacy(id,app.querySelector('#plegbody'),inT?S.m[id]:null);const sel=app.querySelector('#lp-sel');if(sel)sel.closest('.addrow').querySelector('label').style.display=sel.style.display='none'}
+  else if(inT)renderDetail();
 }
 
 function pastLegacyHtml(){
   const ids=[...new Set(data.evaluations.filter(isLegacy).map(v=>v.empId))].filter(id=>!S.m[id]);
   if(!ids.length)return '';
-  return `<section class="hpanel"><h2>評価の対象外の人の、前の評価（参考）</h2>
-    <p class="note">退職した人など、今の評価の対象ではない人の、前の形の評価シートです。</p>
-    <div class="addrow">${ids.map(id=>`<button class="btn ${S.past===id?'primary':''}" type="button" data-past="${id}">${esc(empName(id))}</button>`).join('')}</div>
-    ${S.past&&ids.includes(S.past)?'<div id="pastbody"></div>':''}</section>`}
+  return `<section class="hpanel"><h2>評価の対象外の人（退職した人など）</h2>
+    <p class="note">今の評価の対象ではない人の、前の形の評価シートです。名前をクリックすると、その人のページが開きます。</p>
+    <div class="addrow">${ids.map(id=>`<button class="btn" type="button" data-past="${id}">${esc(empName(id))}</button>`).join('')}</div></section>`}
 function bindPast(){
-  document.querySelectorAll('[data-past]').forEach(b=>b.addEventListener('click',()=>{S.past=S.past===b.dataset.past?null:b.dataset.past;render()}));
-  const pb=document.getElementById('pastbody');if(pb)tabLegacy(S.past,pb,null);
+  document.querySelectorAll('[data-past]').forEach(b=>b.addEventListener('click',()=>openPerson(b.dataset.past)));
 }
 function renderDetail(){
   const m=S.m[S.sel],el=document.getElementById('detail'),ed=canEditAny(m);
@@ -7381,17 +7496,18 @@ function shell(){
     <b class="hy-title">評価管理</b>
     <label class="muted" for="hy-period">期</label><select class="sc" id="hy-period">${ps.map(p=>`<option ${p===S.period?'selected':''}>${esc(p)}</option>`).join('')}</select>
     ${adm?'<button class="btn" type="button" id="hy-newp">＋ 期を追加</button>':''}
-    ${S.page==='settings'?'':'<label class="muted" for="hy-viewer">表示</label><select class="sc" id="hy-viewer"></select>'}
+    ${S.page==='settings'||S.page==='overview'?'':'<label class="muted" for="hy-viewer">表示</label><select class="sc" id="hy-viewer"></select>'}
     <span style="flex:1"></span><span class="muted" id="hy-saved"></span>
-    ${adm?`<button class="btn ${S.page==='settings'?'primary':''}" type="button" id="hy-set">${S.page==='settings'?'← 評価にもどる':'対象者の設定'}</button>`:''}
-  </div><div id="hy-app" class="hy-main"></div>`;
+  </div>
+  <nav class="hy-menu" aria-label="評価管理のメニュー">${[['overview','① 評価制度の概要'],['list',adm?'② 社員の一覧':'② わたしの評価']].concat(adm?[['settings','③ 対象者の設定']]:[]).map(([k,l])=>`<button type="button" data-menu="${k}" ${S.page===k||(k==='list'&&S.page==='person')?'aria-current="page"':''}>${l}</button>`).join('')}</nav>
+  <div id="hy-app" class="hy-main"></div>`;
   app=root.querySelector('#hy-app');
   const vs=root.querySelector('#hy-viewer');
   if(vs){vs.innerHTML=['管理する人','本人の画面'].map(g=>{const l=VIEWERS.filter(v=>v.grp===g);return l.length?`<optgroup label="${g}">${l.map(v=>`<option value="${v.id}">${esc(v.name)}</option>`).join('')}</optgroup>`:''}).join('');
     vs.value=S.viewer;vs.addEventListener('change',()=>{S.viewer=vs.value;render()})}
-  root.querySelector('#hy-period').addEventListener('change',e=>{flush();S.period=e.target.value;build();shell();render()});
+  root.querySelector('#hy-period').addEventListener('change',e=>{flush();S.period=e.target.value;S.pleg=null;build();if(S.page==='person'&&S.m[S.pid])S.sel=S.pid;shell();render()});
+  root.querySelectorAll('[data-menu]').forEach(b=>b.addEventListener('click',()=>{flush();S.page=b.dataset.menu;S.pleg=null;build();shell();render();window.scrollTo(0,0)}));
   const np=root.querySelector('#hy-newp');if(np)np.addEventListener('click',()=>{const p=(prompt('新しい期の名前を入力してください（例：2027上期）')||'').trim();if(!p)return;flush();S.period=p;build();shell();render()});
-  const st=root.querySelector('#hy-set');if(st)st.addEventListener('click',()=>{flush();S.page=S.page==='settings'?'hyoka':'settings';build();shell();render()});
 }
 function syncTop(){const vs=root&&root.querySelector('#hy-viewer');if(vs)vs.value=S.viewer}
 function mount(el){
