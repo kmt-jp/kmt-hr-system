@@ -1533,7 +1533,7 @@ function annCardHtml(){
 }
 
 /* ===== サイドバー（白×ターコイズ・メニューはパステル・グループ折りたたみ式） ===== */
-const APP_VER = 'ver.20261202.59';
+const APP_VER = 'ver.20261202.60';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -5319,7 +5319,8 @@ function openEmpForm(id){
     <div><label>2-2 雇用区分</label><select id="f_type">${EMP_TYPES.map(s=>`<option ${e.employmentType===s?'selected':''}>${s}</option>`).join('')}</select></div>
     <div><label>2-3 所属（雇用契約の法人）</label><select id="f_aff"><option value="">—</option>${AFFILIATIONS.map(s=>`<option ${e.affiliation===s?'selected':''}>${s}</option>`).join('')}</select></div>
     <div><label>2-4 勤務（実際に働く法人）</label><select id="f_work"><option value="">—</option>${COMPANIES.map(s=>`<option ${e.workplace===s?'selected':''}>${s}</option>`).join('')}</select></div>
-    <div><label>2-5 部署</label><select id="f_dept">${data.departments.map(s=>`<option ${e.department===s?'selected':''}>${esc(s)}</option>`).join('')}</select></div>
+    <div><label>2-5 部署</label><select id="f_dept">${/* 部署マスタに無い部署名でも、保存で別の部署に変わらないように残す */
+      ['', ...(e.department&&!data.departments.includes(e.department)?[e.department]:[]), ...data.departments].map(s=>`<option ${e.department===s?'selected':''}>${esc(s)}</option>`).join('')}</select></div>
     <div><label>2-6 役職</label><input id="f_pos" value="${esc(e.position)}"></div>
   </div></div>
   <div class="fieldset"><legend>3. 雇用期間</legend><div class="formgrid">
@@ -6874,8 +6875,50 @@ function mk(name,grade,dept,title,lead,mix,kind){
     mix:{tanto:mix[0],eigyo:mix[1],kanri:mix[2]},companies:0,workers:0,moved:{a:0,t:0},
     rates:{newJob:[0,0],oldJob:[0,0],newDec:[0,0],oldDec:[0,0]},decided:0,kaizen:0,
     self:sc([],grade),boss:sc([],grade),peer:{},peerBy:'',loc:newLoc(),
-    cap:false,fb:'',ceo:'',ep:{},memo:{},memoPub:{}}}
-const SHEET_KEYS=['submitted','published','seikaIn','mix','companies','workers','moved','rates','decided','kaizen','self','boss','peer','peerBy','loc','cap','fb','ceo','ep','memo','memoPub'];
+    cap:false,fb:'',ceo:'',ep:{},memo:{},memoPub:{},gyomu:null}}
+const SHEET_KEYS=['submitted','published','seikaIn','mix','companies','workers','moved','rates','decided','kaizen','self','boss','peer','peerBy','loc','cap','fb','ceo','ep','memo','memoPub','gyomu'];
+
+/* 業務管理システムの数字を読む。数え方は業務管理のデータベースの eval_stats 関数1か所にまとめてある（マイページ「8. 評価制度」と同じ数字）。
+   人は従業員のメールアドレスで結びつける。評価の結果は業務管理には書かない（業務管理はログインなしで読めるため） */
+const GYOMU_URL='https://oyblvyocvdnhcxeeokuw.supabase.co',GYOMU_KEY='sb_publishable_4eI_7HdWRTnYaUpm7-mlRQ_4P3ialza';
+const gyomuCache={};
+function perRange(p){const x=/^(\d{4})(上期|下期)$/.exec(p||'');if(!x)return null;return x[2]==='上期'?[x[1]+'-01-01',x[1]+'-06-30']:[x[1]+'-07-01',x[1]+'-12-31']}
+async function gyomuStats(p){
+  if(gyomuCache[p])return gyomuCache[p];
+  const r=perRange(p);if(!r)throw new Error('期の名前が読めません：'+p);
+  const res=await fetch(GYOMU_URL+'/rest/v1/rpc/eval_stats',{method:'POST',
+    headers:{apikey:GYOMU_KEY,Authorization:'Bearer '+GYOMU_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_from:r[0],p_to:r[1]})});
+  if(!res.ok)throw new Error('業務管理システムから読めませんでした（'+res.status+'）');
+  return gyomuCache[p]=await res.json()}
+function gyomuRow(rows,id){const e=data.employees.find(x=>x.id===id),em=(e&&e.email||'').trim().toLowerCase();
+  return em?rows.find(r=>(r.email||'').trim().toLowerCase()===em)||null:null}
+/* 担当の量（企業数・人材数）は欄に入れる。提案・内定・決定は参考として残すだけ */
+function applyGyomu(m,row){
+  m.gyomu={at:new Date().toISOString(),name:row.name,companies:row.companies_main,workers:row.workers_staff,
+    decided:row.decided_jinzai,decidedDoc:row.decided_doc,proposals:row.proposals,naitei:row.naitei};
+  if(m.kind==='staff'){m.companies=row.companies_main;m.workers=row.workers_staff;m.seikaIn=true}}
+async function importGyomu(ids,btn){
+  const lbl=btn.textContent;btn.disabled=true;btn.textContent='読み込み中…';
+  try{const rows=await gyomuStats(S.period),miss=[];let n=0;
+    ids.forEach(id=>{const m=S.m[id];if(!m||m.kind==='part')return;const row=gyomuRow(rows,id);if(!row){miss.push(m.name);return}applyGyomu(m,row);n++});
+    save();render();
+    alert(n+'名分を取り込みました。'+(miss.length?'\n業務管理システムにメールアドレスが一致する人がいなかった人：'+miss.join('、'):''))}
+  catch(err){alert(err.message);btn.disabled=false;btn.textContent=lbl}}
+function gyomuBox(m,ed){
+  const g=m.gyomu,n=Object.values(S.m).filter(x=>x.kind!=='part').length,L=m.kind==='local';
+  const when=g?new Date(g.at).toLocaleString('ja-JP',{dateStyle:'short',timeStyle:'short'}):'';
+  return `<div class="box" style="margin-top:12px"><div class="box-h"><b>業務管理システムの数字（${esc(S.period)}）</b>
+    ${ed?`<span><button class="btn" type="button" id="gy-one">この人の数字を取り込む</button> <button class="btn" type="button" id="gy-all">対象者全員（${n}名）に取り込む</button></span>`:''}</div>
+    ${g?`<dl class="kv">${L?'':`<dt>メイン担当の企業数</dt><dd>${g.companies} 社 <span class="muted">→ ①担当の欄に入れました</span></dd>
+      <dt>人材担当の人数</dt><dd>${g.workers} 人 <span class="muted">→ ①担当の欄に入れました</span></dd>`}
+      <dt>提案した候補者</dt><dd>${g.proposals} 件（うち内定 ${g.naitei} 件）</dd>
+      <dt>決定（人材担当として）</dt><dd>${g.decided} 件</dd>${g.decidedDoc?`<dt>決定（書類担当として）</dt><dd>${g.decidedDoc} 件</dd>`:''}</dl>
+      <p class="note">${esc(when)} に取り込み（業務管理の名前：${esc(g.name)}）。${L?'提案・内定・決定は参考です。提案率は募集人数と国籍の区分が要るので、下の欄に手で入れてください。':'企業数・人材数は取り込んだ時点の数なので、期末にもう一度取り込んでください。提案・内定・決定は参考で、②営業の「決まった数」には入れていません。'}</p>`
+    :`<p class="note">まだ取り込んでいません。${L?'提案・内定・決定の数を参考として表示します。':'メイン担当の企業数と人材担当の人数を①担当の欄に入れ、提案・内定・決定の数を参考として表示します。'}入れた数字はあとから手で直せます。</p>`}</div>`}
+function bindGyomu(b,m){
+  const o=b.querySelector('#gy-one'),a=b.querySelector('#gy-all');
+  if(o)o.addEventListener('click',()=>importGyomu([m.id],o));
+  if(a)a.addEventListener('click',()=>{if(confirm('対象者全員の「メイン担当の企業数」「人材担当の人数」を、業務管理システムの今の数字で上書きします。よろしいですか？'))importGyomu(Object.keys(S.m),a)})}
 const GRADE_OPTS=['','1','2','3','4M','4S','5','現地','アルバイト'];
 const GCODE=g=>g==='現地'?'L':g==='アルバイト'?'P':(g||'2');
 const GORDER=['5','4M','4S','3','2','1','L','P'];
@@ -7153,7 +7196,7 @@ function tabSeika(m,b,ed){
   if(m.kind==='part'){b.innerHTML='<p class="note" style="margin-top:10px">アルバイトは、行動だけで評価します（成果の数字はありません）。</p>';return}
   if(m.kind==='local')return tabSeikaLocal(m,b,ed);
   const E=m.seikaIn,t=tantoP(m),mv=movedP(m),dc=decidedP(m),sum=m.mix.tanto+m.mix.eigyo+m.mix.kanri;
-  b.innerHTML=`
+  b.innerHTML=`${gyomuBox(m,ed)}
   <h3>仕事の割合（期初に評価者が案を作り、本人と話して決める）</h3>
   <div class="mix">
     <label for="mx-tanto">担当 ${mixSel('mx-tanto',m.mix.tanto,!ed)}</label>
@@ -7196,11 +7239,12 @@ function tabSeika(m,b,ed){
   on('in-kaizen',v=>m.kaizen=Math.max(0,+v||0));on('in-decided',v=>m.decided=Math.max(0,+v||0));
   on('in-moved-a',v=>m.moved.a=Math.max(0,+v||0));on('in-moved-t',v=>m.moved.t=Math.max(0,+v||0));
   Object.keys(RATE_LABEL).forEach(k=>[0,1].forEach(i=>on('rt-'+k+'-'+i,v=>m.rates[k][i]=Math.max(0,+v||0))));
+  bindGyomu(b,m);
 }
 function tabSeikaLocal(m,b,ed){
   const L=m.loc,c=locCalc(m),E=m.seikaIn,P=x=>x==null?'—':x,dis=!ed,isSns=L.main==='sns';
   const mvRows=[['1. 元技能実習生のリスト追加','list',L.list,'件'],['2. 新規企業の発掘','hak',L.hakkutsu,'件'],['3. '+(isSns?'フォロワー数の追加':'提携先数の追加'),'mainv',L.mainv,isSns?'人':'件']];
-  b.innerHTML=`
+  b.innerHTML=`${gyomuBox(m,ed)}
   ${E?`<div class="formula" style="margin-top:12px">成果点 ＝ 動いた数 ${fx(c.g[0])} × 40% ＋ 確率 ${fx(c.g[1])} × 30% ＋ 決まった数 ${fx(c.g[2])} × 30% ＝ <b>${fx(c.total)}</b></div>`:'<div class="warnline">成果の数字はまだ入っていません。下の欄に数字を入れると、点が出ます。</div>'}
   <p class="note">現地スタッフの成果は、動いた数・確率・決まった数の3つで見ます。目標や標準が入っていないグループは、計算から外します。</p>
   <div class="box" style="margin-top:12px"><div class="box-h"><b>① 動いた数（40%）</b><span class="score">${E?fx(c.g[0]):'—'}<small> 点</small></span></div>
@@ -7225,6 +7269,7 @@ function tabSeikaLocal(m,b,ed){
   [['list',L.list],['hak',L.hakkutsu],['mainv',L.mainv]].forEach(([k,a])=>[0,1].forEach(i=>on('lc-'+k+'-'+i,v=>a[i]=nv(v))));
   ['own','all'].forEach(k=>[0,1,2].forEach(i=>on('lc-'+k+'-'+i,v=>L.prop[k][i]=nv(v))));
   Object.keys(LOC_DEC).forEach(k=>[0,1].forEach(i=>on('lc-dec-'+k+'-'+i,v=>L.dec[k][i]=nv(v))));
+  bindGyomu(b,m);
 }
 function localBars(m){const c=locCalc(m);return `<div class="box"><div class="box-h"><b>成果：現地スタッフの3つの見方</b><span class="score">${fx(c.total)}<small> / 5</small></span></div>
   <div class="hbar">${hbar('動いた数',c.g[0],5,'var(--accent)',fx(c.g[0])+'点 × 40%','リスト追加・新規企業・集客')}${hbar('確率',c.g[1],5,'var(--ok)',fx(c.g[1])+'点 × 30%','提案率（自分の国籍・国籍を問わず）')}${hbar('決まった数',c.g[2],5,'var(--warn)',fx(c.g[2])+'点 × 30%','決定報告の4区分')}</div>
