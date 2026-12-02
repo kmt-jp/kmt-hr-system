@@ -32,7 +32,7 @@
 /* フォントは KMT業務管理システム と同じ指定に合わせている（両システムで見た目を揃えるため） */
 body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);font-size:14px}
 /* ===== レイアウト：上のバー＋左のサイドバー＋本文 ===== */
-:root{--tb-h:68px;--sb-w:260px;--brand-grad:linear-gradient(150deg,#1e847c,#347ab7)}
+:root{--tb-h:68px;--sb-w:260px;--brand-grad:linear-gradient(150deg,#35a098,#5293cc)}
 /* 上のバー：左にロゴ、中央寄りにアイコンのメニュー、右に更新とアカウント */
 #topbar{position:sticky;top:0;z-index:45;height:var(--tb-h);background:#fff;border-bottom:1px solid var(--border);
   display:flex;align-items:center;gap:20px;padding:0 20px}
@@ -1600,7 +1600,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261203.62';
+const APP_VER = 'ver.20261203.63';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
