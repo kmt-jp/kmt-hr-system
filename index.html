@@ -213,6 +213,20 @@ td.goal-cur{outline:2px solid var(--accent);outline-offset:-2px}
 .sb-gh svg{width:22px;height:22px;flex-shrink:0;color:var(--gt)}
 .sb-gh .tri{margin-left:auto;font-size:10px;color:var(--text)}
 .sb-gh:hover{color:var(--gt)}
+.sb-gh.sb-off{cursor:default;color:var(--sub)}
+.sb-gh.sb-off:hover{color:var(--sub)}
+.sb-gh.sb-off svg{opacity:.55}
+.sb-gh .soon{margin-left:auto;font-size:10.5px;font-weight:700;color:var(--sub);background:#eef3f4;border-radius:999px;padding:1px 8px}
+/* 全体管理が、ほかの人の画面を見ているときの帯 */
+.viewas-bar{position:sticky;top:calc(var(--tb-h) + 4px);z-index:20;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;
+  background:#fff4d6;border:1px solid #f0c64a;color:#6b4a00;border-radius:10px;padding:9px 14px;margin-bottom:14px;font-size:13.5px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+/* ユーザー管理：見られるメニューの設定 */
+.mn-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 18px;margin-top:8px}
+.mn-grid fieldset{border:1px solid var(--border);border-radius:8px;padding:6px 12px 10px;margin:0}
+.mn-grid legend{font-weight:700;font-size:13px;padding:0 4px}
+.mn-grid label{display:flex;gap:6px;align-items:center;font-size:13px;margin-top:5px}
+.mn-grid label.dis{color:var(--sub)}
+.mn-sum{font-size:12px;color:var(--sub);max-width:260px}
 .sb-items{padding:2px 0 0 32px}
 .sb-item{width:100%;display:flex;align-items:center;gap:6px;background:transparent;border:none;text-align:left;
   padding:7px 10px;border-radius:8px;cursor:pointer;font:inherit;font-size:14px;font-weight:600;color:var(--text)}
@@ -844,18 +858,28 @@ function empById(id){ return data.employees.find(e=>e.id===id); }
 function empName(id){ const e=empById(id); return e? e.nameKanji||e.nameRoma : '—'; }
 
 /* ---------------- 権限 ---------------- */
-function myEmail(){ return (session && session.user ? session.user.email : '').toLowerCase(); }
+/* 全体管理が「この人の画面を見る」を使っている間は、その人のメールで画面を作る（保存はできない） */
+let viewAs = null;
+function realEmail(){ return (session && session.user ? session.user.email : '').toLowerCase(); }
+function myEmail(){ return viewAs || realEmail(); }
 function myUser(){ const em=myEmail(); return data.allowedUsers.find(u=>(u.email||'').toLowerCase()===em) || null; }
 function myRole(){ const u=myUser(); return u ? (u.role||'社員') : 'ゲスト'; }
 function myRank(){ return ROLE_RANK[myRole()] != null ? ROLE_RANK[myRole()] : 0; }
-function canEdit(){ return myRank()>=2; }   // 管理者以上：全社データの編集
+/* 調整中のメニュー公開：全体管理以外は allowed_users.menus に入っているメニューだけ見られる。
+   自分の社員情報（talent）はだれでも見られる。 */
+const ALWAYS_MENUS = ['talent'];
+const MENU_EXTRA = [['dashboard','ダッシュボード・アラート'],['ann','アナウンス'],['company','企業情報']];
+function userMenus(){ const u=myUser(); return (u && Array.isArray(u.menus)) ? u.menus : []; }
+function menuOn(key){ return myRank()>=3 || ALWAYS_MENUS.includes(key) || userMenus().includes(key); }
+/* 編集できるのは全体管理と、メニューを任されている管理者（メニューが「自分の社員情報」だけの管理者は見るだけ） */
+function canEdit(){ return myRank()>=3 || (myRank()>=2 && userMenus().some(k=>!ALWAYS_MENUS.includes(k))); }
 function canAdmin(){ return myRank()>=3; }  // 全体管理：ユーザー管理・データ削除
 /* 自分自身の従業員レコード（メールで紐付け） */
 function myEmpId(){ const em=myEmail(); const e=data.employees.find(x=>(x.email||'').toLowerCase()===em && em); return e? e.id : null; }
-/* 閲覧できる従業員に絞り込む（管理者以上は全員、社員は自分のみ、ゲストは無し） */
+/* 閲覧できる従業員に絞り込む（全体管理と「従業員・人事情報」を任された管理者は全員、ほかは自分のみ、ゲストは無し） */
 function scopeEmps(list){
   const r = myRank();
-  if(r>=2) return list;
+  if(r>=3 || (r>=2 && userMenus().includes('employees'))) return list;
   if(r<=0) return [];
   const id = myEmpId();
   return list.filter(e=>e.id===id);
@@ -886,8 +910,8 @@ sb.from = function(table){
     const orig = b[m].bind(b);
     b[m] = function(){
       const need = WRITE_RANK[table] != null ? WRITE_RANK[table] : 2;
-      if(myRank() < need){
-        const blocked = Promise.resolve({data:null, error:{message:denyMsg()}});
+      if(viewAs || myRank() < need){
+        const blocked = Promise.resolve({data:null, error:{message: viewAs ? 'ほかの人の画面を見ている間は保存できません' : denyMsg()}});
         ['select','eq','neq','in','match','single','order','limit'].forEach(k=>{ blocked[k] = ()=>blocked; });
         return blocked;
       }
@@ -1054,6 +1078,7 @@ async function loadAll(){
     name: a.display_name || '',
     role: ROLES.includes(a.role) ? a.role : '社員',
     mhStaff: !!a.mh_staff,
+    menus: Array.isArray(a.menus) ? a.menus : null,
     addedAt: (a.added_at||'').slice(0,10),
   }));
   await loadMental();
@@ -1188,7 +1213,7 @@ async function start(){
     return;
   }
   await autoSeed();
-  if(!navAllowed(view)) view='dashboard';
+  if(!navAllowed(view)) view=homeView();
   render();
   startVersionWatch();
 }
@@ -1424,7 +1449,32 @@ const NAV = [
 ];
 function navAllowed(key){
   const it = NAV.find(n=>n[0]===key);
-  return !!it && myRank() >= it[2];
+  if(!it || myRank() < it[2]) return false;
+  if(menuOn(key)) return true;
+  /* 自分の社員情報の詳細（従業員・人事情報の画面を使う）は、だれでも開ける */
+  return key==='employees' && !!currentEmpId && currentEmpId===myEmpId();
+}
+/* 最初に出す画面：見られる画面のうち先頭のもの */
+function homeView(){ return ['dashboard','talent'].concat(NAV.map(n=>n[0])).find(k=>navAllowed(k)) || 'talent'; }
+function goHome(){ go(homeView()); }
+/* 全体管理が、ユーザー管理からその人の画面に入る（見るだけ） */
+function startViewAs(em){
+  if(!canAdmin() || viewAs) return;
+  em = (em||'').toLowerCase();
+  if(!em || em===realEmail()) return;
+  viewAs = em; tbOpen = null; currentEmpId = null; view = homeView();
+  render(); window.scrollTo(0,0);
+}
+function endViewAs(){
+  viewAs = null; tbOpen = null; currentEmpId = null; view = 'users';
+  render(); window.scrollTo(0,0);
+}
+function viewAsBarHtml(){
+  if(!viewAs) return '';
+  const u = myUser()||{}, me = data.employees.find(e=>e.id===myEmpId());
+  const nm = (me && (me.nameKanji||me.nameRoma)) || u.name || viewAs;
+  return `<div class="viewas-bar"><span>👁 <b>${esc(nm)}</b>（${esc(myRole())}）の画面を見ています。この間は保存できません。</span>
+    <button class="btn small" type="button" onclick="endViewAs()">自分の画面に戻る</button></div>`;
 }
 
 /* ================= お知らせ・更新通知 ================= */
@@ -1641,7 +1691,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261203.66';
+const APP_VER = 'ver.20261203.67';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -1656,7 +1706,7 @@ function toggleGroup(k){ sbOpen[k]=!sbOpen[k]; renderNav(); }
 function goMyPage(){
   tbOpen = null;
   const id = myEmpId();
-  if(id){ openEmp(id); } else { go('dashboard'); }
+  if(id){ openEmp(id); } else { goHome(); }
   document.getElementById('sidebar').classList.remove('open');
 }
 function renderNav(){
@@ -1674,8 +1724,15 @@ function renderNav(){
 
   let gno = 0;
   const groups = NAV_GROUPS.map(g=>{
-    const items = g.items.filter(([k])=>navAllowed(k));
-    if(!items.length) return '';
+    const items = g.items.filter(([k])=>navAllowed(k) && menuOn(k));
+    /* 見出しは出し、中身がまだ公開されていないグループは「準備中」にする
+       （権限レベルでそもそも使えないグループ＝設定など、は出さない） */
+    if(!items.length){
+      if(!g.items.some(([k])=>{ const it=NAV.find(n=>n[0]===k); return it && myRank()>=it[2]; })) return '';
+      gno++;
+      return `<div class="sb-group" style="--gc:var(--g-${g.tone});--gt:var(--g-${g.tone}-t)">
+        <div class="sb-gh sb-off" aria-disabled="true">${ic(g.icon)}<span>${gno}. ${esc(g.label)}</span><span class="soon">準備中</span></div></div>`;
+    }
     const open = sbOpen[g.key]; gno++;
     return `<div class="sb-group" style="--gc:var(--g-${g.tone});--gt:var(--g-${g.tone}-t)">
       <button class="sb-gh" onclick="toggleGroup('${g.key}')" aria-expanded="${open}">
@@ -1701,12 +1758,12 @@ function renderNav(){
 
   document.getElementById('topbar').innerHTML = `
     <button id="sbToggle" type="button" aria-label="メニューを開く" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
-    <button type="button" class="tb-logo" onclick="go('dashboard')" title="ダッシュボードへ">
+    <button type="button" class="tb-logo" onclick="goHome()" title="最初の画面へ">
       <span class="mark">KMT</span><span class="nm"><small>KMT HUMAN RESOURCES</small><b>人事管理システム</b><span class="v">${APP_VER}${newVerAvailable?' <em>→ 新しい版あり</em>':''}</span></span>
     </button>
     <nav class="tb-nav" aria-label="よく使うもの">
-      ${tbBtn('home', ic('home'), 'ダッシュボード', '', "go('dashboard')", view==='dashboard')}
-      ${myRank()>=1? `<div class="tb-wrap">${tbBtn('alert', ic('alert'), alertTitle, cnt(red+yel, red?'':'ok'), "tbToggle('alert')")}
+      ${navAllowed('dashboard')? tbBtn('home', ic('home'), 'ダッシュボード', '', "go('dashboard')", view==='dashboard'):''}
+      ${myRank()>=1 && navAllowed('dashboard')? `<div class="tb-wrap">${tbBtn('alert', ic('alert'), alertTitle, cnt(red+yel, red?'':'ok'), "tbToggle('alert')")}
         ${tbOpen==='alert'? `<div class="tb-pop">
           <div class="sb-alert" onclick="tbOpen=null;go('dashboard')">
             <div class="row"><b>${alertTitle}</b><span class="cnt ${red?'':'z'}">${red+yel}</span></div>
@@ -1715,7 +1772,7 @@ function renderNav(){
           </div>
           <div class="menu"><button type="button" onclick="tbOpen=null;go('dashboard')">ダッシュボードで見る →</button></div>
         </div>`:''}</div>`:''}
-      ${myRank()>=1? `<div class="tb-wrap">${tbBtn('ann', ic('ann'), 'アナウンス', cnt(unread), "tbToggle('ann')")}
+      ${myRank()>=1 && menuOn('ann')? `<div class="tb-wrap">${tbBtn('ann', ic('ann'), 'アナウンス', cnt(unread), "tbToggle('ann')")}
         ${tbOpen==='ann'? `<div class="tb-pop">${annCardHtml()}</div>`:''}</div>`:''}
       ${navAllowed('company')? tbBtn('company', ic('company'), '企業情報', '', "go('company')", view==='company'):''}
     </nav>
@@ -1751,7 +1808,7 @@ function renderNav(){
     <div class="sb-pill">人事管理</div>
     <div class="sb-single">
       ${navAllowed('company')? `<button class="sb-gh ${view==='company'?'active':''}" onclick="go('company')">${ic('company')}<span>企業情報</span></button>`:''}
-      <button class="sb-gh ${view==='dashboard'?'active':''}" onclick="go('dashboard')">${ic('home')}<span>ダッシュボード</span></button>
+      ${navAllowed('dashboard')? `<button class="sb-gh ${view==='dashboard'?'active':''}" onclick="go('dashboard')">${ic('home')}<span>ダッシュボード</span></button>`:''}
     </div>
     ${groups}
     <div class="sb-foot">
@@ -1780,7 +1837,7 @@ function updateBannerHtml(){
   </div>`;
 }
 function render(){
-  if(!navAllowed(view)) view='dashboard';
+  if(!navAllowed(view)) view=homeView();
   renderNav();
   const m = document.getElementById('main');
   if(view==='dashboard') m.innerHTML = viewDashboard();
@@ -1802,7 +1859,7 @@ function render(){
   else if(view==='users') m.innerHTML = viewUsers();
   else if(view==='data') m.innerHTML = viewData();
   /* 更新バナー・アップデート履歴は全画面共通で最上部に差し込む */
-  const b = updateBannerHtml() + (view==='dashboard' ? updPanelHtml() : '');
+  const b = viewAsBarHtml() + updateBannerHtml() + (view==='dashboard' ? updPanelHtml() : '');
   if(b) m.insertAdjacentHTML('afterbegin', b);
   /* 右上のトーストは画面の外側に置く（スクロールしても付いてくる） */
   const old = document.getElementById('updToast');
@@ -5373,6 +5430,8 @@ function viewEmpDetail(id){
   const myEvals = data.evaluations.filter(v=>v.empId===id).sort((a,b)=>(b.period||'').localeCompare(a.period||''));
   const myKpis = data.kpis.filter(k=>k.empId===id);
   const zd = daysUntil(e.zairyuExpiry);
+  /* 編集できない人（自分の社員情報だけを見る人）には、書類作成・メモ・書類・資産・評価・KPI を出さない（調整中） */
+  const full = canEdit();
   return `
   <div style="margin-bottom:12px"><button class="btn secondary" onclick="backFromEmp()">← 一覧へ</button></div>
   <div class="panel">
@@ -5392,13 +5451,13 @@ function viewEmpDetail(id){
         </div>
       </div>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      ${full? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
         <select id="docSelect" style="padding:7px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px">
           ${Object.entries(PRINT_DOCS).map(([k,d])=>`<option value="${k}">${d.title}</option>`).join('')}
         </select>
         <button class="btn secondary" onclick="printDoc('${e.id}', document.getElementById('docSelect').value)">📄 書類作成</button>
-        ${canEdit()? `<button class="btn" onclick="openEmpForm('${e.id}')">編集</button>`:''}
-      </div>
+        <button class="btn" onclick="openEmpForm('${e.id}')">編集</button>
+      </div>`:''}
     </div>
     <div class="grid cols3" style="margin-top:14px">
       <div>
@@ -5452,8 +5511,8 @@ function viewEmpDetail(id){
         <div style="margin-bottom:10px">${/^https?:\/\//i.test(e.personalDocsUrl||'')
           ? `<a class="btn small secondary" href="${esc(e.personalDocsUrl)}" target="_blank" rel="noopener">📁 本人資料を開く（Googleドライブ）</a>`
           : '<span class="muted">リンク未設定（編集画面の「8. 本人資料」に入力）</span>'}</div>
-        <div class="section-title">メモ</div>
-        <div style="white-space:pre-wrap;font-size:13px">${esc(e.notes||'—')}</div>
+        ${full? `<div class="section-title">メモ</div>
+        <div style="white-space:pre-wrap;font-size:13px">${esc(e.notes||'—')}</div>`:''}
       </div>
     </div>
   </div>
@@ -5481,7 +5540,7 @@ function viewEmpDetail(id){
     </div>`
     : `<p class="muted">スキル未評価です。${canEdit()?`<a href="javascript:void(0)" onclick="view='skills';skillSub='input';skillEmpId='${e.id}';render()">スキル管理タブから入力</a>できます。`:''}</p>`}
   </div>`:''}
-
+  ${full? `
   <div class="panel">
     <h2>📄 書類チェックリスト <span class="en">${p.done}/${p.total} 完了（${p.pct}%）</span></h2>
     <div class="progress" style="max-width:300px;margin-bottom:12px"><div style="width:${p.pct}%"></div></div>
@@ -5519,7 +5578,7 @@ function viewEmpDetail(id){
       <h2>🎯 担当KPI</h2>
       ${myKpis.length? `<table>${myKpis.map(k=>{const r=kpiRate(k);return `<tr class="clickable" onclick="openKpiForm('${k.id}')"><td>${esc(k.name)}</td><td>${r===null?'—':r+'%'}</td></tr>`;}).join('')}</table>` : '<div class="muted">個人KPIはありません。</div>'}
     </div>
-  </div>`;
+  </div>`:''}`;
 }
 async function setDoc(empId, docId, field, val){
   const e = empById(empId); if(!e) return;
@@ -6246,9 +6305,10 @@ function viewUsers(){
       <button class="btn small" onclick="addUser()">＋ ユーザーを追加</button>
     </div>
     <div class="tablewrap"><table>
-      <tr><th>メールアドレス</th><th>氏名</th><th>権限レベル</th><th title="こころの健康の個人結果を扱える担当者">メンタル担当</th><th>追加日</th><th></th></tr>
+      <tr><th>メールアドレス</th><th>氏名</th><th>権限レベル</th><th title="調整中：その人が開けるメニュー">見られるメニュー</th><th title="こころの健康の個人結果を扱える担当者">メンタル担当</th><th>追加日</th><th></th></tr>
       ${users.map(u=>{
         const self = u.email.toLowerCase()===myEmail();
+        const ue = esc(u.email);
         const lastOwner = u.role==='全体管理' && owners<=1;
         return `<tr>
           <td><b>${esc(u.email)}</b> ${self?'<span class="muted">(自分)</span>':''}</td>
@@ -6258,14 +6318,25 @@ function viewUsers(){
               ${ROLES.map(r=>`<option ${u.role===r?'selected':''}>${r}</option>`).join('')}
             </select>`}
           </td>
+          <td><div class="mn-sum">${esc(menuSummary(u))}</div>
+            <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap">
+              ${u.role!=='全体管理'?`<button class="btn small ghost" onclick="openMenuForm('${ue}')">変える</button>`:''}
+              ${self?'':`<button class="btn small secondary" onclick="startViewAs('${ue}')">👁 画面を見る</button>`}
+            </div></td>
           <td><label style="display:flex;gap:6px;align-items:center;font-size:12px">
             <input type="checkbox" ${u.mhStaff?'checked':''} onchange="setUserMhStaff('${esc(u.email)}', this.checked)">${u.mhStaff?'担当':'—'}</label></td>
           <td class="muted">${esc(u.addedAt||'—')}</td>
           <td>${(self||lastOwner)?'<span class="muted">削除不可</span>':`<button class="btn small ghost" onclick="removeUser('${esc(u.email)}')">削除</button>`}</td>
         </tr>`;
-      }).join('')||'<tr><td colspan="6" class="muted">ユーザーがいません。</td></tr>'}
+      }).join('')||'<tr><td colspan="7" class="muted">ユーザーがいません。</td></tr>'}
     </table></div>
     <p class="muted" style="margin-top:8px">※自分自身の権限変更・削除はできません（管理者不在によるロックアウト防止）。最後の「全体管理」も変更・削除できません。</p>
+    <ul class="muted" style="margin:8px 0 0 18px;font-size:13px;line-height:1.9">
+      <li><b>調整中のルール：</b>全体管理はすべて見られます。ほかの人は、左のメニューに大きな見出し（社員管理・評価制度など）だけが出て、中身は「準備中」です。</li>
+      <li>だれでも「社員情報」で<b>自分のカードと自分の情報だけ</b>は見られます（ほかの人の情報は出ません）。</li>
+      <li>「変える」でメニューを足すと、その人はそのメニューを開けます。管理者で、メニューを1つ以上もらった人は内容を<b>編集</b>もできます。「従業員・人事情報」をもらった管理者は全員の社員情報を見られます。</li>
+      <li>「👁 画面を見る」で、その人がログインしたときの画面をそのまま確かめられます（見ている間は保存できません）。</li>
+    </ul>
   </div>
   <div class="panel">
     <h2>権限レベルの説明 <span class="en">Permission levels</span></h2>
@@ -6280,6 +6351,50 @@ function viewUsers(){
       <li><b>メンタル担当</b>は「こころの健康」タブで個人の結果を見られる担当者です。<b>解雇・昇進・異動に直接の権限を持つ人には付けないでください</b>（法定ストレスチェックでも人事権を持つ者は実施事務従事者になれません）。管理者・全体管理でも、このチェックが無ければ個人結果は1件も表示されません（Supabase の RLS で制限）。</li>
     </ul>
   </div>`;
+}
+/* 調整中：ユーザーごとに開けるメニュー（allowed_users.menus） */
+function menuLabel(k){
+  const x = MENU_EXTRA.find(m=>m[0]===k); if(x) return x[1];
+  for(const g of NAV_GROUPS){ const it=g.items.find(i=>i[0]===k); if(it) return it[1]; }
+  const n = NAV.find(n=>n[0]===k); return n? n[1] : k;
+}
+function menuSummary(u){
+  if(u.role==='全体管理') return 'すべて';
+  const ms = (Array.isArray(u.menus)? u.menus : []).filter(k=>!ALWAYS_MENUS.includes(k));
+  if(!ms.length) return '自分の社員情報のみ（調整中）';
+  return '社員情報（自分）＋ ' + ms.map(menuLabel).join('・');
+}
+function openMenuForm(em){
+  if(!canAdmin() || viewAs) return;
+  const u = data.allowedUsers.find(x=>x.email===em); if(!u) return;
+  const rank = ROLE_RANK[u.role]||0;
+  const have = Array.isArray(u.menus)? u.menus : [];
+  const box = (k,label)=>{
+    const it = NAV.find(n=>n[0]===k);
+    const always = ALWAYS_MENUS.includes(k);
+    const tooHigh = it && rank < it[2];
+    const dis = always || tooHigh;
+    return `<label class="${dis?'dis':''}" ${tooHigh?'title="この権限レベルでは開けません"':''}><input type="checkbox" class="mn-ck" value="${k}" ${(always||have.includes(k))&&!tooHigh?'checked':''} ${dis?'disabled':''}>${esc(label)}${always?'（いつも：自分の分）':''}${tooHigh?'（権限が足りません）':''}</label>`;
+  };
+  modal(`<h2>見られるメニュー：${esc(u.name||u.email)} ${roleBadge(u.role)}</h2>
+    <p class="muted" style="font-size:13px">チェックしたメニューだけ、この人の左のメニューで開けます。ほかの見出しは「準備中」と出ます。${rank>=2?'メニューを1つ以上もらった管理者は、内容の編集もできます。':'社員の権限では、自分の分だけが見られ、編集はできません。'}</p>
+    <div class="mn-grid">
+      <fieldset><legend>上のバー・全体</legend>${MENU_EXTRA.map(m=>box(m[0],m[1])).join('')}</fieldset>
+      ${NAV_GROUPS.map(g=>`<fieldset><legend>${esc(g.label)}</legend>${g.items.map(i=>box(i[0],i[1])).join('')}</fieldset>`).join('')}
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+      <button class="btn ghost" onclick="closeModal()">やめる</button>
+      <button class="btn" onclick="saveMenus('${esc(em)}')">保存</button>
+    </div>`);
+}
+async function saveMenus(em){
+  if(!canAdmin() || viewAs){ toast(denyMsg(), true); return; }
+  const ms = [...document.querySelectorAll('.mn-ck:checked:not(:disabled)')].map(c=>c.value);
+  const r = await sb.from('allowed_users').update({menus: ms}).eq('email', em);
+  if(r.error){ toast('保存できませんでした：'+r.error.message, true); return; }
+  const u = data.allowedUsers.find(x=>x.email===em);
+  if(u) u.menus = ms;
+  closeModal(); render(); toast((u&&u.name||em)+' のメニューを保存しました');
 }
 async function setUserMhStaff(em, on){
   if(!canAdmin()){ toast(denyMsg(), true); render(); return; }
