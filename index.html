@@ -1222,7 +1222,11 @@ function authLinkMsg(){
   if(/type=signup/.test(INITIAL_HASH)) return {t:'登録の確認ができました。メールアドレスとパスワードでログインしてください。', ok:true};
   return {t:''};
 }
+/* 全体管理が仮のパスワードで用意したアカウント（user_metadata.must_change_password）は、
+   自分のパスワードに変えるまでシステムに入れない。仮のパスワードを入れるのは admin_set_temp_password（DB）の1か所だけ */
+function mustChangePassword(){ return !!(session && session.user && session.user.user_metadata && session.user.user_metadata.must_change_password); }
 async function start(){
+  if(mustChangePassword()){ showNewPassword('', true); return; }
   document.getElementById('main').innerHTML = '<div class="login-wrap"><div class="muted">データ読み込み中…</div></div>';
   try{ await loadAll(); }
   catch(e){ showLoadError(e); return; }
@@ -1379,16 +1383,17 @@ async function sendReset(){
   showLogin('再設定メールを送信しました。メール内のリンクを開くと、新しいパスワードを設定できます。（届かないときは迷惑メールもご確認ください）', true);
 }
 /* パスワード再設定 ②新しいパスワードを決める画面（リンクから戻ってきたとき） */
-function showNewPassword(msg){
+function showNewPassword(msg, forced){
   hideSidebar();
   document.getElementById('main').innerHTML = `
   <div class="login-wrap"><div class="login-card">
-    <h2>新しいパスワードを設定</h2>
-    <p class="muted">6文字以上で入力してください。設定するとそのままログインします。</p>
+    <h2>${forced?'自分のパスワードを決めてください':'新しいパスワードを設定'}</h2>
+    ${forced?`<p class="muted">いまは仮のパスワードでログインしています。<b>自分だけのパスワードに変えるまで、システムは使えません。</b><br>6文字以上で、仮のパスワードとは違うものにしてください。決めるとそのまま使えます。</p>`
+      :'<p class="muted">6文字以上で入力してください。設定するとそのままログインします。</p>'}
     <input type="password" id="np1" placeholder="新しいパスワード" autocomplete="new-password">
     <input type="password" id="np2" placeholder="もう一度入力" autocomplete="new-password">
     <button class="btn" onclick="setNewPassword()">この内容で設定する</button>
-    <button class="btn ghost" style="margin-top:8px" onclick="logout()">キャンセル</button>
+    <button class="btn ghost" style="margin-top:8px" onclick="logout()">${forced?'ログアウト':'キャンセル'}</button>
     <div class="login-msg" id="lg_msg">${esc(msg||'')}</div>
   </div></div>`;
   const p = document.getElementById('np2');
@@ -1402,14 +1407,18 @@ async function setNewPassword(){
   if(p1.length < 6){ msg.textContent='パスワードは6文字以上にしてください'; return; }
   if(p1 !== p2){ msg.textContent='2つのパスワードが一致しません'; return; }
   msg.textContent = '設定中…';
-  const {error} = await sb.auth.updateUser({password:p1});
+  const {data:upd, error} = await sb.auth.updateUser({password:p1, data:{must_change_password:false}});
   if(error){
-    msg.textContent = '設定に失敗しました：'+error.message+'（リンクの有効期限が切れている場合は、もう一度送り直してください）';
+    msg.textContent = /same|different from the old/i.test(error.message)
+      ? '仮のパスワードとは違うものにしてください'
+      : '設定に失敗しました：'+error.message+'（リンクの有効期限が切れている場合は、もう一度送り直してください）';
     return;
   }
   history.replaceState(null, '', location.pathname);   /* URLに残ったトークンを消す */
+  try{ await sb.auth.refreshSession(); }catch(e){}
   const {data:{session:s}} = await sb.auth.getSession();
   session = s;
+  if(session && upd && upd.user) session.user = upd.user;
   if(session){ await start(); toast('パスワードを変更しました'); }
   else showLogin('パスワードを設定しました。新しいパスワードでログインしてください。', true);
 }
@@ -1749,7 +1758,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261203.77';
+const APP_VER = 'ver.20261203.78';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -6387,6 +6396,53 @@ function roleBadge(r){
   const cls = r==='全体管理'?'b-red':r==='管理者'?'b-blue':r==='社員'?'b-green':'b-gray';
   return `<span class="badge ${cls}">${esc(r)}</span>`;
 }
+/* ログインの状態（アカウントがあるか・仮のパスワードのままか）。auth.users は画面から読めないので admin_auth_status（DB）で読む */
+let authStatus = null, authStatusLoading = false;
+async function loadAuthStatus(){
+  if(authStatusLoading) return; authStatusLoading = true;
+  try{ const r = await sb.rpc('admin_auth_status'); if(r.error) throw r.error; authStatus = {}; (r.data||[]).forEach(x=>authStatus[x.email]=x); }
+  catch(e){ authStatus = {error: e.message||String(e)}; }
+  authStatusLoading = false;
+  if(view==='users') render();
+}
+function authStatusCell(u, self){
+  if(!authStatus){ loadAuthStatus(); return '<span class="muted">読み込み中…</span>'; }
+  if(authStatus.error) return '<span class="muted">読めませんでした</span>';
+  const a = authStatus[(u.email||'').toLowerCase()] || {};
+  const st = !a.registered ? '<span class="badge b-gray">まだ</span>'
+    : a.must_change ? '<span class="badge b-yellow">仮のパスワード</span>'
+    : '<span class="badge b-green">使える</span>';
+  const last = a.last_sign_in_at ? `<div class="muted" style="font-size:11px">最終 ${esc(new Date(a.last_sign_in_at).toLocaleDateString('ja-JP'))}</div>` : '';
+  const btn = (self || viewAs) ? '' : `<button class="btn small ghost" style="margin-top:4px" onclick="openTempPassword('${esc(u.email)}')">${a.registered?'仮のパスワードに戻す':'仮のパスワードで用意'}</button>`;
+  return st + last + btn;
+}
+function openTempPassword(em){
+  if(!canAdmin() || viewAs) return;
+  const a = (authStatus||{})[em.toLowerCase()] || {};
+  modal(`<h3>仮のパスワード：${esc(em)}</h3>
+    <p class="muted" style="margin-bottom:10px">${a.registered
+      ? 'いまのパスワードを、ここで決める仮のパスワードに置き換えます。本人は次にログインしたとき、自分のパスワードに変えるまでシステムを使えません。'
+      : 'このメールアドレスのアカウントを、ここで決める仮のパスワードで用意します（確認メールは送りません）。本人は初めてログインしたとき、自分のパスワードに変えるまでシステムを使えません。'}
+      <br>仮のパスワードは6文字以上です。本人には、ほかの人に見られない方法で伝えてください。</p>
+    <div class="formgrid"><div style="grid-column:1/-1"><label for="tp1">仮のパスワード</label>
+      <input type="text" id="tp1" autocomplete="off" spellcheck="false"></div></div>
+    <div class="muted" id="tp_msg" style="min-height:18px;margin-top:8px"></div>
+    <div class="modal-actions">
+      <button class="btn secondary" onclick="closeModal()">キャンセル</button>
+      <button class="btn" onclick="saveTempPassword('${esc(em)}')">この仮のパスワードにする</button>
+    </div>`);
+  document.getElementById('tp1').focus();
+}
+async function saveTempPassword(em){
+  if(!canAdmin() || viewAs){ toast(denyMsg(), true); return; }
+  const pw = document.getElementById('tp1').value, msg = document.getElementById('tp_msg');
+  if(pw.length < 6){ msg.textContent = '6文字以上にしてください'; return; }
+  msg.textContent = '保存中…';
+  const r = await sb.rpc('admin_set_temp_password', {p_email: em, p_password: pw});
+  if(r.error){ msg.textContent = '用意できませんでした：' + r.error.message; return; }
+  closeModal(); authStatus = null; render();
+  toast(em + ' を仮のパスワードにしました');
+}
 function viewUsers(){
   if(!canAdmin()) return `<div class="panel"><h2>権限がありません</h2><p class="muted">${esc(denyMsg())}</p></div>`;
   const users = data.allowedUsers.slice().sort((a,b)=>(ROLE_RANK[b.role]-ROLE_RANK[a.role]) || a.email.localeCompare(b.email));
@@ -6394,7 +6450,7 @@ function viewUsers(){
   return `
   <div class="panel">
     <h2>ユーザー管理 <span class="en">User accounts &amp; permission levels</span></h2>
-    <p class="muted" style="margin-bottom:12px">ここに登録されたメールアドレスだけがログインできます。追加後、本人にログイン画面の「新規登録（初回のみ）」からパスワードを設定してもらってください（パスワードは本人が決めます）。</p>
+    <p class="muted" style="margin-bottom:12px">ここに登録されたメールアドレスだけがログインできます。追加したら「仮のパスワード」でアカウントを用意して、本人に伝えてください（確認メールは送りません）。本人は初めてログインしたときに、自分のパスワードに変えるまでシステムを使えません。本人がログイン画面の「はじめての方」から自分で登録することもできます。</p>
     <div class="toolbar">
       <input type="email" id="nu_email" placeholder="メールアドレス" style="width:240px">
       <input id="nu_name" placeholder="氏名（任意）" style="width:160px">
@@ -6402,7 +6458,7 @@ function viewUsers(){
       <button class="btn small" onclick="addUser()">＋ ユーザーを追加</button>
     </div>
     <div class="tablewrap"><table>
-      <tr><th>メールアドレス</th><th>氏名</th><th>権限レベル</th><th title="調整中：その人が開けるメニュー">見られるメニュー</th><th title="こころの健康の個人結果を扱える担当者">メンタル担当</th><th>追加日</th><th></th></tr>
+      <tr><th>メールアドレス</th><th>氏名</th><th>権限レベル</th><th title="調整中：その人が開けるメニュー">見られるメニュー</th><th title="こころの健康の個人結果を扱える担当者">メンタル担当</th><th>ログイン</th><th>追加日</th><th></th></tr>
       ${users.map(u=>{
         const self = u.email.toLowerCase()===myEmail();
         const ue = esc(u.email);
@@ -6422,10 +6478,11 @@ function viewUsers(){
             </div></td>
           <td><label style="display:flex;gap:6px;align-items:center;font-size:12px">
             <input type="checkbox" ${u.mhStaff?'checked':''} onchange="setUserMhStaff('${esc(u.email)}', this.checked)">${u.mhStaff?'担当':'—'}</label></td>
+          <td>${authStatusCell(u, self)}</td>
           <td class="muted">${esc(u.addedAt||'—')}</td>
           <td>${(self||lastOwner)?'<span class="muted">削除不可</span>':`<button class="btn small ghost" onclick="removeUser('${esc(u.email)}')">削除</button>`}</td>
         </tr>`;
-      }).join('')||'<tr><td colspan="7" class="muted">ユーザーがいません。</td></tr>'}
+      }).join('')||'<tr><td colspan="8" class="muted">ユーザーがいません。</td></tr>'}
     </table></div>
     <p class="muted" style="margin-top:8px">※自分自身の権限変更・削除はできません（管理者不在によるロックアウト防止）。最後の「全体管理」も変更・削除できません。</p>
     <ul class="muted" style="margin:8px 0 0 18px;font-size:13px;line-height:1.9">
