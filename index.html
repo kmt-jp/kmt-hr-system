@@ -1764,7 +1764,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261204.88';
+const APP_VER = 'ver.20261204.89';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -1946,6 +1946,8 @@ function updateBannerHtml(){
   </div>`;
 }
 function render(){
+  /* 評価管理のテスト用：ほかの画面に移るときは、見本のデータを必ず本物に戻す */
+  try{ if(view!=='evals') Hyoka.endTest(); }catch(e){}
   if(!navAllowed(view)) view=homeView();
   renderNav();
   const m = document.getElementById('main');
@@ -7650,6 +7652,7 @@ let saveT=null;
 function save(){clearTimeout(saveT);saveT=setTimeout(()=>{saveT=null;persist(S.m,S.period)},500)}
 function flush(){if(saveT){clearTimeout(saveT);saveT=null;persist(S.m,S.period)}}
 async function persist(mm,period){
+  if(TEST){const el=document.getElementById('hy-saved');if(el)el.textContent='テスト用（保存しません）';return}
   if(!evAdm())return;
   for(const id of Object.keys(mm)){
     const m=mm[id],sheet=sheetOf(m),js=JSON.stringify(sheet);
@@ -7736,6 +7739,7 @@ const weakLine=list=>list.length?`<div class="warnline" style="background:var(--
 /* 会社基準の最低限（分類ごと）。決めていない分類は、規律・ルール＝3、ほか＝2 */
 const baseOf=l=>{const b=data.evalBase||{};return b[l]!=null?+b[l]:(l==='規律・ルール'?3:2)};
 async function saveBase(l,v){const b=Object.assign({},data.evalBase||{});b[l]=v;data.evalBase=b;
+  if(TEST){toast('テスト用：会社基準は保存しません');return}
   try{await q(sb.from('org_chart').upsert({id:'eval_base',doc:{base:b},updated_at:new Date().toISOString(),updated_by:myEmail()}));toast('会社基準を保存しました')}catch(e){alert('会社基準を保存できませんでした')}}
 let ovSel=null;
 function baseHTML(){
@@ -7790,6 +7794,7 @@ function render(){
   const v=V();
   syncTop();
   if(S.page==='settings'&&!evAdm())S.page='list';
+  if(TEST&&(S.page==='settings'||S.page==='org'))S.page='list';
   if(S.page==='person'&&!canOpen(S.pid)){S.page='list';S.pleg=null}
   if(S.page==='settings'){renderSettings();return}
   if(S.page==='overview'){renderOverview();return}
@@ -8398,17 +8403,53 @@ function renderSettings(){
   app.querySelectorAll('[data-l]').forEach(c=>c.addEventListener('change',()=>upd(c.dataset.l,{evalLead:c.value},{eval_lead:c.value})));
 }
 
+/* ---------- テスト用（見本の社員でためす。データベースには何も保存しない） ----------
+   入っている間だけ data.employees／data.evaluations／data.evalBase を見本に入れ替え、出るときに元に戻す。
+   評価管理のほかの画面に移るときは、全体の render() が endTest() を呼んで必ず元に戻す。 */
+let TEST=false,REAL=null;
+function startTest(){
+  if(TEST||!evAdm())return;flush();
+  const P=perOf(S.period)?S.period:'2026下期';
+  REAL={emp:data.employees,ev:data.evaluations,base:data.evalBase,period:S.period};
+  const E=(n,name,g,dept,pos)=>({id:'test-'+n,nameKanji:name,nameRoma:name,status:'在籍',evalTarget:true,grade:g,department:dept,position:pos,evalLead:'代表',empNo:'T0'+n,hireDate:'2023-04-01'});
+  const emps=[E(1,'見本 一郎','2','グローバル人材課',''),E(2,'見本 二葉','2','営業部',''),E(3,'見本 三奈','3','グローバル人材課','リーダー'),E(4,'見本 四郎','1','支援管理部',''),E(5,'見本 五月','アルバイト','総務',''),E(6,'見本 六花','2','営業部','')];
+  /* [管理者の点の基本, 管理者の点の上書き, 自己評価の基本, 自己評価の上書き, 追加の設定] */
+  const NAK={'企業：対応の早さ':NA,'企業：対応の丁寧さ':NA,'企業：要望・トラブルの解決':NA};
+  const PLAN=[
+    [5,{'処理の早さ':4,'提案の実行':4,'届出：出張・経費':4},4,{'正確さ・丁寧さ':5},{published:true,fb:'（見本）全体に安定しています。次は後輩への共有を広げてください。'}],
+    [5,{'処理の早さ':2,'優先順位の判断':4},4,{'処理の早さ':3},{published:true,memo:{'処理の早さ':'（見本）依頼から着手まで2〜3日かかることが多い'},fb:'（見本）正確さは高いです。取りかかりの早さが課題です。'}],
+    [4,{'報連相・引継ぎ':2,'自分から動く':2,'自分で考える':3,'育成':3},4,{'報連相・引継ぎ':4},{}],
+    [4,{'勤怠（遅刻・早退・打刻）':1,'勤怠の報連相・申請':2,'処理の早さ':3},4,{'勤怠（遅刻・早退・打刻）':3},{memo:{'勤怠（遅刻・早退・打刻）':'（見本）10/3・10/17・11/5 無断の遅刻','勤怠の報連相・申請':'（見本）事後の申請が2回'}}],
+    [4,Object.assign({'挑戦・学習':3},NAK),4,NAK,{}],
+    [null,{},3,{'正確さ・丁寧さ':4,'協力の姿勢':4,'提案・発言':2},{submitted:false,half:true}]
+  ];
+  const evs=emps.map((e,i)=>{const g=GCODE(e.grade),kind=g==='P'?'part':'staff',m=mk(e.nameKanji,g,e.department,e.position,'代表',kind==='staff'?[60,30,10]:[0,0,0],kind),[bd,bo,sd,so,x]=PLAN[i];
+    items(g).forEach((k,j)=>{m.boss[k]=bo[k]!=null?bo[k]:bd;m.self[k]=so[k]!=null?so[k]:(x.half&&j>14?null:sd)});
+    m.submitted=x.submitted!==false;if(kind==='staff'&&bd!=null){m.seikaIn=true;m.companies=12+i*2;m.workers=55+i*10;m.moved={a:7+i,t:10};m.rates={newJob:[2,10],oldJob:[5,10],newDec:[3,10],oldDec:[4,10]};m.decided=4+i;m.kaizen=1+i%3;
+      if(i===0){m.companies=26;m.workers=140;m.moved={a:13,t:10};m.rates={newJob:[4,10],oldJob:[7,10],newDec:[5,10],oldDec:[6,10]};m.decided=10;m.kaizen=4}}
+    Object.assign(m,{published:!!x.published,fb:x.fb||'',memo:x.memo||{}});
+    return{id:'testv-'+(i+1),empId:e.id,period:P,status:'',sheet:sheetOf(m)}});
+  TEST=true;data.employees=emps;data.evaluations=evs;data.evalBase=REAL.base?Object.assign({},REAL.base):null;
+  S.period=P;S.page='list';S.viewer='admin';S.pid=null;S.sel=null;S.pleg=null;ovSel=null;
+  build();shell();render();window.scrollTo(0,0);
+}
+function endTest(){
+  if(!TEST)return false;clearTimeout(saveT);saveT=null;TEST=false;
+  data.employees=REAL.emp;data.evaluations=REAL.ev;data.evalBase=REAL.base;S.period=REAL.period;REAL=null;
+  S.page='list';S.viewer='admin';S.pid=null;S.sel=null;S.pleg=null;ovSel=null;return true}
+
 /* ---------- 画面の枠（期・表示の切り替え） ---------- */
 function shell(){
   const adm=evAdm(),ps=[...new Set(data.evaluations.filter(v=>!isLegacy(v)).map(v=>v.period).filter(Boolean).concat(S.period))].sort();
-  root.innerHTML=`<div class="hy-top">
-    <b class="hy-title">評価管理</b>
-    ${S.page==='org'?'':`<label class="muted" for="hy-period">期</label><select class="sc" id="hy-period">${ps.map(p=>`<option ${p===S.period?'selected':''}>${esc(p)}</option>`).join('')}</select>
-    ${adm?'<button class="btn" type="button" id="hy-newp">＋ 期を追加</button>':''}`}
+  root.innerHTML=`${TEST?'<div class="warnline" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 10px"><span><b>テスト用の画面です。</b>見本の社員（見本 一郎〜六花）でためせます。ここで入れた点・メモ・会社基準は<b>保存されません</b>。本番のデータは変わりません。</span><button class="btn primary" type="button" id="hy-testend">テスト用を終わる</button></div>':''}<div class="hy-top">
+    <b class="hy-title">評価管理${TEST?'（テスト用）':''}</b>
+    ${S.page==='org'?'':`<label class="muted" for="hy-period">期</label><select class="sc" id="hy-period" ${TEST?'disabled':''}>${ps.map(p=>`<option ${p===S.period?'selected':''}>${esc(p)}</option>`).join('')}</select>
+    ${adm&&!TEST?'<button class="btn" type="button" id="hy-newp">＋ 期を追加</button>':''}`}
+    ${adm&&!TEST?'<button class="btn" type="button" id="hy-test" title="見本の社員で、点の付け方やグラフをためします。何も保存しません">テスト用でためす</button>':''}
     ${S.page==='settings'||S.page==='overview'||S.page==='org'?'':'<label class="muted" for="hy-viewer">表示</label><select class="sc" id="hy-viewer"></select>'}
     <span style="flex:1"></span><span class="muted" id="hy-saved"></span>
   </div>
-  <nav class="hy-menu" aria-label="評価管理のメニュー">${[['overview','① 評価制度の概要'],['org','② 組織図'],['list',adm||evLead()?'③ 社員の一覧':'③ わたしの評価']].concat(adm?[['settings','④ 対象者の設定']]:[]).map(([k,l])=>`<button type="button" data-menu="${k}" ${S.page===k||(k==='list'&&S.page==='person')?'aria-current="page"':''}>${l}</button>`).join('')}</nav>
+  <nav class="hy-menu" aria-label="評価管理のメニュー">${[['overview','① 評価制度の概要'],['org','② 組織図'],['list',adm||evLead()?'③ 社員の一覧':'③ わたしの評価']].concat(adm?[['settings','④ 対象者の設定']]:[]).filter(x=>!TEST||(x[0]!=='org'&&x[0]!=='settings')).map(([k,l])=>`<button type="button" data-menu="${k}" ${S.page===k||(k==='list'&&S.page==='person')?'aria-current="page"':''}>${l}</button>`).join('')}</nav>
   <div id="hy-app" class="hy-main"></div>`;
   app=root.querySelector('#hy-app');
   const vs=root.querySelector('#hy-viewer');
@@ -8416,6 +8457,8 @@ function shell(){
     vs.value=S.viewer;vs.addEventListener('change',()=>{S.viewer=vs.value;render()})}
   const hp=root.querySelector('#hy-period');if(hp)hp.addEventListener('change',e=>{flush();S.period=e.target.value;S.pleg=null;build();if(S.page==='person'&&S.m[S.pid])S.sel=S.pid;shell();render()});
   root.querySelectorAll('[data-menu]').forEach(b=>b.addEventListener('click',()=>{flush();S.page=b.dataset.menu;S.pleg=null;if(S.page==='list'&&evLead())S.viewer='lead';build();shell();render();window.scrollTo(0,0)}));
+  const tb=root.querySelector('#hy-test');if(tb)tb.addEventListener('click',startTest);
+  const te=root.querySelector('#hy-testend');if(te)te.addEventListener('click',()=>{endTest();build();shell();render();window.scrollTo(0,0)});
   const np=root.querySelector('#hy-newp');if(np)np.addEventListener('click',()=>{const p=(prompt('新しい期の名前を入力してください（例：2027上期）')||'').trim();if(!p)return;flush();S.period=p;build();shell();render()});
 }
 function syncTop(){const vs=root&&root.querySelector('#hy-viewer');if(vs)vs.value=S.viewer}
@@ -8426,7 +8469,7 @@ function mount(el){
 }
 /* ほかの画面（タレントなど）から、新しい形のシートの点とランクを出す */
 function calc(v){if(isLegacy(v))return null;const e=empById(v.empId);if(!e)return null;const m=memberFrom(e,v),t=total(m);return{seika:seika(m),koudou:koudou(m).a,total:t,rank:rank(t,capB(m))}}
-return {mount,calc};
+return {mount,calc,endTest};
 })();
 
 /* ================= 組織図（評価管理の「② 組織図」） =================
