@@ -1758,7 +1758,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261204.84';
+const APP_VER = 'ver.20261204.85';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -7299,13 +7299,22 @@ sb.auth.onAuthStateChange((event, s)=>{
    インセンティブの計算は、ここにはまだ入れていない。 */
 const Hyoka=(function(){
 const BEHAVIOR=[
-  {g:'業務・タスク管理',items:['報連相・引継ぎ','正確性','スピード・優先順位','期限と自己完結（催促なし）','やり遂げる力','記録・アラート対応','共有事項の確認']},
-  {g:'人への対応',items:['企業への対応','人材への対応']},
-  {g:'チームへの貢献',items:['気づきの共有','協力の姿勢','全体の流れへの配慮']},
-  {g:'規律・自己管理',items:['誠実さ・規律','勤怠（遅刻・早退・打刻）','勤怠の報連相・申請','届出：出張・経費']},
-  {g:'成長・改善',items:['改善・工夫','提案・発言','挑戦・学習']}
+  {g:'仕事の進め方',items:['正確さ・丁寧さ','処理の早さ','優先順位の判断','期限と自己完結（催促なし）','やり遂げる力']},
+  {g:'情報の共有',items:['報連相・引継ぎ','記録・アラート対応','共有事項の確認','気づきの共有']},
+  {g:'顧客対応',items:['企業：対応の早さ','企業：対応の丁寧さ','企業：要望・トラブルの解決','人材：対応の早さ','人材：対応の丁寧さ','人材：支援・状況把握']},
+  {g:'チームへの貢献',items:['協力の姿勢','全体の流れへの配慮']},
+  {g:'規律・ルール',items:['誠実さ・規律','勤怠（遅刻・早退・打刻）','勤怠の報連相・申請','届出：出張・経費']},
+  {g:'主体性',items:['自分から動く','自分で考える','提案・発言','提案の実行']},
+  {g:'成長・改善',items:['改善・工夫','挑戦・学習']}
 ];
-const NEW=new Set(['期限と自己完結（催促なし）','やり遂げる力','記録・アラート対応','共有事項の確認','気づきの共有','全体の流れへの配慮','勤怠（遅刻・早退・打刻）','勤怠の報連相・申請','届出：出張・経費','提案・発言']);
+const NEW=new Set(['処理の早さ','優先順位の判断','期限と自己完結（催促なし）','やり遂げる力','記録・アラート対応','共有事項の確認','気づきの共有','企業：対応の早さ','企業：対応の丁寧さ','企業：要望・トラブルの解決','人材：対応の早さ','人材：対応の丁寧さ','人材：支援・状況把握','全体の流れへの配慮','勤怠（遅刻・早退・打刻）','勤怠の報連相・申請','届出：出張・経費','自分から動く','自分で考える','提案・発言','提案の実行']);
+/* 必須項目：管理者の評価が2点なら行動点の上限3.0、1点なら上限2.0＋総合ランクの上限B */
+const MUST=['誠実さ・規律','勤怠（遅刻・早退・打刻）','勤怠の報連相・申請'];
+/* 対象外：担当していない人は顧客対応の項目を「対象外」にでき、平均から外す */
+const NA='x';
+const canNA=it=>it.indexOf('企業：')===0||it.indexOf('人材：')===0;
+const numv=x=>(x==null||x===''||x===NA)?null:+x;
+const showv=x=>x===NA?'対象外':x;
 const EXTRA={'3':['チーム管理','育成'],'4M':['チーム管理','育成','複数チーム管理、判断と評価'],'4S':['分野の責任'],'5':['方針と全体']};
 const RATIO={'5':.8,'4M':.7,'4S':.7,'3':.6,'2':.5,'1':.3,'L':.5,'P':0};
 const gl=m=>m.grade==='L'?'現地スタッフ':m.grade==='P'?'アルバイト':'等級'+m.grade;
@@ -7319,20 +7328,26 @@ const DESC={
    '必要なことを期限までに報告・連絡・相談できる。できないときは報告し、引継ぎをする',
    'ときどき報告が遅れる。できない仕事を抱えたままで、引継ぎが遅れることがある',
    '報告がない、遅い。できない仕事を言わずに止めてしまう'],
- '正確性':['書類・入力・申請などを、間違いなく行う',
+ '正確さ・丁寧さ':['書類・入力・申請などを、見直しをして、間違いなく仕上げる（早さは「処理の早さ」で見る）',
    'ミスがほとんどなく、自分で見直しの仕組みを作っている',
    'ミスが少なく、見直しを習慣にしている',
    'ミスはまれで、あっても自分で気づいて直せる',
    'ときどきミスがあり、人に直してもらうことがある',
    '同じミスを繰り返し、やり直しが多い'],
- 'スピード・優先順位':['急ぐもの・大事なものから手を付け、すぐに動く',
-   '急ぎと大事を見分けてすぐに動き、周りの仕事の順番も考えられる',
-   '急ぎの仕事にすぐ取りかかり、大事なものを後回しにしない',
+ '処理の早さ':['仕事にすぐ取りかかり、作業そのものも早い（正確さは「正確さ・丁寧さ」で見る）',
+   'すぐに取りかかり、作業も早い。空いた時間でほかの仕事も進められる',
+   '頼まれたらすぐに取りかかり、作業も早い',
+   'ふつうの早さで取りかかり、進められる',
+   '取りかかりが遅い、または作業に時間がかかることがときどきある',
+   '取りかかりが遅く、作業にも時間がかかり、仕事がたまる'],
+ '優先順位の判断':['急ぐもの・大事なものを見分けて、手を付ける順番を決める',
+   '急ぎと大事を正しく見分け、周りの仕事の順番も考えて動ける',
+   '急ぎと大事を自分で見分け、大事なものを後回しにしない',
    '優先順位をつけて、順番どおりに進める',
    'ときどき順番を間違え、急ぎの仕事が後回しになる',
-   '後回しが多く、急ぎの仕事に手を付けるのが遅い'],
+   '順番を考えずに進め、急ぎや大事な仕事が後回しになることが多い'],
  '期限と自己完結（催促なし）':['自分の仕事を、人からリマインドされなくても、期限までに自分で終える',
-   'リマインドなしで、いつも期限より前に終える。周りの人の期限も気にかけて声をかけられる',
+   'リマインドなしで、いつも期限どおりに終える。遅れそうなときは、期限の前に自分から相談する。周りの人の期限も気にかけて声をかけられる',
    'リマインドなしで、期限どおりに終える',
    'ほぼ期限どおりだが、期限の前にリマインドが要ることがときどきある',
    '期限の前のリマインドがよく要る。または、期限を過ぎてからリマインドされて動くことがときどきある',
@@ -7344,29 +7359,53 @@ const DESC={
    'ときどき途中で止まり、催促が必要になる',
    '途中で投げ出す、または放置することがある'],
  '記録・アラート対応':['担当案件の記録をきちんと残し、システムのリマインドやアラートに対応する',
-   '記録がいつも最新で、アラートが出る前に先回りして対応している',
-   '記録が早く正確で、アラートやリマインドにもすぐ対応している',
-   '記録を期限までに残し、アラートやリマインドに対応している',
-   'ときどき記録の遅れや、アラート・リマインドの放置がある',
+   '記録に漏れがなく、アラートが出る前に対応を済ませている',
+   '記録に漏れがなく、アラートやリマインドを放置しない',
+   '必要な記録を残し、アラートやリマインドに対応している',
+   'ときどき記録の漏れや、アラート・リマインドの放置がある',
    '記録の未記入や、アラートの放置が多い'],
  '共有事項の確認':['MTG・グループ・システムからの共有事項に目を通し、理解して行動する',
-   '共有事項をすぐに理解して動き、分かりにくい点は自分から確認して周りにも伝える',
-   '共有事項を早めに確認し、内容を理解して行動している',
+   '共有事項を理解して動き、分かりにくい点は自分から確認して周りにも伝える',
+   '共有事項を漏れなく確認し、内容を理解して行動している',
    '共有事項に目を通し、内容を理解して行動している',
    'ときどき見落としがあり、同じことを何度も聞くことがある',
    '共有事項を読まず、見落としを繰り返す'],
- '企業への対応':['企業の担当者との連絡、要望やトラブルへの対応、信頼関係づくり',
-   '企業から信頼され、要望の先回りや改善の提案ができる',
-   '企業の要望に早く丁寧に応え、企業から名前を挙げて頼られることがある',
-   '連絡・対応が丁寧で早く、約束を守る',
-   'ときどき返信が遅れたり、確認不足で企業に手間をかけたりする',
-   '返信が遅い、約束を忘れるなどで、企業から苦情が出る'],
- '人材への対応':['外国人材の相談への対応、生活・仕事の支援、義務的支援を行う',
-   '人材から頼られ、問題が大きくなる前に気づいて動ける',
-   '相談に早く丁寧に応え、人材の状況の変化にも気づける',
-   '相談に早く丁寧に応え、義務的支援を漏れなく行う',
-   'ときどき相談への対応が遅れたり、支援の記録が遅れたりする',
-   '相談への対応が遅い、支援の漏れがある'],
+ '企業：対応の早さ':['企業からの連絡への返信や、対応を始めるまでが早い。約束した期日を守る',
+   '当日中に返信し、時間がかかるときは見通しを先に伝える。企業を待たせることがない',
+   '返信・対応が早く、約束した期日を必ず守る',
+   '返信・対応は遅れず、約束した期日を守る',
+   'ときどき返信が遅れ、企業を待たせることがある',
+   '返信が遅い、約束した期日を忘れるなどで、企業から催促や苦情が出る'],
+ '企業：対応の丁寧さ':['伝える内容が正確で分かりやすい。確認不足で企業に手間をかけない',
+   '内容が正確で分かりやすく、相手の立場に合わせた伝え方ができる。企業から名前を挙げて頼られる',
+   '内容が正確で分かりやすく、聞き返されることがほとんどない',
+   '内容が正確で、言葉づかいも丁寧',
+   'ときどき確認不足や説明不足で、企業に手間をかける',
+   '間違った案内や失礼な対応があり、企業から苦情が出る'],
+ '企業：要望・トラブルの解決':['企業の要望やトラブルを正しくつかみ、解決まで進める',
+   '要望を先回りしてつかみ、改善の提案もできる。トラブルは再発を防ぐところまで進める',
+   '要望やトラブルの原因をつかみ、自分で解決まで進める',
+   '要望やトラブルを受けたら、相談しながら解決まで進める',
+   '要望やトラブルの対応が途中で止まることがある',
+   '要望やトラブルを放置する、または人に任せきりにする'],
+ '人材：対応の早さ':['外国人材からの相談への返信や、対応を始めるまでが早い',
+   '当日中に返信し、時間がかかるときは見通しを先に伝える。人材を待たせることがない',
+   '相談への返信・対応が早い',
+   '相談への返信・対応は遅れない',
+   'ときどき返信や対応が遅れ、人材を待たせることがある',
+   '返信や対応が遅く、人材から催促や不満が出る'],
+ '人材：対応の丁寧さ':['相手に合わせて分かりやすく伝える。話しやすい相手になっている',
+   '相手の理解度や気持ちに合わせて伝え、人材から頼られている',
+   '分かりやすく伝え、相手が理解したかを確かめている',
+   '内容が正確で、態度も丁寧',
+   'ときどき説明不足や一方的な伝え方で、誤解が起きる',
+   '間違った案内や冷たい対応があり、人材から不満が出る'],
+ '人材：支援・状況把握':['義務的支援や定期面談を漏れなく行い、人材の状況の変化に気づく',
+   '人材の変化に気づき、問題が大きくなる前に動ける。支援に漏れがない',
+   '義務的支援や定期面談を漏れなく行い、状況の変化にも気づける',
+   '義務的支援や定期面談を漏れなく行う',
+   'ときどき支援や面談の漏れ・遅れがある',
+   '支援や面談の漏れが多い。人材の状況をつかんでいない'],
  '気づきの共有':['自分の案件で知った注意点・失敗・うまくいった方法を、ほかの人にも役立つ形で共有する（自分の案件の報告・引継ぎは「報連相・引継ぎ」で見る）',
    '自分の案件で得た注意点や工夫を、手順やルールの形にしてチーム全体に広めている',
    '注意点や気づきを、聞かれる前に自分から共有している',
@@ -7394,9 +7433,9 @@ const DESC={
  '勤怠（遅刻・早退・打刻）':['そもそも遅刻・早退・打刻ミスをしない（休暇の回数や長さでは点にしない）',
    '遅刻・早退・打刻ミスがない。時間に余裕をもって始業し、周りの手本になっている',
    '遅刻・早退・打刻ミスがない',
-   '遅刻・早退・打刻ミスはまれ（半期に1〜2回まで）',
-   'ときどき遅刻・早退・打刻ミスがある',
-   '遅刻・早退・打刻ミスが多い'],
+   '遅刻・早退・打刻ミスはまれ（半期に1〜2回まで）で、無断のものはない',
+   '遅刻・早退・打刻ミスがときどきある（半期に3回以上）。または、無断の遅刻・早退が半期に1〜2回ある',
+   '無断の遅刻・早退が半期に3回以上ある。または、遅刻・早退・打刻ミスが毎月のようにある'],
  '勤怠の報連相・申請':['遅刻・早退・休暇のときに、決まった順で報告・連絡・申請をする。連休のときは引継ぎ・調整もする',
    '分かった時点ですぐ、決まった順で報告・申請する。休暇は早めに申請し、引継ぎも整える',
    '決まった順で、事前に報告・申請している。休暇の引継ぎもできている',
@@ -7409,6 +7448,24 @@ const DESC={
    '出張の事前申請を守り、提出の遅れはまれ',
    'ときどき提出が遅れる、または不備があり、出し直しになる',
    '事前申請なしの出張がある。提出の遅れを繰り返す'],
+ '自分から動く':['指示を待たずに、必要なことに自分で気づいて動く（任された仕事を催促なしで終えるかは「期限と自己完結」で見る）',
+   '自分で課題を見つけて動き、周りも巻き込んで進める',
+   '言われる前に気づいて、自分から動くことが多い',
+   '言われたことは確実にやる。自分から動くことは時々ある',
+   '言われたことだけをやる。指示がないと止まる',
+   '言われたことも、何度か言わないとやらない'],
+ '自分で考える':['困ったときや判断が要るときに、まず自分で考え、自分の案を持って相談する',
+   '自分で原因と解決の案を考えて判断し、結果を報告する。周りの人の相談にも乗れる',
+   '相談するときは、いつも自分の案と理由を持ってくる',
+   '自分の考えを持って相談することが多い',
+   '「どうすればいいですか」と答えだけを聞くことが多い',
+   '自分で考えずに、すぐ人に聞く。または、分からないまま止まる'],
+ '提案の実行':['提案して終わりにせず、自分で動いて形にする',
+   '自分の提案を、周りを巻き込んで最後まで形にし、結果も確かめる',
+   '自分の提案を、自分で動いて形にする',
+   '提案したことを、手伝ってもらいながら進める',
+   '提案はするが、実行は人に任せることが多い',
+   '提案しても動かない。または、提案そのものがない'],
  '改善・工夫':['今のやり方をよくする工夫をして、形にする（改善一覧に登録）',
    '自分で仕組みを変え、チームの時間やミスを減らした',
    '自分の工夫を、同じ仕事をする人にも広めている',
@@ -7421,12 +7478,12 @@ const DESC={
    '気づいたことを提案し、自分の意見を言える',
    '聞かれれば意見を言うが、自分から提案することは少ない',
    '提案や意見をほとんど言わない'],
- '挑戦・学習':['新しい仕事や知識に取り組み、できることを増やす',
+ '挑戦・学習':['新しい仕事や知識に取り組み、できることを増やす。注意されたことを次に生かす',
    '新しい仕事を自分から引き受け、学んだことを仕事に生かしている',
    '自分から学び、新しい仕事にも前向きに取り組んでいる',
-   '必要な知識を学び、頼まれた新しい仕事に取り組む',
-   '新しい仕事に取り組むが、学ぶのは言われたときだけになりがち',
-   '新しい仕事を避ける。学ぼうとしない'],
+   '必要な知識を学び、頼まれた新しい仕事に取り組む。注意されたことは直す',
+   '新しい仕事に取り組むが、学ぶのは言われたときだけになりがち。同じ注意を受けることがある',
+   '新しい仕事を避ける。学ぼうとせず、同じ注意を繰り返す'],
  'チーム管理':['チームの仕事の進み具合と分担を見て、やり方をそろえる',
    'チームの成果が上がるように、分担と進め方を自分で整えている',
    'チームの進み具合を把握し、遅れる前に分担を調整できる',
@@ -7581,7 +7638,7 @@ function build(){
   if(!VIEWERS.some(v=>v.id===S.viewer))S.viewer=VIEWERS.length?VIEWERS[0].id:'';
 }
 function statusOf(m){if(m.published)return['フィードバック公開済み','p-ok'];if(m.submitted)return['自己評価 提出済み','p-acc'];
-  const a=avg(m.self);return a.n?['自己評価 入力中（'+a.n+'/'+Object.keys(m.self).length+'）','p-warn']:['自己評価 未入力','p-warn']}
+  const a=bavg(m,m.self);return a.n?['自己評価 入力中（'+a.n+'/'+Object.keys(m.self).length+'）','p-warn']:['自己評価 未入力','p-warn']}
 /* 保存：変わった人の分だけ、少し待ってからデータベースに書く */
 let saveT=null;
 function save(){clearTimeout(saveT);saveT=setTimeout(()=>{saveT=null;persist(S.m,S.period)},500)}
@@ -7591,7 +7648,7 @@ async function persist(mm,period){
   for(const id of Object.keys(mm)){
     const m=mm[id],sheet=sheetOf(m),js=JSON.stringify(sheet);
     if(snap[id]===js)continue;
-    const st=m.published?'確定':m.submitted?'上長評価中':avg(m.self).n?'自己評価中':'目標設定';
+    const st=m.published?'確定':m.submitted?'上長評価中':bavg(m,m.self).n?'自己評価中':'目標設定';
     let ev=data.evaluations.find(v=>v.empId===id&&v.period===period&&!isLegacy(v));
     const prev=snap[id];snap[id]=js;
     try{
@@ -7650,7 +7707,18 @@ function locCalc(m){const L=m.loc;
 function seika(m){if(!m.seikaIn)return null;if(m.kind==='local')return locCalc(m).total;
   return(tantoP(m).p*m.mix.tanto+eigyoP(m)*m.mix.eigyo+kanriP(m)*m.mix.kanri)/100}
 function avg(o){const v=Object.values(o).filter(x=>x!=null&&x!=='');return v.length?{a:v.reduce((s,x)=>s+ +x,0)/v.length,n:v.length,miss:Object.keys(o).length-v.length}:{a:null,n:0,miss:Object.keys(o).length}}
-function koudou(m){return avg(m.boss)}
+function groupsOf(grade){const gs=BEHAVIOR.map(g=>({l:g.g,items:g.items})),ex=EXTRA[grade]||[];if(ex.length)gs.push({l:'等級で増える項目',items:ex});return gs}
+/* 行動の平均：分類ごとに平均してから、分類の平均を合わせる（項目の多い分類が重くならないように）。対象外は外す */
+function bavg(m,o){o=o||{};let n=0,miss=0;items(m.grade).forEach(k=>{const v=o[k];if(v==null||v==='')miss++;else n++});
+  const ga=groupsOf(m.grade).map(g=>{const v=g.items.map(i=>numv(o[i])).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null}).filter(x=>x!=null);
+  return{a:ga.length?ga.reduce((a,b)=>a+b,0)/ga.length:null,n,miss}}
+/* 行動点：管理者の評価の平均。必須項目が2点以下なら上限をかける */
+function koudou(m){const k=bavg(m,m.boss),low=MUST.map(i=>[i,numv(m.boss[i])]).filter(x=>x[1]!=null&&x[1]<=2);
+  k.raw=k.a;k.lim=null;k.rankCap=false;k.why='';
+  if(low.length){const mn=Math.min(...low.map(x=>x[1]));k.lim=mn<=1?2:3;k.rankCap=mn<=1;k.why=low.map(x=>x[0]+'：'+x[1]+'点').join('、');if(k.a!=null&&k.a>k.lim)k.a=k.lim}
+  return k}
+const capB=m=>!!(m.cap||koudou(m).rankCap);
+const limLine=(m,k)=>k.lim==null?'':`<div class="warnline">必須項目（${esc(k.why)}）のため、行動点の上限は ${k.lim.toFixed(1)} です${k.raw!=null&&k.raw>k.lim?'（平均は '+f1(k.raw)+'）':''}。${k.rankCap?'総合ランクの上限もBになります。':''}</div>`;
 function total(m){const r=RATIO[m.grade];const k=koudou(m),sk=seika(m);if(k.a==null)return null;if(r===0)return k.a;if(sk==null)return null;return sk*r+k.a*(1-r)}
 function rank(x,cap){if(x==null)return'—';let r=x>=4.5?'S':x>=3.7?'A':x>=2.8?'B':x>=2.0?'C':'D';if(cap&&(r==='S'||r==='A'))r='B';return r}
 
@@ -7690,12 +7758,12 @@ function render(){
     <p class="note">${adm?'':'自分と、自分が評価者になっている人だけが出ます（見るだけ）。自分の点は、フィードバックが公開されると出ます。'}名前をクリックすると、その人のページ（社員情報・入社年数・毎年の前半と後半の評価）が開きます。点とランクは上で選んでいる期（${esc(S.period)}）のものです。</p>
     <div class="tw"><table id="list"><thead><tr>
       <th>名前</th><th>等級</th><th>所属・肩書</th><th>評価者</th><th class="n">成果</th><th class="n">行動</th><th class="n">総合</th><th>ランク</th><th>状況</th>
-    </tr></thead><tbody>${vis.map(id=>{const m=S.m[id],t=total(m),k=koudou(m),r=rank(t,m.cap);
+    </tr></thead><tbody>${vis.map(id=>{const m=S.m[id],t=total(m),k=koudou(m),r=rank(t,capB(m));
       /* 自分の行は、公開されるまで点を出さない（全体管理を除く） */
       const hide=!adm&&id===me&&!m.published;
       return `<tr data-id="${id}" tabindex="0"><td><button type="button" class="linkname" data-open="${id}">${esc(m.name)}</button>${!adm&&id===me?' <span class="muted">（自分）</span>':''}</td><td>${m.grade==='L'?'現地':m.grade==='P'?'アルバイト':m.grade}</td><td>${esc(m.dept)}${m.title?'　'+esc(m.title):''}</td><td>${leadName(m)}</td>
       ${hide?'<td class="n">—</td><td class="n">—</td><td class="n">—</td><td><span class="muted">公開前</span></td>':`<td class="n">${fx(seika(m))}</td><td class="n">${k.a==null?'—':f1(k.a)}</td><td class="n">${t==null?'—':f1(t)}</td>
-      <td><span class="rank r-${r}">${r}</span>${m.cap?' <span class="pill p-warn">上限B</span>':''}</td>`}
+      <td><span class="rank r-${r}">${r}</span>${capB(m)?' <span class="pill p-warn">上限B</span>':''}${k.lim!=null?' <span class="pill p-warn">行動の上限'+k.lim.toFixed(1)+'</span>':''}</td>`}
       <td><span class="pill ${statusOf(m)[1]}">${statusOf(m)[0]}</span></td></tr>`}).join('')}</tbody></table></div>
   </section>
   ${adm?pastLegacyHtml():''}`;
@@ -7784,7 +7852,8 @@ function renderOverview(){
   </section>
   <section class="hpanel">
     <h2>総合点の出し方</h2>
-    <p class="note" style="margin-top:0">総合点 ＝ 成果点 × 成果の割合 ＋ 行動点 × 行動の割合。行動点は管理者（評価者）の評価の平均です。自己評価は話し合いの材料で、総合点には入りません。</p>
+    <p class="note" style="margin-top:0">総合点 ＝ 成果点 × 成果の割合 ＋ 行動点 × 行動の割合。行動点は管理者（評価者）の評価の平均です（分類ごとに平均してから、分類の平均を合わせます。「対象外」の項目は外します）。自己評価は話し合いの材料で、総合点には入りません。</p>
+    <p class="note"><b>必須項目</b>（${MUST.map(esc).join('・')}）：管理者の評価が1つでも2点なら行動点の上限は3.0、1つでも1点なら行動点の上限は2.0で、総合ランクの上限もBになります。ほかの項目が高くても補えません。必須項目に1点・2点を付けるときは、管理者メモに事実（日付・回数）を書きます。</p>
     <div class="tw"><table><thead><tr><th>等級</th><th class="n">成果</th><th class="n">行動</th><th>成果で見るもの</th></tr></thead><tbody>
     ${GORDER.map(g=>`<tr><td>${gname[g]}</td><td class="n">${pct(RATIO[g])}</td><td class="n">${pct(1-RATIO[g])}</td><td>${g==='P'?'成果の数字はなし（行動だけで評価）':g==='L'?'動いた数・確率・決まった数（同僚の評価もあり）':'担当・営業・管理の3つを、仕事の割合で合わせる'}</td></tr>`).join('')}
     </tbody></table></div>
@@ -7805,7 +7874,7 @@ function renderOverview(){
   </div>
   <section class="hpanel">
     <h2>行動の項目</h2>
-    <div class="grid2">${BEHAVIOR.map(g=>`<div class="box"><b>${esc(g.g)}</b><ul class="ov-list">${g.items.map(i=>`<li>${esc(i)}${NEW.has(i)?' <span class="new">新</span>':''}${DESC[i]?`<div class="muted">${esc(DESC[i][0])}</div>`:''}</li>`).join('')}</ul></div>`).join('')}</div>
+    <div class="grid2">${BEHAVIOR.map(g=>`<div class="box"><b>${esc(g.g)}</b><ul class="ov-list">${g.items.map(i=>`<li>${esc(i)}${NEW.has(i)?' <span class="new">新</span>':''}${MUST.includes(i)?' <span class="pill p-warn">必須</span>':''}${DESC[i]?`<div class="muted">${esc(DESC[i][0])}</div>`:''}</li>`).join('')}</ul></div>`).join('')}</div>
     <h3>等級で増える項目</h3>
     <ul class="ov-list">${Object.entries(EXTRA).map(([g,l])=>`<li>${gname[g]||g}：${l.map(esc).join('、')}</li>`).join('')}</ul>
   </section>`;
@@ -7841,7 +7910,7 @@ function renderPerson(){
   const cell=p=>{
     const v2=evs.find(v=>v.period===p&&!isLegacy(v)),lg=evs.find(v=>v.period===p&&isLegacy(v));
     const on=S.pleg?S.pleg===p:(inT&&S.period===p);
-    if(v2&&inT){const m=memberFrom(e,v2),t=total(m),r=rank(t,m.cap),st=statusOf(m);
+    if(v2&&inT){const m=memberFrom(e,v2),t=total(m),r=rank(t,capB(m)),st=statusOf(m);
       return `<button type="button" class="ycell ${on?'on':''}" data-p="${esc(p)}" data-k="v2"><b>総合 ${t==null?'—':f1(t)}</b> <span class="rank r-${r}">${r}</span><br><span class="pill ${st[1]}">${st[0]}</span>${lg?'<br><span class="muted">前の形のシートもあり</span>':''}</button>`}
     if(lg){const its=legacyItems(lg.sheet),sa=oldAvg(its,'self'),ba=oldAvg(its,'boss');
       return `<button type="button" class="ycell ${on?'on':''}" data-p="${esc(p)}" data-k="lg"><b>前の形のシート</b><br><span class="muted">自己 ${fx(sa)}・上司 ${fx(ba)}（0〜5点）</span></button>`}
@@ -7990,25 +8059,26 @@ function localBars(m){const c=locCalc(m);return `<div class="box"><div class="bo
   <p class="note">棒の長さ＝点（5点満点）。目標や標準が入っていないグループは計算から外します。</p></div>`}
 function mixSel(id,val,dis){let o='';for(let i=0;i<=100;i+=10)o+=`<option value="${i}" ${i===val?'selected':''}>${i}%</option>`;return `<select class="sc" id="${id}" ${dis?'disabled':''}>${o}</select>`}
 
-function scoreSel(id,val,dis){return `<select class="sc" id="${id}" ${dis?'disabled':''}><option value="">—</option>${[5,4,3,2,1].map(n=>`<option value="${n}" ${+val===n?'selected':''}>${n}</option>`).join('')}</select>`}
+function scoreSel(id,val,dis,na){return `<select class="sc" id="${id}" ${dis?'disabled':''}><option value="">—</option>${[5,4,3,2,1].map(n=>`<option value="${n}" ${+val===n?'selected':''}>${n}</option>`).join('')}${na?`<option value="${NA}" ${val===NA?'selected':''}>対象外</option>`:''}</select>`}
+const selv=v=>v===''?null:v===NA?NA:+v;
 
 function tabKoudou(m,b){
-  const s=avg(m.self),k=avg(m.boss),ex=EXTRA[m.grade]||[],PL=m.kind==='local',pa=avg(m.peer||{}),ceA=canEditAny(m);
-  const row=(it,i)=>{const sv=m.self[it],bv=m.boss[it],d=(sv!=null&&bv!=null&&bv!=='')?bv-sv:null;
+  const s=bavg(m,m.self),k=koudou(m),ex=EXTRA[m.grade]||[],PL=m.kind==='local',pa=bavg(m,m.peer||{}),ceA=canEditAny(m);
+  const row=(it,i)=>{const sv=m.self[it],bv=m.boss[it],d=(numv(sv)!=null&&numv(bv)!=null)?bv-sv:null,na=canNA(it);
     const D=DESC[it],ce=canEdit(m,it);
-    return `<tr><td class="item"><div class="iname"><span class="ino">${i+1}</span>${esc(it)}${NEW.has(it)?'<span class="new">新</span>':''}${it==='企業への対応'?' <span class="muted">（営業部の部長の意見を聞いて付ける）</span>':''}</div>
+    return `<tr><td class="item"><div class="iname"><span class="ino">${i+1}</span>${esc(it)}${NEW.has(it)?'<span class="new">新</span>':''}${MUST.includes(it)?'<span class="pill p-warn">必須</span>':''}${it.indexOf('企業：')===0?' <span class="muted">（営業部の部長の意見を聞いて付ける）</span>':''}</div>
     ${D?`<div class="idesc">${esc(D[0])}</div><details><summary>5点〜1点の姿</summary><dl class="lv">${[5,4,3,2,1].map((p,j)=>`<dt>${p}点</dt><dd>${esc(D[j+1])}</dd>`).join('')}</dl></details>`:''}</td>
-    <td class="n">${sv==null?'<span class="muted">未入力</span>':sv}</td>${PL?`<td class="n">${scoreSel('pr-'+i,m.peer[it],!ceA)}</td>`:''}
+    <td class="n">${sv==null?'<span class="muted">未入力</span>':showv(sv)}</td>${PL?`<td class="n">${scoreSel('pr-'+i,m.peer[it],!ceA,na)}</td>`:''}
     <td class="ep"><div class="epread">${m.ep[it]?esc(m.ep[it]):'<span class="muted">記入なし</span>'}</div></td>
     <td class="ep"><textarea class="sm" id="mm-${i}" aria-label="${esc(it)}の管理者メモ" placeholder="管理者メモ" ${ce?'':'disabled'}>${esc(m.memo[it]||'')}</textarea>
       <label class="pubchk" for="mp-${i}"><input type="checkbox" id="mp-${i}" ${m.memoPub[it]?'checked':''} ${ce?'':'disabled'}>本人に公表</label></td>
-    <td class="n">${scoreSel('bs-'+i,bv,!ce)}</td>
+    <td class="n">${scoreSel('bs-'+i,bv,!ce,na)}</td>
     <td class="n">${d==null?'':d>0?'<span class="diff-up">+'+d+'</span>':d<0?'<span class="diff-down">'+d+'</span>':'0'}</td></tr>`};
   let i=0;
   b.innerHTML=`
   <div class="grid2" style="margin-top:10px">
-    <div class="box"><div class="box-h"><b>行動点（管理者の評価の平均）</b><span class="score">${k.a==null?'—':f1(k.a)}<small> 点</small></span></div>
-      <p class="note">自己評価の平均：${s.a==null?'未入力':f1(s.a)}${k.miss?'　／　管理者の未入力：'+k.miss+'項目':''}</p></div>
+    <div class="box"><div class="box-h"><b>行動点（管理者の評価・分類ごとの平均）</b><span class="score">${k.a==null?'—':f1(k.a)}<small> 点</small></span></div>
+      <p class="note">自己評価の平均：${s.a==null?'未入力':f1(s.a)}${k.miss?'　／　管理者の未入力：'+k.miss+'項目':''}</p>${limLine(m,k)}</div>
     <div class="box"><b>点の意味</b><p class="note" style="margin-top:4px">${[5,4,3,2,1].map(n=>n+'＝'+SCALE[n]).join('／')}</p></div>
   </div>
   ${PL?`<div class="addrow"><label for="peerby" class="muted">同僚の評価をする社員（同じ国籍の担当）</label><select class="sc" id="peerby" ${ceA?'':'disabled'}><option value="">未設定</option>${STAFF().map(n=>`<option ${m.peerBy===n?'selected':''}>${n}</option>`).join('')}</select><span class="muted">同僚の評価の平均：${pa.a==null?'未入力':f1(pa.a)}（総合点には入れず、管理者が評価するときの参考にします）</span></div>`:''}
@@ -8017,24 +8087,26 @@ function tabKoudou(m,b){
     ${ex.length?`<tr><th colspan="${PL?7:6}">${gl(m)}で増える項目</th></tr>`+ex.map(it=>row(it,i++)).join(''):''}
   </tbody></table></div>
   ${m.submitted&&canEditAny(m)?'<div class="addrow"><span class="pill p-acc">自己評価 提出済み</span><button class="btn" type="button" id="sendback">本人に差し戻す</button></div>':''}
-  <p class="note">自己評価とエピソードは本人が「本人の画面」で入力します。管理者メモは、「本人に公表」にチェックした項目だけ、結果の公開後に本人に見えます（点数は全項目見えます）。差が大きい項目は、フィードバックで話し合う材料にします。休暇は回数や長さで点にせず、「勤怠の報連相・申請」で申請・報告と、連休のときの引継ぎ・調整を見ます。</p>`;
-  items(m.grade).forEach((it,j)=>{const e=b.querySelector('#bs-'+j);if(e)e.addEventListener('change',()=>{m.boss[it]=e.value===''?null:+e.value;save();render()});
+  <p class="note">自己評価とエピソードは本人が「本人の画面」で入力します。管理者メモは、「本人に公表」にチェックした項目だけ、結果の公開後に本人に見えます（点数は全項目見えます）。差が大きい項目は、フィードバックで話し合う材料にします。休暇は回数や長さで点にせず、「勤怠の報連相・申請」で申請・報告と、連休のときの引継ぎ・調整を見ます。行動点は、分類ごとに平均してから合わせます。顧客対応の項目は、担当していない人は「対象外」を選ぶと平均から外れます。「必須」の項目に1点・2点を付けるときは、先に管理者メモに事実（日付・回数）を書いてください（2点＝行動点の上限3.0、1点＝上限2.0と総合ランクの上限B）。</p>`;
+  items(m.grade).forEach((it,j)=>{const e=b.querySelector('#bs-'+j);if(e)e.addEventListener('change',()=>{const v=selv(e.value);
+      if(MUST.includes(it)&&numv(v)!=null&&v<=2&&!String(m.memo[it]||'').trim()){alert('「'+it+'」は必須項目です。1点・2点を付けるときは、先に管理者メモに事実（日付・回数）を書いてください。');e.value=m.boss[it]==null?'':m.boss[it];return}
+      m.boss[it]=v;save();render()});
     const mm=b.querySelector('#mm-'+j);if(mm)mm.addEventListener('change',()=>{m.memo[it]=mm.value;save()});
-    const pr=b.querySelector('#pr-'+j);if(pr)pr.addEventListener('change',()=>{m.peer[it]=pr.value===''?null:+pr.value;save();render()});
+    const pr=b.querySelector('#pr-'+j);if(pr)pr.addEventListener('change',()=>{m.peer[it]=selv(pr.value);save();render()});
     const mp=b.querySelector('#mp-'+j);if(mp)mp.addEventListener('change',()=>{m.memoPub[it]=mp.checked;save()})});
   const pb=b.querySelector('#peerby');if(pb)pb.addEventListener('change',()=>{m.peerBy=pb.value;save()});
   const sb=b.querySelector('#sendback');if(sb)sb.addEventListener('click',()=>{m.submitted=false;m.published=false;save();render()});
 }
 
 function tabSougou(m,b,ed){
-  const r=RATIO[m.grade],sk=seika(m),k=koudou(m),t=total(m),rk=rank(t,m.cap),raw=rank(t,false);
+  const r=RATIO[m.grade],sk=seika(m),k=koudou(m),t=total(m),rk=rank(t,capB(m)),raw=rank(t,false);
   b.innerHTML=`
   <div class="grid2" style="margin-top:10px">
     <div class="box"><div class="box-h"><b>総合点</b><span><span class="score">${t==null?'—':f1(t)}</span> <span class="rank r-${rk}" style="vertical-align:middle">${rk}</span></span></div>
       <div class="formula" style="margin-top:8px">成果 ${fx(sk)} × ${Math.round(r*100)}% ＋ 行動 ${k.a==null?'—':f1(k.a)} × ${Math.round((1-r)*100)}%（${gl(m)}）</div>
       <p class="note">S 4.5以上／A 3.7〜4.49／B 2.8〜3.69／C 2.0〜2.79／D 2.0未満</p>
       <label class="chk" for="cap"><input type="checkbox" id="cap" ${m.cap?'checked':''} ${ed?'':'disabled'}><span>この期に、記録簿の未記入放置・届出漏れ・個人情報の事故があった（点数にかかわらず、ランクの上限をBにする）</span></label>
-      ${m.cap&&raw!==rk?`<div class="warnline">点数ではランク${raw}ですが、上限のためBにしています。</div>`:''}
+      ${limLine(m,k)}${capB(m)&&raw!==rk?`<div class="warnline">点数ではランク${raw}ですが、上限のためBにしています。</div>`:''}
     </div>
     <div class="box"><b>昇給・昇格・降格</b>
       <p class="note" style="margin-top:6px">評価は判断の材料で、決めるのは代表です。昇格は、代表が決めたとき、または役割が空いた・増えたとき（目安：2期続けてA以上＋1つ上の等級の行動項目が3点以上）。</p>
@@ -8063,14 +8135,14 @@ const oldToNew=x=>x==null?null:Math.min(5,x+1);
 /* 今の行動の項目 ← 前のシートの質問（文の一部で探す） */
 const OLD_MAP={
  '報連相・引継ぎ':['ホウレンソウ'],
- '正確性':['決められた手順どおり','原因追及とともに'],
- 'スピード・優先順位':['優先順位をつけ'],
+ '正確さ・丁寧さ':['決められた手順どおり','原因追及とともに'],
+ '処理の早さ':['優先順位をつけ'],
+ '優先順位の判断':['優先順位をつけ'],
  '期限と自己完結（催促なし）':[],
  'やり遂げる力':['最後まで責任をもって','最後までやり遂げて'],
  '記録・アラート対応':[],
  '共有事項の確認':['業務指示・命令の内容を理解'],
- '企業への対応':['接客態度','お客様に納得'],
- '人材への対応':[],
+ '企業：対応の丁寧さ':['接客態度','お客様に納得'],
  '気づきの共有':[],
  '協力の姿勢':['忙しそうな人','本音で話し合える','人の意見を受け入れ'],
  '全体の流れへの配慮':[],
@@ -8079,8 +8151,9 @@ const OLD_MAP={
  '勤怠の報連相・申請':[],
  '届出：出張・経費':[],
  '改善・工夫':['工夫や改善を行った','目的意識'],
- '提案・発言':['主体的な動き'],
- '挑戦・学習':['志高く','ステージごとに','自らの目標','未経験の仕事','再チャレンジ','次の課題'],
+ '自分から動く':['主体的な動き','やらせてほしい'],
+ '提案・発言':[],
+ '挑戦・学習':['志高く','ステージごとに','自らの目標','再チャレンジ','次の課題'],
  'チーム管理':[],
  '育成':['新人や下位者']
 };
@@ -8093,7 +8166,7 @@ function tabLegacy(id,b,m){
   const card=(l,x)=>`<div class="card"><span>${l}</span><b>${fx(x)}</b><small>今の基準の目安：${fx(x==null?null:oldToNew(x))}</small></div>`;
   const nowItems=m?items(m.grade):Object.keys(OLD_MAP);
   const cmp=nowItems.map((it,n)=>{const qs=OLD_MAP[it]||[],hit=its.filter(i=>qs.some(q=>i.q.indexOf(q)>=0));
-    const ob=oldAvg(hit,'boss'),os=oldAvg(hit,'self'),nb=m&&m.boss[it]!=null&&m.boss[it]!==''?+m.boss[it]:null,base=ob!=null?oldToNew(ob):os!=null?oldToNew(os):null,d=nb!=null&&base!=null?nb-base:null;
+    const ob=oldAvg(hit,'boss'),os=oldAvg(hit,'self'),nb=m?numv(m.boss[it]):null,base=ob!=null?oldToNew(ob):os!=null?oldToNew(os):null,d=nb!=null&&base!=null?nb-base:null;
     return `<tr><td><span class="ino">${n+1}</span>${esc(it)}</td><td class="muted" style="font-size:12px">${hit.length?hit.map(i=>esc(i.q)).join('<br>'):'前のシートに近い項目なし'}</td>
       <td class="n">${fx(os)}</td><td class="n">${fx(ob)}</td><td class="n"><b>${fx(base)}</b></td>${m?`<td class="n">${nb==null?'—':nb}</td><td class="n">${d==null?'':d>0?'<span class="diff-up">+'+f1(d)+'</span>':d<0?'<span class="diff-down">'+f1(d)+'</span>':'0'}</td>`:''}</tr>`}).join('');
   const CIRC='①②③④⑤⑥⑦⑧⑨⑩';
@@ -8140,9 +8213,8 @@ function tabLegacy(id,b,m){
 
 /* ---------- グラフ ---------- */
 function grpAvg(m,src){
-  const gs=BEHAVIOR.map(g=>({l:g.g,items:g.items})),ex=EXTRA[m.grade]||[];
-  if(ex.length)gs.push({l:'等級で増える項目',items:ex});
-  return{labels:gs.map(g=>g.l),vals:gs.map(g=>{const v=g.items.map(i=>src[i]).filter(x=>x!=null&&x!=='');return v.length?v.reduce((a,b)=>a+ +b,0)/v.length:null})}}
+  const gs=groupsOf(m.grade);
+  return{labels:gs.map(g=>g.l),vals:gs.map(g=>{const v=g.items.map(i=>numv(src[i])).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null})}}
 function radarSVG(labels,series){
   const N=labels.length,cx=290,cy=225,R=140,LR=R+16,pt=(i,r)=>{const a=-Math.PI/2+2*Math.PI*i/N;return[cx+Math.cos(a)*r,cy+Math.sin(a)*r]};
   let s=`<svg class="radar" viewBox="0 0 580 450" role="img" aria-label="行動評価のレーダーチャート">`;
@@ -8164,8 +8236,8 @@ function tabGraph(m,b,mode){
   const t=tantoP(m),mv=movedP(m),dc=decidedP(m),ra=ratesAvg(m),ep=eigyoP(m),kp=kanriP(m),sk=seika(m),r=RATIO[m.grade],k=koudou(m),tt=total(m);
   const rm=S.rmode||'group',its=items(m.grade);
   const labels=rm==='group'?grpAvg(m,m.self).labels:its.map((it,i)=>(i+1)+' '+it);
-  const sv=rm==='group'?grpAvg(m,m.self).vals:its.map(i=>m.self[i]??null);
-  const bv=rm==='group'?grpAvg(m,m.boss).vals:its.map(i=>(m.boss[i]===''?null:m.boss[i])??null);
+  const sv=rm==='group'?grpAvg(m,m.self).vals:its.map(i=>numv(m.self[i]));
+  const bv=rm==='group'?grpAvg(m,m.boss).vals:its.map(i=>numv(m.boss[i]));
   const series=[{name:'自己評価',vals:sv,color:'var(--ok)',dash:true}];if(showBoss)series.push({name:'管理者の評価',vals:bv,color:'var(--accent)'});
   const mixTotal=m.mix.tanto+m.mix.eigyo+m.mix.kanri;
   b.innerHTML=`
@@ -8184,10 +8256,10 @@ function tabGraph(m,b,mode){
         ${hbar('決まった数',dc.p,5,'var(--ok)',dc.p+'点',m.decided+'件（全社の標準 '+STD.decided+'件）')}
       </div>`:''}
     </div>`}
-    <div class="box"><div class="box-h"><b>総合：成果と行動の合わせ方</b><span><span class="score">${tt==null?'—':f1(tt)}</span> <span class="rank r-${rank(tt,m.cap)}" style="vertical-align:middle">${rank(tt,m.cap)}</span></span></div>
+    <div class="box"><div class="box-h"><b>総合：成果と行動の合わせ方</b><span><span class="score">${tt==null?'—':f1(tt)}</span> <span class="rank r-${rank(tt,capB(m))}" style="vertical-align:middle">${rank(tt,capB(m))}</span></span></div>
       <div class="stack" role="img" aria-label="総合点の内訳"><i style="width:${tt==null?0:sk*r/5*100}%;background:var(--accent)"></i><i style="width:${tt==null?0:k.a*(1-r)/5*100}%;background:var(--ok)"></i></div>
       <div class="legend"><span style="--c:var(--accent)">成果 ${fx(sk)} × ${Math.round(r*100)}% ＝ ${sk==null?'—':f1(sk*r)}</span><span style="--c:var(--ok)">行動 ${k.a==null?'—':f1(k.a)} × ${Math.round((1-r)*100)}% ＝ ${k.a==null?'—':f1(k.a*(1-r))}</span></div>
-      <p class="note">全体の長さ＝5点満点。${gl(m)}は成果${Math.round(r*100)}：行動${Math.round((1-r)*100)}。S 4.5以上／A 3.7〜／B 2.8〜／C 2.0〜／D 2.0未満${m.cap?'。今期は上限Bです':''}</p>
+      <p class="note">全体の長さ＝5点満点。${gl(m)}は成果${Math.round(r*100)}：行動${Math.round((1-r)*100)}。S 4.5以上／A 3.7〜／B 2.8〜／C 2.0〜／D 2.0未満${capB(m)?'。今期は上限Bです':''}</p>
       ${self&&!m.published?'<p class="note">総合点とランクは、結果が公開されると見られます。</p>':''}
     </div>
   </div>
@@ -8197,7 +8269,7 @@ function tabGraph(m,b,mode){
       <div class="seg" role="group" aria-label="表示の切り替え"><button type="button" data-rm="group" aria-pressed="${rm==='group'}">${BEHAVIOR.length}つの分類</button><button type="button" data-rm="item" aria-pressed="${rm==='item'}">項目ごと（${its.length}）</button></div></div>
     ${radarSVG(labels,series)}
     <div class="legend" style="justify-content:center"><span style="--c:var(--ok)">自己評価${sv.some(v=>v!=null)?'':'（未入力）'}</span>${showBoss?`<span style="--c:var(--accent)">管理者の評価</span>`:''}<span style="--c:var(--sub)">点線の輪＝3点（期待どおり）</span></div>
-    <p class="note" style="text-align:center">${rm==='group'?'分類ごとの項目の平均点です。':'番号は行動の項目の番号です。'}未入力の項目は中心（0）に表示されます。${self&&!m.published?'管理者の評価は、結果の公開後に重ねて表示されます。':'自己評価と管理者の評価が離れている方向が、フィードバックで話し合うところです。'}</p>
+    <p class="note" style="text-align:center">${rm==='group'?'分類ごとの項目の平均点です。':'番号は行動の項目の番号です。'}未入力・対象外の項目は中心（0）に表示されます。${self&&!m.published?'管理者の評価は、結果の公開後に重ねて表示されます。':'自己評価と管理者の評価が離れている方向が、フィードバックで話し合うところです。'}</p>
   </div>`;
   b.querySelectorAll('[data-rm]').forEach(x=>x.addEventListener('click',()=>{S.rmode=x.dataset.rm;save();render()}));
 }
@@ -8221,31 +8293,32 @@ function renderSelf(mid){
   if(S.stab==='seika'){tabSeika(m,b,false);b.insertAdjacentHTML('afterbegin','<p class="note" style="margin-top:10px">成果の数字は管理者が入力します。違っていると思ったら、評価者に相談してください。</p>');return}
   if(S.stab==='fb'){
     if(!m.published){b.innerHTML=`<div class="lock"><b>まだ公開されていません</b><p class="muted">代表の査定が終わると、総合点・ランク・評価者からのフィードバックがここに表示されます（1/15ごろ）。</p></div>`;return}
-    const t=total(m),rk=rank(t,m.cap),k=koudou(m);
+    const t=total(m),rk=rank(t,capB(m)),k=koudou(m);
     b.innerHTML=`<div class="grid2" style="margin-top:10px">
       <div class="box"><div class="box-h"><b>総合</b><span><span class="score">${t==null?'—':f1(t)}</span> <span class="rank r-${rk}" style="vertical-align:middle">${rk}</span></span></div>
-        <dl class="kv"><dt>成果点</dt><dd>${fx(seika(m))}</dd><dt>行動点（管理者の評価）</dt><dd>${k.a==null?'—':f1(k.a)}</dd><dt>自己評価の平均</dt><dd>${avg(m.self).a==null?'—':f1(avg(m.self).a)}</dd></dl>
+        <dl class="kv"><dt>成果点</dt><dd>${fx(seika(m))}</dd><dt>行動点（管理者の評価）</dt><dd>${k.a==null?'—':f1(k.a)}</dd><dt>自己評価の平均</dt><dd>${bavg(m,m.self).a==null?'—':f1(bavg(m,m.self).a)}</dd></dl>
+        ${limLine(m,k)}
         ${m.cap?'<div class="warnline">今期は記録簿の未記入放置・届出漏れ・個人情報の事故のいずれかがあったため、ランクの上限がBになっています。</div>':''}</div>
       <div class="box"><b>${leadName(m)}からのフィードバック</b><p style="margin:8px 0 0;white-space:pre-wrap">${esc(m.fb)||'<span class="muted">まだ記入されていません</span>'}</p></div></div>
       <div class="tw" style="margin-top:12px"><table><thead><tr><th>項目</th><th class="n">自己評価</th><th class="n">管理者の評価</th><th>管理者からのメモ</th></tr></thead><tbody>
-      ${its.map((it,j)=>`<tr><td><span class="ino">${j+1}</span>${esc(it)}</td><td class="n">${m.self[it]??'—'}</td><td class="n">${m.boss[it]??'—'}</td>
+      ${its.map((it,j)=>`<tr><td><span class="ino">${j+1}</span>${esc(it)}</td><td class="n">${showv(m.self[it])??'—'}</td><td class="n">${showv(m.boss[it])??'—'}</td>
         <td class="ep"><div class="epread">${m.memoPub[it]&&m.memo[it]?esc(m.memo[it]):'<span class="muted">—</span>'}</div></td></tr>`).join('')}</tbody></table></div>
       <p class="note">管理者の評価の点数は、すべての項目で見られます。管理者からのメモは、管理者が公表を選んだ項目だけ表示されます。</p>`;
     return}
   b.innerHTML=`
-  <p class="note" style="margin-top:10px">各項目を、自分の等級に期待される水準と比べて1〜5点で選びます。「5点〜1点の姿」を開くと目安が見られます。休暇の回数や長さは点になりません。</p>
-  <div class="cards"><div class="card"><span>入力した項目</span><b>${filled} / ${its.length}</b></div><div class="card"><span>自己評価の平均</span><b>${avg(m.self).a==null?'—':f1(avg(m.self).a)}</b></div><div class="card"><span>締切</span><b>12/15</b><small>提出すると修正できません</small></div></div>
+  <p class="note" style="margin-top:10px">各項目を、自分の等級に期待される水準と比べて1〜5点で選びます。「5点〜1点の姿」を開くと目安が見られます。休暇の回数や長さは点になりません。顧客対応の項目は、担当していない場合は「対象外」を選びます（平均から外れます）。</p>
+  <div class="cards"><div class="card"><span>入力した項目</span><b>${filled} / ${its.length}</b></div><div class="card"><span>自己評価の平均</span><b>${bavg(m,m.self).a==null?'—':f1(bavg(m,m.self).a)}</b></div><div class="card"><span>締切</span><b>12/15</b><small>提出すると修正できません</small></div></div>
   <div class="tw" style="margin-top:12px"><table><thead><tr><th>項目</th><th>具体的なエピソード（自由記入）</th><th class="n">自己評価</th></tr></thead><tbody>
-  ${(()=>{let i=0;const row=it=>{const D=DESC[it],j=i++;return `<tr><td class="item"><div class="iname"><span class="ino">${j+1}</span>${esc(it)}${NEW.has(it)?'<span class="new">新</span>':''}</div>
+  ${(()=>{let i=0;const row=it=>{const D=DESC[it],j=i++;return `<tr><td class="item"><div class="iname"><span class="ino">${j+1}</span>${esc(it)}${NEW.has(it)?'<span class="new">新</span>':''}${MUST.includes(it)?'<span class="pill p-warn">必須</span>':''}</div>
     ${D?`<div class="idesc">${esc(D[0])}</div><details><summary>5点〜1点の姿</summary><dl class="lv">${[5,4,3,2,1].map((p,x)=>`<dt>${p}点</dt><dd>${esc(D[x+1])}</dd>`).join('')}</dl></details>`:''}</td>
     <td class="ep"><textarea class="sm" id="ep-${j}" aria-label="${esc(it)}の具体的なエピソード" placeholder="例：いつ、何をして、どうなったか" ${lockd?'disabled':''}>${esc(m.ep[it]||'')}</textarea></td>
-    <td class="n">${scoreSel('ss-'+j,m.self[it],lockd)}</td></tr>`};
+    <td class="n">${scoreSel('ss-'+j,m.self[it],lockd,canNA(it))}</td></tr>`};
     const ex=EXTRA[m.grade]||[];
     return BEHAVIOR.map(g=>`<tr><th colspan="3">${g.g}</th></tr>`+g.items.map(row).join('')).join('')+(ex.length?`<tr><th colspan="3">${gl(m)}で増える項目</th></tr>`+ex.map(row).join(''):'')})()}
   </tbody></table></div>
   <div class="addrow">${lockd?'<span class="pill p-acc">提出済み</span><span class="muted">修正したいときは、評価者に差し戻しをお願いしてください。</span>'
     :`<button class="btn primary" type="button" id="submit" ${filled<its.length?'disabled':''}>自己評価を提出する</button><span class="muted">${filled<its.length?'すべての項目を選ぶと提出できます（あと'+(its.length-filled)+'項目）':'提出すると、管理者の評価に進みます'}</span>`}</div>`;
-  its.forEach((it,j)=>{const e=document.getElementById('ss-'+j);if(e)e.addEventListener('change',()=>{m.self[it]=e.value===''?null:+e.value;save();render()});
+  its.forEach((it,j)=>{const e=document.getElementById('ss-'+j);if(e)e.addEventListener('change',()=>{m.self[it]=selv(e.value);save();render()});
     const ep=document.getElementById('ep-'+j);if(ep)ep.addEventListener('change',()=>{m.ep[it]=ep.value;save()})});
   const sbm=document.getElementById('submit');if(sbm)sbm.addEventListener('click',()=>{m.submitted=true;save();render()});
 }
@@ -8297,7 +8370,7 @@ function mount(el){
   build();shell();render();
 }
 /* ほかの画面（タレントなど）から、新しい形のシートの点とランクを出す */
-function calc(v){if(isLegacy(v))return null;const e=empById(v.empId);if(!e)return null;const m=memberFrom(e,v),t=total(m);return{seika:seika(m),koudou:koudou(m).a,total:t,rank:rank(t,m.cap)}}
+function calc(v){if(isLegacy(v))return null;const e=empById(v.empId);if(!e)return null;const m=memberFrom(e,v),t=total(m);return{seika:seika(m),koudou:koudou(m).a,total:t,rank:rank(t,capB(m))}}
 return {mount,calc};
 })();
 
