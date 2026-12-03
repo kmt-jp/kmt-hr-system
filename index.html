@@ -1702,7 +1702,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261203.74';
+const APP_VER = 'ver.20261203.75';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -8228,7 +8228,7 @@ const ORG_CSS=`
 document.head.insertAdjacentHTML('beforeend','<style id="org-css">'+ORG_CSS+'</style>');
 const ORG=(()=>{
 let edit=false,scope='',mode='person',zoom=1,zoomSet=false,el=null,ed=null,tx=null,hist=null;
-const MODES={person:'1人ずつ',dept:'部署ごと（PPTの形）'};
+const MODES={person:'人で見る',dept:'部署で見る'};
 const opt={desc:true,en:false};
 const ZOOMS=[.5,.6,.7,.8,.9,1,1.1,1.25];
 const blank=()=>({v:1,title:'KMT組織図',lead:'',nodes:[],work:{intro:'',diffTitle:'',diff:[]},grades:{lead:'',rows:[],note:''}});
@@ -8303,7 +8303,7 @@ function li2(n,o,g){
   const ch=kids(n.id);
   return `<li><div class="oc-row">${pbox(n,o)}${sides(n.id).map(s=>'<span class="oc-h"></span>'+pbox(s,o)).join('')}</div>${ch.length?`<ul>${ch.map(c=>li2(c,o,g)).join('')}</ul>`:''}</li>`;
 }
-/* o.mode：'person'＝1人ずつのカード／'dept'＝部署ごと（PPTの形） */
+/* o.mode：'person'＝人で見る（1人1カード）／'dept'＝部署で見る（PPTの形） */
 function chartHTML(sc,o){
   const top=sc&&byId(sc)?[byId(sc)]:kids(''),dept=o.mode==='dept',fn=dept?li2:li;
   return top.length?`<div class="oc${dept?' dept':''}"><div class="oc-zoom"${o.zoom&&o.zoom!==1?` style="zoom:${o.zoom}"`:''}><ul>${top.map(n=>fn(n,o)).join('')}</ul></div></div>`:'<p class="oc-empty">まだカードがありません。</p>';
