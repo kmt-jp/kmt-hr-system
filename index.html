@@ -1758,7 +1758,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261203.80';
+const APP_VER = 'ver.20261204.81';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -8592,6 +8592,10 @@ let saving=Promise.resolve();
 function persist(prev){saving=saving.then(()=>persistNow(prev));return saving}
 async function persistNow(prev){
   const row={id:'main',doc:clone(D()),updated_at:new Date().toISOString(),updated_by:myEmail()};
+  /* 古い画面から保存して、ほかで直した内容を消さないように：読み込んだ後にデータベースが変わっていたら保存しない */
+  if(prev){try{const {data:cur,error}=await sb.from('org_chart').select('*').eq('id','main').maybeSingle();
+    if(!error&&cur&&cur.updated_at&&data.orgChart.updated_at&&new Date(cur.updated_at).getTime()!==new Date(data.orgChart.updated_at).getTime()){
+      data.orgChart=cur;alert('この組織図は、ほかの画面で先に直されていました。最新の内容を読み直したので、もう一度直してください。');render();return}}catch(e){}}
   try{
     if(prev)await q(sb.from('org_chart_history').insert({doc:prev,saved_by:myEmail()}));
     await q(sb.from('org_chart').upsert(row));
