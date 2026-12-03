@@ -1758,7 +1758,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261203.79';
+const APP_VER = 'ver.20261203.80';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -8391,19 +8391,38 @@ function under(id){const out=[id];for(let i=0;i<out.length;i++)N().forEach(n=>{i
 function path(n){const a=[];let c=n,g=0;while(c&&g++<50){if(c.t==='u')a.unshift(c.n);c=c.p?byId(c.p):null}return a}
 function kindOf(n){const r=n.r||'';return /代表|取締役/.test(r)?'exec':/部長|室長|統括|マネージャー/.test(r)?'mgr':''}
 function jaOf(n){if(n.ja)return n.ja;return [path(n).join(' '),n.r].filter(Boolean).join(' ')+(n.tag?'（'+n.tag+'）':'')}
-const short=n=>n.nick||n.n||'空席';
 const isHead=p=>/部長|室長/.test(p.r||'');
+/* ---- 英語版：LG が true のあいだは、名前・役割・部署・説明をすべて英語で出す ----
+   人：ne 英語の名前（空なら社員情報のローマ字）・nke 英語の呼び名・notee 英語の補足／部署：en 英語の名前・sube・desce・worke
+   文章：doc.en = {title, lead, intro, diffTitle, diff[], grades:{lead, rows, note}} */
+let LG=false;
+const ROLE_EN={'代表取締役':'CEO','取締役':'Director','統括マネージャー':'General Manager','部長':'Head','室長':'Head','マネージャー':'Manager','リーダー':'Leader','副リーダー':'Deputy Leader'};
+const TAG_EN={'現地スタッフ':'Local Staff','現地':'Local Staff','アルバイト':'Part-time','業務委託':'Contractor'};
+const tc=s=>String(s||'').toLowerCase().replace(/(^|[\s\-'])([a-z])/g,(m,a,b)=>a+b.toUpperCase());
+const VAC=()=>LG?'Vacant':'空席';
+function NM(n){if(!n.n)return '';if(!LG)return n.n;if(n.ne)return n.ne;const e=n.emp&&empById(n.emp);
+  if(e&&e.nameRoma)return tc(e.nameRoma);if(e&&/^[\x20-\x7e]+$/.test(e.nameKanji||''))return tc(e.nameKanji);return n.n}
+const short=n=>!n.n?VAC():LG?(n.nke||NM(n)):(n.nick||n.n);
+const RL=r=>LG?(ROLE_EN[r]||r||''):(r||'');
+const TG=t=>LG?(TAG_EN[t]||t||''):(t||'');
+const UN=u=>LG?(u.en||u.n):u.n;
+const SUB=u=>LG?(u.sube||''):(u.sub||'');
+const DESC=u=>LG?(u.desce||''):(u.desc||'');
+const WORK=u=>LG?(u.worke||''):(u.work||'');
+const NOTE=n=>LG?(n.notee||''):(n.note||'');
+const DOCT=()=>{const d=D()||{};return LG?Object.assign({title:'',lead:'',intro:'',diffTitle:'',diff:[],grades:{}},d.en||{}):{title:d.title,lead:d.lead,intro:(d.work||{}).intro,diffTitle:(d.work||{}).diffTitle,diff:(d.work||{}).diff||[],grades:d.grades||{}}};
+const T=(ja,en)=>LG?en:ja;
 
 /* ---- 図 ---- */
 function card(n,o){
   const k=kindOf(n),vac=!n.n,cls=['oc-card',k?'k-'+k:'',vac?'vac':'',n.kenmu?'ken':''].filter(Boolean).join(' ');
-  const tags=(n.r?`<span class="oc-role">${esc(n.r)}</span>`:'')+(n.tag?`<span class="oc-tag">${esc(n.tag)}</span>`:'');
+  const tags=(n.r?`<span class="oc-role">${esc(RL(n.r))}</span>`:'')+(n.tag?`<span class="oc-tag">${esc(TG(n.tag))}</span>`:'');
   const at=o.edit?` role="button" tabindex="0" data-oc="${esc(n.id)}" title="クリックで直す"`:'';
-  return `<div class="${cls}"${at}><div class="oc-nmrow"><span class="oc-nm">${vac?'空席':esc(n.n)}</span></div>${n.note?`<div class="oc-note">${esc(n.note)}</div>`:''}${o.en&&n.en?`<div class="oc-en">${esc(n.en)}</div>`:''}${tags?`<div class="oc-tags">${tags}</div>`:''}</div>`;
+  return `<div class="${cls}"${at}><div class="oc-nmrow"><span class="oc-nm">${vac?VAC():esc(NM(n))}</span></div>${NOTE(n)?`<div class="oc-note">${esc(NOTE(n))}</div>`:''}${LG&&n.en&&n.en!==RL(n.r)?`<div class="oc-en">${esc(n.en)}</div>`:''}${tags?`<div class="oc-tags">${tags}</div>`:''}</div>`;
 }
 function unit(n,o){
   const at=o.edit?` role="button" tabindex="0" data-oc="${esc(n.id)}" title="クリックで直す"`:'';
-  return `<div class="oc-unit"${at}><b>${esc(n.n)}</b>${n.sub?`<span class="oc-sub">${esc(n.sub)}</span>`:''}${o.en&&n.en?`<span class="oc-en">${esc(n.en)}</span>`:''}${o.desc&&n.desc?`<span class="oc-desc">${esc(n.desc)}</span>`:''}</div>`;
+  return `<div class="oc-unit"${at}><b>${esc(UN(n))}</b>${SUB(n)?`<span class="oc-sub">${esc(SUB(n))}</span>`:''}${o.desc&&DESC(n)?`<span class="oc-desc">${esc(DESC(n))}</span>`:''}</div>`;
 }
 /* 部署の下の「下にだれもいない人」はカードを並べ（メンバー）、それ以外は枝にする */
 function li(n,o,g){
@@ -8422,26 +8441,29 @@ function memParts(u){
   return [{label:'',items:main},...Object.entries(grp).map(([k,v])=>({label:k,items:v}))].filter(x=>x.items.length);
 }
 const editAt=(n,o)=>o.edit?` role="button" tabindex="0" data-oc="${esc(n.id)}" title="クリックで直す"`:'';
-function nmx(p,o){return `<span class="oc-nmx"${editAt(p,o)}>${esc(short(p))}${p.r?'（'+esc(p.r)+'）':''}</span>`}
+/* 区切り：日本語は「・」「：」「（）」、英語は「, 」「: 」「 ( )」 */
+const SEP=()=>LG?', ':'・',COL=()=>LG?': ':'：',PAR=s=>LG?' ('+s+')':'（'+s+'）',GAP=()=>LG?': ':'　',DASH=()=>LG?' — ':'　';
+function nmx(p,o){return `<span class="oc-nmx"${editAt(p,o)}>${esc(short(p))}${p.r?esc(PAR(RL(p.r))):''}</span>`}
+function memRows(u,o){return memParts(u).map(x=>`<div class="oc-ml">${x.label?esc(TG(x.label))+COL():''}${x.items.map(p=>nmx(p,o)).join(SEP())}</div>`).join('')}
 function sbox(s,o,g){
   if((g=(g||0)+1)>20)return '';
   const heads=kids(s.id).filter(c=>c.t==='p'&&isHead(c));
-  return `<div class="oc-sbox"><b class="oc-nmx"${editAt(s,o)}>${esc(s.n)}</b>${o.en&&s.en?`<span class="oc-en">${esc(s.en)}</span>`:''}
-    ${heads.map(p=>`<div class="oc-ml">${esc(p.r)}　<span class="oc-nmx"${editAt(p,o)}>${esc(short(p))}</span></div>`).join('')}
-    ${memParts(s).map(x=>`<div class="oc-ml">${x.label?esc(x.label)+'：':''}${x.items.map(p=>nmx(p,o)).join('・')}</div>`).join('')}
-    ${o.desc&&s.desc?`<div class="oc-pd">${esc(s.desc)}</div>`:''}${kids(s.id).filter(c=>c.t==='u').map(c=>sbox(c,o,g)).join('')}</div>`;
+  return `<div class="oc-sbox"><b class="oc-nmx"${editAt(s,o)}>${esc(UN(s))}</b>
+    ${heads.map(p=>`<div class="oc-ml">${esc(RL(p.r))}${GAP()}<span class="oc-nmx"${editAt(p,o)}>${esc(short(p))}</span></div>`).join('')}
+    ${memRows(s,o)}
+    ${o.desc&&DESC(s)?`<div class="oc-pd">${esc(DESC(s))}</div>`:''}${kids(s.id).filter(c=>c.t==='u').map(c=>sbox(c,o,g)).join('')}</div>`;
 }
 function panel(u,o){
   const subs=kids(u.id).filter(c=>c.t==='u'),heads=kids(u.id).filter(c=>c.t==='p'&&isHead(c)),top=path(u).length===1;
   if(!top&&!subs.length)return `<div class="oc-panel sub">${sbox(u,o)}</div>`;
-  return `<div class="oc-panel ${subs.length?'big':'plain'}"><div class="oc-pt"><span class="oc-nmx"${editAt(u,o)}>${esc(u.n)}</span></div>
-    ${u.sub?`<div class="oc-ps">${esc(u.sub)}</div>`:''}${o.en&&u.en?`<span class="oc-en">${esc(u.en)}</span>`:''}
-    ${heads.map(p=>`<div class="oc-ph">${esc(p.r)}　<span class="oc-nmx"${editAt(p,o)}>${esc(short(p))}</span></div>`).join('')}
-    ${subs.length?'':memParts(u).map(x=>`<div class="oc-ml">${x.label?esc(x.label)+'：':''}${x.items.map(p=>nmx(p,o)).join('・')}</div>`).join('')}
-    ${!subs.length&&o.desc&&u.desc?`<div class="oc-pd">${esc(u.desc)}</div>`:''}${subs.map(s=>sbox(s,o)).join('')}</div>`;
+  return `<div class="oc-panel ${subs.length?'big':'plain'}"><div class="oc-pt"><span class="oc-nmx"${editAt(u,o)}>${esc(UN(u))}</span></div>
+    ${SUB(u)?`<div class="oc-ps">${esc(SUB(u))}</div>`:''}
+    ${heads.map(p=>`<div class="oc-ph">${esc(RL(p.r))}${GAP()}<span class="oc-nmx"${editAt(p,o)}>${esc(short(p))}</span></div>`).join('')}
+    ${subs.length?'':memRows(u,o)}
+    ${!subs.length&&o.desc&&DESC(u)?`<div class="oc-pd">${esc(DESC(u))}</div>`:''}${subs.map(s=>sbox(s,o)).join('')}</div>`;
 }
 function pbox(n,o){
-  return `<div class="oc-pbox${n.n?'':' vac'}"${editAt(n,o)}>${n.r?`<span class="r">${esc(n.r)}</span>`:''}<b>${n.n?esc(n.n):'空席'}</b>${n.note?`<span class="r">${esc(n.note)}</span>`:''}${o.en&&n.en?`<span class="oc-en">${esc(n.en)}</span>`:''}</div>`;
+  return `<div class="oc-pbox${n.n?'':' vac'}"${editAt(n,o)}>${n.r?`<span class="r">${esc(RL(n.r))}</span>`:''}<b>${n.n?esc(NM(n)):VAC()}</b>${NOTE(n)?`<span class="r">${esc(NOTE(n))}</span>`:''}${LG&&n.en&&n.en!==RL(n.r)?`<span class="oc-en">${esc(n.en)}</span>`:''}</div>`;
 }
 function li2(n,o,g){
   if((g=(g||0)+1)>40)return '';
@@ -8457,20 +8479,20 @@ function chartHTML(sc,o){
 
 /* ---- 各部のメインの仕事 ---- */
 function memLine(u){
-  return memParts(u).map(x=>(x.label?x.label+'：':'')+x.items.map(p=>short(p)+(p.r?'（'+p.r+'）':'')+(p.tag==='現地'?'（現地）':'')).join('・'));
+  return memParts(u).map(x=>(x.label?TG(x.label)+COL():'')+x.items.map(p=>short(p)+(p.r?PAR(RL(p.r)):'')).join(SEP()));
 }
 function workHTML(ids,full){
-  const w=(D()&&D().work)||{},has=id=>ids.includes(id);
+  const w=DOCT(),has=id=>ids.includes(id);
   const tops=N().filter(n=>n.t==='u'&&path(n).length===1&&under(n.id).some(has));
   const boxes=tops.map(u=>{
     const heads=kids(u.id).filter(c=>c.t==='p'&&isHead(c));
     const subs=kids(u.id).filter(c=>c.t==='u'&&under(c.id).some(has));
-    const h=esc(u.n)+(u.sub?'（'+esc(u.sub)+'）':'')+heads.map(p=>`　${esc(p.r)}　${esc(short(p))}`).join('');
-    const own=u.work||(!subs.length?u.desc:'');
+    const h=esc(UN(u))+(SUB(u)?esc(PAR(SUB(u))):'')+heads.map(p=>`${DASH()}${esc(RL(p.r))}${GAP()}${esc(short(p))}`).join('');
+    const own=WORK(u)||(!subs.length?DESC(u):'');
     const ml=subs.length?[]:memLine(u);
-    return `<div class="oc-wbox"><h4>${h}</h4>${ml.map(l=>`<div class="oc-wm">${esc(l)}</div>`).join('')}${own?`<p class="oc-pre">${esc(own)}</p>`:''}${subs.map(s=>`<div class="oc-wsub"><b>${esc(s.n)}</b>${memLine(s).map(l=>`<div class="oc-wm">${esc(l)}</div>`).join('')}${(s.work||s.desc)?`<p class="oc-pre">${esc(s.work||s.desc)}</p>`:''}</div>`).join('')}</div>`});
+    return `<div class="oc-wbox"><h4>${h}</h4>${ml.map(l=>`<div class="oc-wm">${esc(l)}</div>`).join('')}${own?`<p class="oc-pre">${esc(own)}</p>`:''}${subs.map(s=>`<div class="oc-wsub"><b>${esc(UN(s))}</b>${memLine(s).map(l=>`<div class="oc-wm">${esc(l)}</div>`).join('')}${(WORK(s)||DESC(s))?`<p class="oc-pre">${esc(WORK(s)||DESC(s))}</p>`:''}</div>`).join('')}</div>`});
   const diff=(w.diff||[]).filter(x=>x.h||x.body);
-  return `${full&&w.intro?`<p class="oc-pre">${esc(w.intro)}</p>`:''}${boxes.length?`<div class="oc-work">${boxes.join('')}</div>`:'<p class="oc-empty">この範囲には部署がありません。</p>'}
+  return `${full&&w.intro?`<p class="oc-pre">${esc(w.intro)}</p>`:''}${boxes.length?`<div class="oc-work">${boxes.join('')}</div>`:`<p class="oc-empty">${T('この範囲には部署がありません。','No departments in this range.')}</p>`}
     ${full&&diff.length?`${w.diffTitle?`<h3 class="oc-h3">${esc(w.diffTitle)}</h3>`:''}<div class="oc-work">${diff.map(x=>`<div class="oc-wbox"><h4>${esc(x.h)}</h4><p class="oc-pre">${esc(x.body)}</p></div>`).join('')}</div>`:''}`;
 }
 /* ---- 肩書と所属：同じ肩書・同じ英語の人は1行にまとめる（兼務のカードは入れない） ---- */
@@ -8478,16 +8500,19 @@ function titleRows(ids){
   const rows=[];
   N().filter(n=>n.t==='p'&&!n.kenmu&&ids.includes(n.id)).forEach(n=>{
     const ja=jaOf(n),en=n.en||'';let r=rows.find(x=>x.ja===ja&&x.en===en);
-    if(!r){r={ja,en,names:[]};rows.push(r)}r.names.push(n.n?short(n):'空席')});
+    if(!r){r={ja,en,names:[]};rows.push(r)}r.names.push(short(n))});
   return rows;
 }
+/* 日本語版：日本語・英語・名前の3列／英語版：英語の肩書と名前の2列 */
 function titleHTML(ids){
   const rows=titleRows(ids);
-  return rows.length?`<div class="oc-tw"><table class="oc-tbl"><thead><tr><th>肩書・部署（日本語）</th><th>英語</th><th>名前</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.ja)}</td><td>${esc(r.en)}</td><td>${esc(r.names.join('・'))}</td></tr>`).join('')}</tbody></table></div>`:'<p class="oc-empty">この範囲には人がいません。</p>';
+  if(!rows.length)return `<p class="oc-empty">${T('この範囲には人がいません。','No people in this range.')}</p>`;
+  return LG?`<div class="oc-tw"><table class="oc-tbl"><thead><tr><th>Title / Department</th><th>Name</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.en||'—')}</td><td>${esc(r.names.join(', '))}</td></tr>`).join('')}</tbody></table></div>`
+    :`<div class="oc-tw"><table class="oc-tbl"><thead><tr><th>肩書・部署（日本語）</th><th>英語</th><th>名前</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.ja)}</td><td>${esc(r.en)}</td><td>${esc(r.names.join('・'))}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function gradeHTML(){
-  const g=(D()&&D().grades)||{};
-  return `${g.lead?`<p class="oc-lead2">${esc(g.lead)}</p>`:''}${(g.rows||[]).length?`<div class="oc-tw"><table class="oc-tbl"><thead><tr><th>等級</th><th>名前</th><th>定義</th></tr></thead><tbody>${g.rows.map(r=>`<tr><td style="text-align:center;font-weight:700">${esc(r.g)}</td><td style="white-space:nowrap">${esc(r.name)}</td><td>${esc(r.def)}</td></tr>`).join('')}</tbody></table></div>`:''}${g.note?`<p class="oc-pre">${esc(g.note)}</p>`:''}`;
+  const g=DOCT().grades||{};
+  return `${g.lead?`<p class="oc-lead2">${esc(g.lead)}</p>`:''}${(g.rows||[]).length?`<div class="oc-tw"><table class="oc-tbl"><thead><tr><th>${T('等級','Grade')}</th><th>${T('名前','Name')}</th><th>${T('定義','Definition')}</th></tr></thead><tbody>${g.rows.map(r=>`<tr><td style="text-align:center;font-weight:700">${esc(r.g)}</td><td style="white-space:nowrap">${esc(r.name)}</td><td>${esc(r.def)}</td></tr>`).join('')}</tbody></table></div>`:''}${g.note?`<p class="oc-pre">${esc(g.note)}</p>`:''}`;
 }
 
 /* ---- 画面 ---- */
@@ -8504,17 +8529,19 @@ function render(target){
     bind();return;
   }
   if(scope&&!byId(scope))scope='';
+  LG=!!opt.en;
+  const dt=DOCT();
   const ids=scope?under(scope):N().map(n=>n.id),o={desc:opt.desc,en:opt.en,edit,zoom,mode};
   const up=data.orgChart.updated_at?new Date(data.orgChart.updated_at).toLocaleString('ja-JP',{dateStyle:'medium',timeStyle:'short'}):'';
   const missing=edit?data.employees.filter(e=>e.status==='在籍'&&!/家族/.test(e.position||'')&&!N().some(n=>n.emp===e.id)):[];
   el.innerHTML=`<div id="oc-root">
   <section class="hpanel oc-wrap${edit?' editing':''}">
-    <div class="head"><div><h1>${esc(d.title||'組織図')}</h1>${d.lead?`<p class="note" style="font-size:13px;margin-top:2px">${esc(d.lead)}</p>`:''}</div>
+    <div class="head"><div><h1>${esc(dt.title||T('組織図','Organization Chart'))}</h1>${dt.lead?`<p class="note" style="font-size:13px;margin-top:2px">${esc(dt.lead)}</p>`:''}</div>
       <div class="oc-tools">
         <span class="oc-seg" role="group" aria-label="組織図の形">${Object.entries(MODES).map(([k,l])=>`<button type="button" data-oca="m-${k}" aria-pressed="${mode===k}">${l}</button>`).join('')}</span>
         <label class="muted">範囲 <select class="sc" data-ocs="scope" aria-label="表示する範囲">${scopeOpts(scope)}</select></label>
         <label class="muted"><input type="checkbox" data-oco="desc" ${opt.desc?'checked':''}> 仕事の説明</label>
-        <label class="muted"><input type="checkbox" data-oco="en" ${opt.en?'checked':''}> 英語</label>
+        <label class="muted" title="名前・役割・部署・説明をすべて英語で出す"><input type="checkbox" data-oco="en" ${opt.en?'checked':''}> 英語版</label>
         <span class="oc-zm"><button class="btn" type="button" data-oca="zout" aria-label="小さくする">−</button><span>${Math.round(zoom*100)}%</span><button class="btn" type="button" data-oca="zin" aria-label="大きくする">＋</button></span>
         <button class="btn" type="button" data-oca="export">出力</button>
         ${canEd()?`<button class="btn${edit?' primary':''}" type="button" data-oca="edit">${edit?'編集を終える':'編集する'}</button>`:''}
@@ -8523,11 +8550,11 @@ function render(target){
       <span><button class="btn" type="button" data-oca="addp">＋ 人を追加</button> <button class="btn" type="button" data-oca="addu">＋ 部署を追加</button> <button class="btn" type="button" data-oca="text">文章を直す</button> <button class="btn" type="button" data-oca="hist">変更の履歴</button></span>
       ${missing.length?`<div class="oc-miss">組織図にまだいない在籍者（${missing.length}名）：${missing.map(e=>esc(empName(e.id))).join('、')}</div>`:''}</div>`:''}
     ${chartHTML(scope,o)}
-    <p class="note">${up?'最終更新：'+esc(up):''}${d.src?'　元の資料：'+esc(d.src):''}</p>
+    <p class="note">${up?T('最終更新：','Last updated: ')+esc(up):''}${d.src?T('　元の資料：','  Source: ')+esc(d.src):''}</p>
   </section>
-  <section class="hpanel"><div class="head"><h2>各部のメインの仕事</h2>${edit?'<button class="btn" type="button" data-oca="text">文章を直す</button>':''}</div>${workHTML(ids,!scope)}</section>
-  <section class="hpanel"><h2>肩書と所属（日本語・英語）</h2>${titleHTML(ids)}<p class="note">兼務のカードは表に入れていません。肩書は、人のカードの「肩書（日本語）」「英語の肩書」で直せます。</p></section>
-  <section class="hpanel"><div class="head"><h2>等級設定</h2>${edit?'<button class="btn" type="button" data-oca="grades">直す</button>':''}</div>${gradeHTML()}</section>
+  <section class="hpanel"><div class="head"><h2>${T('各部のメインの仕事','Main Work of Each Department')}</h2>${edit?'<button class="btn" type="button" data-oca="text">文章を直す</button>':''}</div>${workHTML(ids,!scope)}</section>
+  <section class="hpanel"><h2>${T('肩書と所属（日本語・英語）','Titles and Departments')}</h2>${titleHTML(ids)}<p class="note">${T('兼務のカードは表に入れていません。肩書は、人のカードの「肩書（日本語）」「英語の肩書」で直せます。','Concurrent positions are not listed in this table.')}</p></section>
+  <section class="hpanel"><div class="head"><h2>${T('等級設定','Grades')}</h2>${edit?'<button class="btn" type="button" data-oca="grades">直す</button>':''}</div>${gradeHTML()}</section>
   </div>`;
   bind();
   /* はじめて開いたときは、図が枠に収まる大きさにする（小さくても60%まで）。横にはみ出すときは真ん中を見せる */
@@ -8601,16 +8628,22 @@ function drawEd(){
     <div class="field"><label for="oe-tag">区分</label><select id="oe-tag">${ORG_TAGS.map(t=>`<option value="${t}" ${(n.tag||'')===t?'selected':''}>${t||'なし'}</option>`).join('')}</select></div>
     ${f('oe-note','補足（カードに小さく出す）',n.note,'例：等級5・空席')}
     ${f('oe-ja','肩書（日本語）',n.ja,'空欄なら自動：'+jaOf(Object.assign({},n,{ja:''})))}
-    ${f('oe-en','英語の肩書',n.en,'例：Team Leader')}`
+    ${f('oe-en','英語の肩書',n.en,'例：Team Leader')}
+    ${f('oe-ne','英語版の名前',n.ne,'空欄なら社員情報のローマ字')}
+    ${f('oe-nke','英語版の呼び名（部署で見る・表で使う）',n.nke,'例：Nam')}
+    ${f('oe-notee','英語版の補足',n.notee,'例：Grade 5 / Vacant')}`
   :`${f('oe-n','部署・課の名前',n.n,'例：総務課')}
     ${f('oe-sub','補足（名前の下に小さく）',n.sub,'例：代表直轄')}
     ${f('oe-en','英語の名前',n.en,'例：Sales Department')}
-    ${f('oe-desc','図に出す短い説明',n.desc,'例：新規開拓・企業責任者')}`}
+    ${f('oe-sube','英語版の補足',n.sube,'例：Reports to the CEO')}
+    ${f('oe-desc','図に出す短い説明',n.desc,'例：新規開拓・企業責任者')}
+    ${f('oe-desce','英語版の短い説明',n.desce,'例：New client development')}`}
     <div class="field"><label for="oe-p">上のカード（所属）</label><select id="oe-p">${parentOpts(n)}</select></div>
   </div>
   ${P?`<label class="oc-chk"><input type="checkbox" id="oe-ken" ${n.kenmu?'checked':''}> 兼務（ほかの所属が主。点線で表示し、肩書の表には入れない）</label>
     <label class="oc-chk"><input type="checkbox" id="oe-side" ${n.side?'checked':''}> 上のカードの横に並べる（取締役など）</label>`
-  :`<div class="field" style="margin-top:10px"><label for="oe-work">仕事の説明（「各部のメインの仕事」に出す）</label><textarea id="oe-work" rows="3">${esc(n.work||'')}</textarea></div>`}
+  :`<div class="field" style="margin-top:10px"><label for="oe-work">仕事の説明（「各部のメインの仕事」に出す）</label><textarea id="oe-work" rows="3">${esc(n.work||'')}</textarea></div>
+    <div class="field" style="margin-top:10px"><label for="oe-worke">英語版の仕事の説明</label><textarea id="oe-worke" rows="3">${esc(n.worke||'')}</textarea></div>`}
   <div class="modal-actions" style="flex-wrap:wrap">
     ${ed.isNew?'':`<button class="btn ghost" type="button" onclick="ORG.del()" style="color:#b91c1c">削除</button>
       <button class="btn ghost" type="button" onclick="ORG.move(-1)" ${si<=0?'disabled':''}>← 左へ</button>
@@ -8629,8 +8662,9 @@ function tidy(n){Object.keys(n).forEach(k=>{if(n[k]===''||n[k]===false||n[k]==nu
 function saveEd(){
   if(!ed)return;const n=ed.n,P=n.t==='p';
   n.n=val('oe-n');n.p=val('oe-p');n.en=val('oe-en');
-  if(P){n.emp=val('oe-emp');n.nick=val('oe-nick');n.r=val('oe-r');n.tag=val('oe-tag');n.note=val('oe-note');n.ja=val('oe-ja');n.kenmu=val('oe-ken');n.side=val('oe-side')&&!!n.p;delete n.email}
-  else{n.sub=val('oe-sub');n.desc=val('oe-desc');n.work=val('oe-work');if(!n.n){alert('部署・課の名前を入れてください');return}}
+  if(P){n.emp=val('oe-emp');n.nick=val('oe-nick');n.r=val('oe-r');n.tag=val('oe-tag');n.note=val('oe-note');n.ja=val('oe-ja');n.kenmu=val('oe-ken');n.side=val('oe-side')&&!!n.p;
+    n.ne=val('oe-ne');n.nke=val('oe-nke');n.notee=val('oe-notee');delete n.email}
+  else{n.sub=val('oe-sub');n.desc=val('oe-desc');n.work=val('oe-work');n.sube=val('oe-sube');n.desce=val('oe-desce');n.worke=val('oe-worke');if(!n.n){alert('部署・課の名前を入れてください');return}}
   tidy(n);const isNew=ed.isNew;
   change(d=>{if(isNew)d.nodes.push(n);else{const i=d.nodes.findIndex(x=>x.id===n.id);if(i>=0)d.nodes[i]=n}});
   closeModal();ed=null;
@@ -8649,8 +8683,12 @@ function del(){
 function addUnder(t){if(ed&&byId(ed.n.id))add(ed.n.id,t)}
 
 /* ---- 文章・等級を直す ---- */
-function editText(){const d=D(),w=d.work||{};tx={title:d.title||'',lead:d.lead||'',intro:w.intro||'',diffTitle:w.diffTitle||'',diff:(w.diff||[]).map(x=>({h:x.h||'',body:x.body||''}))};drawText()}
-function readText(){if(!tx)return;tx.title=val('ot-title');tx.lead=val('ot-lead');tx.intro=val('ot-intro');tx.diffTitle=val('ot-dt');tx.diff=tx.diff.map((x,i)=>({h:val('ot-h'+i),body:val('ot-b'+i)}))}
+function editText(){const d=D(),w=d.work||{},e=d.en||{},ed=e.diff||[];
+  tx={title:d.title||'',lead:d.lead||'',intro:w.intro||'',diffTitle:w.diffTitle||'',diff:(w.diff||[]).map((x,i)=>({h:x.h||'',body:x.body||'',he:(ed[i]||{}).h||'',be:(ed[i]||{}).body||''})),
+    en:{title:e.title||'',lead:e.lead||'',intro:e.intro||'',diffTitle:e.diffTitle||''}};drawText()}
+function readText(){if(!tx)return;tx.title=val('ot-title');tx.lead=val('ot-lead');tx.intro=val('ot-intro');tx.diffTitle=val('ot-dt');
+  tx.en={title:val('ote-title'),lead:val('ote-lead'),intro:val('ote-intro'),diffTitle:val('ote-dt')};
+  tx.diff=tx.diff.map((x,i)=>({h:val('ot-h'+i),body:val('ot-b'+i),he:val('ote-h'+i),be:val('ote-b'+i)}))}
 function drawText(){
   modal(`<h3>組織図の文章を直す</h3>
   <div class="formgrid"><div class="field"><label for="ot-title">タイトル</label><input id="ot-title" value="${esc(tx.title)}"></div>
@@ -8659,25 +8697,40 @@ function drawText(){
   <div class="field" style="margin-top:10px"><label for="ot-dt">くらべる欄の見出し</label><input id="ot-dt" value="${esc(tx.diffTitle)}"></div>
   ${tx.diff.map((x,i)=>`<div class="oc-dbox"><div class="field"><label for="ot-h${i}">欄${i+1}の見出し</label><input id="ot-h${i}" value="${esc(x.h)}"></div>
     <div class="field" style="margin-top:6px"><label for="ot-b${i}">欄${i+1}の本文（行の頭に「・」で箇条書き）</label><textarea id="ot-b${i}" rows="4">${esc(x.body)}</textarea></div>
+    <div class="field" style="margin-top:6px"><label for="ote-h${i}">欄${i+1}の見出し（英語版）</label><input id="ote-h${i}" value="${esc(x.he)}"></div>
+    <div class="field" style="margin-top:6px"><label for="ote-b${i}">欄${i+1}の本文（英語版）</label><textarea id="ote-b${i}" rows="4">${esc(x.be)}</textarea></div>
     <button class="btn ghost" type="button" onclick="ORG.txDel(${i})" style="margin-top:6px">この欄を消す</button></div>`).join('')}
   <button class="btn ghost" type="button" onclick="ORG.txAdd()" style="margin-top:10px">＋ 欄を追加</button>
+  <h4 style="margin:16px 0 4px">英語版の文章</h4>
+  <div class="formgrid"><div class="field"><label for="ote-title">タイトル（英語版）</label><input id="ote-title" value="${esc(tx.en.title)}"></div>
+    <div class="field"><label for="ote-lead">タイトルの下の一言（英語版）</label><input id="ote-lead" value="${esc(tx.en.lead)}"></div></div>
+  <div class="field" style="margin-top:10px"><label for="ote-intro">はじめの文（英語版）</label><textarea id="ote-intro" rows="3">${esc(tx.en.intro)}</textarea></div>
+  <div class="field" style="margin-top:10px"><label for="ote-dt">くらべる欄の見出し（英語版）</label><input id="ote-dt" value="${esc(tx.en.diffTitle)}"></div>
   <p class="muted" style="font-size:12px;margin-top:8px">部署・課ごとの仕事の説明は、組織図の部署の箱をクリックして直します。</p>
   <div class="modal-actions"><button class="btn ghost" type="button" onclick="closeModal()">キャンセル</button><button class="btn" type="button" onclick="ORG.txSave()">保存</button></div>`);
 }
-function txAdd(){readText();tx.diff.push({h:'',body:''});drawText()}
+function txAdd(){readText();tx.diff.push({h:'',body:'',he:'',be:''});drawText()}
 function txDel(i){readText();tx.diff.splice(i,1);drawText()}
-function txSave(){readText();const t=tx;change(d=>{d.title=t.title;d.lead=t.lead;d.work=Object.assign({},d.work,{intro:t.intro,diffTitle:t.diffTitle,diff:t.diff.filter(x=>x.h||x.body)})});closeModal();tx=null}
+function txSave(){readText();const t=tx,keep=t.diff.filter(x=>x.h||x.body||x.he||x.be);
+  change(d=>{d.title=t.title;d.lead=t.lead;d.work=Object.assign({},d.work,{intro:t.intro,diffTitle:t.diffTitle,diff:keep.map(x=>({h:x.h,body:x.body}))});
+    d.en=Object.assign({},d.en,t.en,{diff:keep.map(x=>({h:x.he,body:x.be}))})});closeModal();tx=null}
 function editGrades(){
-  const g=D().grades||{};
+  const g=D().grades||{},ge=(D().en||{}).grades||{};
   modal(`<h3>等級設定を直す</h3>
   <div class="field"><label for="og-lead">見出しの一言</label><input id="og-lead" value="${esc(g.lead||'')}"></div>
   <div class="field" style="margin-top:10px"><label for="og-rows">表（1行に1つ。「等級｜名前｜定義」の形）</label><textarea id="og-rows" rows="7">${esc((g.rows||[]).map(r=>[r.g,r.name,r.def].join('｜')).join('\n'))}</textarea></div>
   <div class="field" style="margin-top:10px"><label for="og-note">表の下の説明</label><textarea id="og-note" rows="4">${esc(g.note||'')}</textarea></div>
+  <h4 style="margin:16px 0 4px">英語版</h4>
+  <div class="field"><label for="oge-lead">見出しの一言（英語版）</label><input id="oge-lead" value="${esc(ge.lead||'')}"></div>
+  <div class="field" style="margin-top:10px"><label for="oge-rows">表（英語版。「等級｜名前｜定義」の形）</label><textarea id="oge-rows" rows="7">${esc((ge.rows||[]).map(r=>[r.g,r.name,r.def].join('｜')).join('\n'))}</textarea></div>
+  <div class="field" style="margin-top:10px"><label for="oge-note">表の下の説明（英語版）</label><textarea id="oge-note" rows="4">${esc(ge.note||'')}</textarea></div>
   <div class="modal-actions"><button class="btn ghost" type="button" onclick="closeModal()">キャンセル</button><button class="btn" type="button" onclick="ORG.grSave()">保存</button></div>`);
 }
 function grSave(){
-  const rows=String(val('og-rows')).split(/\n/).map(l=>l.trim()).filter(Boolean).map(l=>{const p=l.split(/[｜|]/);return{g:(p[0]||'').trim(),name:(p[1]||'').trim(),def:p.slice(2).join('｜').trim()}});
-  const lead=val('og-lead'),note=val('og-note');change(d=>{d.grades={lead,rows,note}});closeModal();
+  const parse=id=>String(val(id)).split(/\n/).map(l=>l.trim()).filter(Boolean).map(l=>{const p=l.split(/[｜|]/);return{g:(p[0]||'').trim(),name:(p[1]||'').trim(),def:p.slice(2).join('｜').trim()}});
+  const rows=parse('og-rows'),lead=val('og-lead'),note=val('og-note');
+  const ge={lead:val('oge-lead'),rows:parse('oge-rows'),note:val('oge-note')};
+  change(d=>{d.grades={lead,rows,note};d.en=Object.assign({},d.en,{grades:ge})});closeModal();
 }
 async function history(){
   let rows=[];try{rows=await q(sb.from('org_chart_history').select('id,saved_at,saved_by,doc').order('saved_at',{ascending:false}).limit(30))||[]}catch(e){return}
@@ -8709,7 +8762,10 @@ function exportForm(){
   <p class="muted" style="margin:12px 0 2px">組織図のカードに入れるもの</p>
   <div class="oc-chks">
     <label class="oc-chk"><input type="checkbox" id="ox-desc" ${opt.desc?'checked':''}> 仕事の説明</label>
-    <label class="oc-chk"><input type="checkbox" id="ox-en" ${opt.en?'checked':''}> 英語</label>
+  </div>
+  <p class="muted" style="margin:12px 0 2px">ことば</p>
+  <div class="oc-chks">
+    <label class="oc-chk"><input type="checkbox" id="ox-en" ${opt.en?'checked':''}> 英語版で出す（名前・役割・部署・説明・見出しをすべて英語）</label>
   </div>
   <p class="muted" style="font-size:12px;margin-top:12px">印刷・PDF：新しいタブで開いて印刷の画面を出します（送り先で「PDFに保存」を選ぶとPDFになります）。<br>HTMLで保存：ファイルにして、ブラウザで開いたりメールで送ったりできます。<br>CSV：人の一覧（部署・課・名前・役割・肩書・英語）を、Excelで開ける形で保存します。</p>
   <div class="modal-actions" style="flex-wrap:wrap"><button class="btn ghost" type="button" onclick="closeModal()">閉じる</button><span style="flex:1"></span>
@@ -8718,11 +8774,22 @@ function exportForm(){
     <button class="btn" type="button" onclick="ORG.doExport('print')">印刷・PDF</button></div>`);
 }
 function doExport(kind){
+  LG=!!val('ox-en');
+  try{exportNow(kind)}finally{LG=!!opt.en}
+}
+function exportNow(kind){
   const d=D();if(!d)return;
+  const dt=DOCT();
   const sc=val('ox-scope'),top=sc?byId(sc):null,ids=top?under(sc):N().map(n=>n.id);
-  const scName=top?(top.t==='u'?path(top).join(' ＞ '):((top.r||'')+' '+(top.n||'空席'))):'全体';
-  const fname='組織図_'+scName.replace(/[\\/:*?"<>|＞\s]+/g,'_')+'_'+today();
+  const enPath=n=>{const a=[];let c=n,g=0;while(c&&g++<50){if(c.t==='u')a.unshift(UN(c));c=c.p?byId(c.p):null}return a};
+  const scName=top?(top.t==='u'?(LG?enPath(top).join(' > '):path(top).join(' ＞ ')):(RL(top.r)+' '+(top.n?NM(top):VAC()))):T('全体','All');
+  const fname=T('組織図_','OrgChart_')+scName.replace(/[\\/:*?"<>|＞\s]+/g,'_')+'_'+today();
   if(kind==='csv'){
+    if(LG){
+      const head=['Department','Section','Name','Short name','Role','Type','Concurrent','Title','Note'];
+      const rows=N().filter(n=>n.t==='p'&&ids.includes(n.id)).map(n=>{const p=enPath(n);return[p[0]||'',p.slice(1).join(' '),n.n?NM(n):VAC(),short(n),RL(n.r),TG(n.tag),n.kenmu?'Yes':'',n.en||'',NOTE(n)].map(csvCell).join(',')});
+      download(fname+'.csv','﻿'+head.map(csvCell).join(',')+'\r\n'+rows.join('\r\n'),'text/csv');return;
+    }
     const head=['部署','課','名前','呼び名','役割','区分','兼務','肩書（日本語）','英語','補足'];
     const rows=N().filter(n=>n.t==='p'&&ids.includes(n.id)).map(n=>{const p=path(n);return[p[0]||'',p.slice(1).join(' '),n.n||'空席',n.nick||'',n.r||'',n.tag||'',n.kenmu?'兼務':'',jaOf(n),n.en||'',n.note||''].map(csvCell).join(',')});
     download(fname+'.csv','﻿'+head.map(csvCell).join(',')+'\r\n'+rows.join('\r\n'),'text/csv');return;
@@ -8730,13 +8797,15 @@ function doExport(kind){
   const o={desc:val('ox-desc'),en:val('ox-en'),edit:false};
   const parts=[];
   if(val('ox-chart')){const m=val('ox-mode'),ms=m==='both'?['person','dept']:[MODES[m]?m:'person'];
-    ms.forEach(k=>parts.push(`<section class="oc-sec oc-chartsec">${ms.length>1?`<h2>組織図：${MODES[k]}</h2>`:''}${chartHTML(top?sc:'',Object.assign({},o,{mode:k}))}</section>`))}
-  if(val('ox-work'))parts.push(`<section class="oc-sec"><h2>各部のメインの仕事</h2>${workHTML(ids,!top)}</section>`);
-  if(val('ox-title'))parts.push(`<section class="oc-sec"><h2>肩書と所属（日本語・英語）</h2>${titleHTML(ids)}</section>`);
-  if(val('ox-grade'))parts.push(`<section class="oc-sec"><h2>等級設定</h2>${gradeHTML()}</section>`);
+    const MEN={person:'By Person',dept:'By Department'};
+    ms.forEach(k=>parts.push(`<section class="oc-sec oc-chartsec">${ms.length>1?`<h2>${T('組織図：'+MODES[k],'Organization Chart: '+MEN[k])}</h2>`:''}${chartHTML(top?sc:'',Object.assign({},o,{mode:k}))}</section>`))}
+  if(val('ox-work'))parts.push(`<section class="oc-sec"><h2>${T('各部のメインの仕事','Main Work of Each Department')}</h2>${workHTML(ids,!top)}</section>`);
+  if(val('ox-title'))parts.push(`<section class="oc-sec"><h2>${T('肩書と所属（日本語・英語）','Titles and Departments')}</h2>${titleHTML(ids)}</section>`);
+  if(val('ox-grade'))parts.push(`<section class="oc-sec"><h2>${T('等級設定','Grades')}</h2>${gradeHTML()}</section>`);
   if(!parts.length){alert('入れる内容を1つ以上選んでください');return}
   const or=val('ox-or')==='portrait'?'portrait':'landscape',pagePx=or==='portrait'?690:1020;
-  const html=`<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(d.title||'組織図')}（${esc(scName)}）</title><style>${ORG_CSS}
+  const ttl=dt.title||T('組織図','Organization Chart');
+  const html=`<!DOCTYPE html><html lang="${LG?'en':'ja'}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(ttl)}${esc(PAR(scName))}</title><style>${ORG_CSS}
 @page{size:A4 ${or};margin:10mm}
 body{font-family:"Yu Gothic UI","Yu Gothic","Meiryo","Hiragino Sans",sans-serif;color:#1a2332;margin:0;padding:18px 22px;font-size:13px;line-height:1.6}
 h1{font-size:22px;margin:0;color:#173a5e}h1 small{font-size:14px;color:#2b4d70;font-weight:600}
@@ -8748,10 +8817,10 @@ h2{font-size:16px;margin:0 0 8px;color:#173a5e;border-left:5px solid #2a5d8a;pad
 .foot{margin-top:18px;font-size:11px;color:#5b687c}
 @media print{.bar{display:none}body{padding:0}.oc-sec{break-inside:avoid}.oc-chartsec+.oc-chartsec{break-before:page}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style></head><body>
-<div class="bar"><button type="button" onclick="window.print()">印刷 / PDF保存</button></div>
-<h1>${esc(d.title||'組織図')}${top?'　<small>'+esc(scName)+'</small>':''}</h1>${d.lead?'<p class="lead">'+esc(d.lead)+'</p>':''}
+<div class="bar"><button type="button" onclick="window.print()">${T('印刷 / PDF保存','Print / Save as PDF')}</button></div>
+<h1>${esc(ttl)}${top?DASH()+'<small>'+esc(scName)+'</small>':''}</h1>${dt.lead?'<p class="lead">'+esc(dt.lead)+'</p>':''}
 ${parts.join('\n')}
-<p class="foot">出力日：${today()}　株式会社KMT 人事管理システム</p>
+<p class="foot">${T('出力日：'+today()+'　株式会社KMT 人事管理システム','Exported: '+today()+'  KMT Co., Ltd. HR Management System')}</p>
 <script>(function(){var P=${pagePx};function fit(pr){var zs=document.querySelectorAll('.oc-zoom');for(var i=0;i<zs.length;i++){var z=zs[i];z.style.zoom=1;var s=z.scrollWidth,a=pr?P:document.documentElement.clientWidth-50;z.style.zoom=s>a?(a/s):1}}
 fit(false);window.addEventListener('resize',function(){fit(false)});window.addEventListener('beforeprint',function(){fit(true)});window.addEventListener('afterprint',function(){fit(false)});})();<\/script>
 </body></html>`;
