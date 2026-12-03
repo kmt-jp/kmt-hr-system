@@ -1284,7 +1284,7 @@ function showLogin(msg, ok){
     <input type="email" id="lg_email" placeholder="メールアドレス" autocomplete="username">
     <input type="password" id="lg_pass" placeholder="パスワード" autocomplete="current-password">
     <button class="btn" onclick="login()">ログイン</button>
-    <button class="btn secondary" style="margin-top:8px" onclick="signup()">新規登録（初回のみ）</button>
+    <button class="btn secondary" style="margin-top:8px" onclick="showSignup()">はじめての方（パスワードを決める）</button>
     <button class="btn ghost" style="margin-top:8px" onclick="showForgot()">パスワードを忘れた方</button>
     <div class="login-msg ${ok?'ok':''}" id="lg_msg">${esc(msg||'')}</div>
   </div></div>`;
@@ -1300,21 +1300,54 @@ async function login(){
   session = d.session;
   await start();
 }
+/* はじめての方：自分でパスワードを決めて登録する画面。
+   許可リスト（allowed_users）に無いメールはDB側で登録を断る。確認メールのリンクを押すと使えるようになる */
+function showSignup(msg){
+  hideSidebar();
+  document.getElementById('main').innerHTML = `
+  <div class="login-wrap"><div class="login-card">
+    <h2>はじめての方</h2>
+    <ol class="muted" style="margin:0 0 12px 18px;line-height:1.8;font-size:13px">
+      <li>会社のメールアドレスと、これから使うパスワード（6文字以上）を入れて「登録する」を押します。</li>
+      <li>そのメールアドレスに確認メールが届きます。中のリンクを1回だけ押します。</li>
+      <li>このページが開いたら、メールアドレスとパスワードでログインします。</li>
+    </ol>
+    <input type="email" id="sg_email" placeholder="会社のメールアドレス" autocomplete="username">
+    <input type="password" id="sg_pass" placeholder="パスワード（6文字以上）" autocomplete="new-password">
+    <input type="password" id="sg_pass2" placeholder="パスワード（確認のため、もう一度）" autocomplete="new-password">
+    <button class="btn" onclick="signup()">登録する</button>
+    <button class="btn ghost" style="margin-top:8px" onclick="showLogin()">ログイン画面に戻る</button>
+    <div class="login-msg" id="lg_msg">${esc(msg||'')}</div>
+  </div></div>`;
+  document.getElementById('sg_pass2').addEventListener('keydown', e=>{ if(e.key==='Enter') signup(); });
+  document.getElementById('sg_email').focus();
+}
 async function signup(){
-  const email = document.getElementById('lg_email').value.trim();
-  const pass = document.getElementById('lg_pass').value;
-  if(!email||!pass){ document.getElementById('lg_msg').textContent='メールとパスワード（6文字以上）を入力してください'; return; }
+  const email = document.getElementById('sg_email').value.trim();
+  const pass = document.getElementById('sg_pass').value;
+  const pass2 = document.getElementById('sg_pass2').value;
+  const msgEl = document.getElementById('lg_msg');
+  if(!email || !email.includes('@')){ msgEl.textContent='メールアドレスを入力してください'; return; }
+  if(pass.length < 6){ msgEl.textContent='パスワードは6文字以上にしてください'; return; }
+  if(pass !== pass2){ msgEl.textContent='確認のパスワードが一致しません'; return; }
+  msgEl.textContent = '送信中…';
   /* 確認メールのリンクの戻り先を、今開いているページにする（Redirect URLs に入っていれば有効） */
-  const {error} = await sb.auth.signUp({email, password:pass, options:{emailRedirectTo: location.origin + location.pathname}});
+  const {data:d, error} = await sb.auth.signUp({email, password:pass, options:{emailRedirectTo: location.origin + location.pathname}});
   if(error){
     // 許可リスト（allowed_users）に無いメールはDB側で新規登録を拒否している
-    const msg = /signup_not_allowed/.test(error.message)
-      ? '登録失敗：このメールアドレスは利用を許可されていません。全体管理者に「ユーザー管理」への追加を依頼してください。'
-      : '登録失敗：'+error.message;
-    document.getElementById('lg_msg').textContent = msg;
+    msgEl.textContent = /signup_not_allowed/.test(error.message)
+      ? '登録できません：このメールアドレスは利用を許可されていません。全体管理者に連絡してください。'
+      : /rate limit|after \d+ seconds/i.test(error.message)
+      ? '少し時間をあけて（1分ほど）、もう一度押してください。'
+      : '登録できませんでした：'+error.message;
     return;
   }
-  showLogin('確認メールを送信しました。メール内のリンクをクリックしてから、ここでログインしてください。', true);
+  /* すでに登録済みのメールだと、Supabase はエラーにせず identities が空で返す */
+  if(d && d.user && Array.isArray(d.user.identities) && d.user.identities.length===0){
+    showLogin('このメールアドレスは、もう登録されています。ログインしてください。パスワードを忘れたときは「パスワードを忘れた方」から決め直せます。');
+    return;
+  }
+  showLogin('確認メールを送りました。メールの中のリンクを1回押してから、ここでメールアドレスとパスワードでログインしてください。（届かないときは迷惑メールもご確認ください）', true);
 }
 /* パスワード再設定 ①メールを送る画面 */
 function showForgot(msg, ok){
@@ -1716,7 +1749,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261203.76';
+const APP_VER = 'ver.20261203.77';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
