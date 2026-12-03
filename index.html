@@ -874,6 +874,10 @@ const ALWAYS_MENUS = ['talent'];
 const MENU_EXTRA = [['dashboard','ダッシュボード・アラート'],['ann','アナウンス'],['company','企業情報']];
 function userMenus(){ const u=myUser(); return (u && Array.isArray(u.menus)) ? u.menus : []; }
 function menuOn(key){ return myRank()>=3 || ALWAYS_MENUS.includes(key) || userMenus().includes(key); }
+/* 「説明だけ」：allowed_users.menus に 'intro:キー' があると、そのページは最初の説明だけ見られる（押せない・中身は出さない）。
+   使えるページは INTRO_MENUS の1か所だけ。説明の中身は introView() にある */
+const INTRO_MENUS = ['skills','selfing','mental'];
+function menuIntro(key){ return INTRO_MENUS.includes(key) && !menuOn(key) && userMenus().includes('intro:'+key); }
 /* 編集できるのは全体管理と、メニューを任されている管理者（メニューが「自分の社員情報」だけの管理者は見るだけ） */
 /* 評価管理は中で別に見る範囲を決めるので、評価管理をもらっただけでは編集できるようにしない */
 const VIEW_ONLY_MENUS = ALWAYS_MENUS.concat(['evals']);
@@ -1442,7 +1446,7 @@ const NAV = [
   ['docs','労務・書類管理',1],
   ['licenses','許可証管理',1],
   ['selfing','SELFing',1],
-  ['mental','こころの健康',1],
+  ['mental','セルフチェック',1],
   ['evals','評価管理',1],
   ['skills','スキル管理',1],
   ['geppo','GLT月報',1],
@@ -1457,7 +1461,7 @@ const NAV = [
 function navAllowed(key){
   const it = NAV.find(n=>n[0]===key);
   if(!it || myRank() < it[2]) return false;
-  if(menuOn(key)) return true;
+  if(menuOn(key) || menuIntro(key)) return true;
   /* 自分の社員情報の詳細（従業員・人事情報の画面を使う）は、だれでも開ける */
   return key==='employees' && !!currentEmpId && currentEmpId===myEmpId();
 }
@@ -1698,11 +1702,11 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261203.72';
+const APP_VER = 'ver.20261203.73';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
-  {key:'hyoka',  label:'評価制度',   tone:'pink',  icon:'star',   items:[['evals','評価管理'],['skills','スキル管理'],['selfing','SELFing'],['mental','こころの健康']]},
+  {key:'hyoka',  label:'評価制度',   tone:'pink',  icon:'star',   items:[['evals','評価管理'],['skills','スキル管理'],['selfing','SELFing'],['mental','セルフチェック']]},
   {key:'romu',   label:'労務・書類', tone:'lilac', icon:'doc',    items:[['docs','労務・書類管理'],['licenses','許可証管理'],['welfare','福利厚生'],['guide','手続きガイド']]},
   {key:'keiei',  label:'経営管理',   tone:'mint',  icon:'chart',  items:[['geppo','GLT月報'],['kpi','KPI管理'],['assets','資産管理']]},
   {key:'system', label:'設定',       tone:'sky',   icon:'gear',   items:[['users','ユーザー管理'],['data','データ管理']]},
@@ -1731,7 +1735,7 @@ function renderNav(){
 
   let gno = 0;
   const groups = NAV_GROUPS.map(g=>{
-    const items = g.items.filter(([k])=>navAllowed(k) && menuOn(k));
+    const items = g.items.filter(([k])=>navAllowed(k) && (menuOn(k) || menuIntro(k)));
     /* 管理者には、まだ開けない項目も「準備中」として名前だけ見せる（押しても開かない）。
        権限レベルでそもそも使えない項目（ユーザー管理など）は出さない */
     const rankOk = ([k])=>{ const it=NAV.find(n=>n[0]===k); return it && myRank()>=it[2]; };
@@ -1751,7 +1755,7 @@ function renderNav(){
       </button>
       ${open? `<div class="sb-items">${shown.map(([k,l],i)=>items.some(x=>x[0]===k)? `
         <button class="sb-item ${view===k?'active':''}" onclick="go('${k}')">
-          <span class="ic">${CIRC[i]||''}</span>${esc(l)}</button>` : `
+          <span class="ic">${CIRC[i]||''}</span>${esc(l)}${menuIntro(k)?'<span class="soon">説明のみ</span>':''}</button>` : `
         <div class="sb-item sb-lock" aria-disabled="true" title="まだ開けません（準備中）">
           <span class="ic">${CIRC[i]||''}</span>${esc(l)}<span class="soon">準備中</span></div>`).join('')}</div>`:''}
     </div>`;
@@ -1836,6 +1840,36 @@ function go(v){
   view=v; if(v!=='employees') currentEmpId=null; render(); window.scrollTo(0,0);
   document.getElementById('sidebar').classList.remove('open');
 }
+/* 「説明だけ」のページ。本物の画面は作らない（データを読まない・押せない）。タブは名前だけ見せる */
+function introView(key){
+  const tabsOf = arr=>`<div class="toolbar"><div class="viewseg">${arr.map((l,i)=>`<button type="button" disabled class="${i?'':'active'}" style="cursor:not-allowed">${esc(l)}</button>`).join('')}</div></div>`;
+  const li = arr=>`<ul style="margin:10px 0 0 18px;line-height:1.9;font-size:13.5px">${arr.map(x=>`<li>${x}</li>`).join('')}</ul>`;
+  let h='',body='';
+  if(key==='skills'){
+    h='スキル管理 <span class="en">Skill Map — 誰が・何を・どのレベルでできるかを見える化</span>';
+    body=tabsOf(['スキルマップ','個人スキル','期待スキル・達成率','組織サマリー'])
+      +'<p>仕事に必要なスキルを一覧にして、だれが・何を・どのレベルでできるかを見えるようにするページです。</p>'
+      +li(['<b>スキルマップ</b>：スキルごとのレベルを、表で見ます。','<b>個人スキル</b>：1人ずつ、スキルのレベルを入れて見ます。',
+        '<b>期待スキル・達成率</b>：役職ごとに期待されるスキルに対して、どこまでできているかを見ます。','<b>組織サマリー</b>：部署や会社全体のまとめを見ます。'])
+      +`<p class="muted" style="margin-top:10px">レベル：${Object.entries(SKILL_LEVELS).filter(([k])=>k>0).map(([k,v])=>esc(k+'='+v)).join('　')}</p>`;
+  } else if(key==='selfing'){
+    h='SELFing <span class="en">役割と貢献の自己申告 — いま何を担い、どれだけ果たせているか</span>';
+    body=tabsOf(['自分の申告','職務チェック','スキル×余力 比較','マンダラ目標'])
+      +'<p>いま担っている役割（ジョブディスクリプション）を選び、仕事時間に占める割合と「どれだけ果たせているか」を自分で申告するページです。スキルの話ではなく、実際の仕事と成果の話です。</p>'
+      +li(['<b>自分の申告</b>：期ごとに、役割・割合・果たせている度合いを入れます。','<b>職務チェック</b>：部署の仕事の一覧から、自分が担っているものを確かめます。',
+        '<b>スキル×余力 比較</b>：できることと、仕事の余力を並べて見ます。','<b>マンダラ目標</b>：目標を書き出して整理します。'])
+      +`<p class="muted" style="margin-top:10px">評点：${Object.entries(SELF_SCORE_LABEL).map(([k,v])=>esc(k+'='+v)).join('　')}</p>`;
+  } else if(key==='mental'){
+    h='セルフチェック <span class="en">こころの健康 — Mental health self-check</span>';
+    body=tabsOf(['自分のセルフチェック','集計（個人は出ません）'])
+      +'<p>年に1回、自分のこころの状態を確かめるための、会社独自の任意アンケートです（法定のストレスチェックではありません）。所要は10〜15分です。</p>'
+      +li(['回答は人事評価に使いません。個人の結果を見られるのは<b>本人とメンタル担当だけ</b>です。',
+        '回答内容を理由に、解雇・雇止め・退職勧奨・不当な配置転換・降格・減給・昇進昇格からの除外など、不利益な取扱いは一切ありません。',
+        '判定は医学的な診断ではなく「相談したほうがよい目安」です。','集計では個人は出ません。']);
+  }
+  return `<div class="panel"><h2>${h}</h2>${body}
+    <div class="alert-item yellow" style="margin-top:14px"><b>説明のみ</b><span>いまは説明だけ公開しています。ボタンを押したり、中身を見たり入力したりするのは、公開されてからです。</span></div></div>`;
+}
 /* 更新が出たら画面上部に大きく出す。サイドバーだけだと見落とすため。 */
 function updateBannerHtml(){
   if(!newVerAvailable) return '';
@@ -1853,7 +1887,8 @@ function render(){
   if(!navAllowed(view)) view=homeView();
   renderNav();
   const m = document.getElementById('main');
-  if(view==='dashboard') m.innerHTML = viewDashboard();
+  if(menuIntro(view)) m.innerHTML = introView(view);
+  else if(view==='dashboard') m.innerHTML = viewDashboard();
   else if(view==='talent') m.innerHTML = viewTalent();
   else if(view==='skills') m.innerHTML = viewSkills();
   else if(view==='company') m.innerHTML = viewCompany();
@@ -2044,7 +2079,7 @@ function viewMental(){
     @media(max-width:640px){.mhq,.mhhead{grid-template-columns:1fr repeat(4,52px)}}
   </style>
   <div class="panel">
-    <h2>こころの健康 セルフチェック <span class="en">Mental health self-check</span></h2>
+    <h2>セルフチェック <span class="en">こころの健康 — Mental health self-check</span></h2>
     <div class="toolbar">
       ${tabs.map(([k,l])=>`<button class="btn small ${mhTab===k?'':'ghost'}" onclick="mhGo('${k}')">${l}</button>`).join('')}
       <span class="spacer"></span>
@@ -6371,6 +6406,7 @@ function viewUsers(){
 function menuLabel(k){
   const x = MENU_EXTRA.find(m=>m[0]===k); if(x) return x[1];
   for(const g of NAV_GROUPS){ const it=g.items.find(i=>i[0]===k); if(it) return it[1]; }
+  if(k.startsWith('intro:')) return menuLabel(k.slice(6))+'（説明のみ）';
   const n = NAV.find(n=>n[0]===k); return n? n[1] : k;
 }
 function menuSummary(u){
@@ -6391,10 +6427,12 @@ function openMenuForm(em){
     const always = ALWAYS_MENUS.includes(k);
     const tooHigh = it && rank < it[2];
     const dis = always || tooHigh;
-    return `<label class="${dis?'dis':''}" ${tooHigh?'title="この権限レベルでは開けません"':''}><input type="checkbox" class="mn-ck" value="${k}" ${(always||have.includes(k))&&!tooHigh?'checked':''} ${dis?'disabled':''}>${esc(label)}${always?'（いつも：自分の分）':''}${tooHigh?'（権限が足りません）':''}</label>`;
+    const intro = INTRO_MENUS.includes(k) && !tooHigh
+      ? `<label style="margin:2px 0 0 22px;font-size:12px" title="最初の説明だけ見られる（押せない・中身は出さない）"><input type="checkbox" class="mn-intro" value="intro:${k}" ${have.includes('intro:'+k)?'checked':''}>説明だけ</label>` : '';
+    return `<label class="${dis?'dis':''}" ${tooHigh?'title="この権限レベルでは開けません"':''}><input type="checkbox" class="mn-ck" value="${k}" ${(always||have.includes(k))&&!tooHigh?'checked':''} ${dis?'disabled':''}>${esc(label)}${always?'（いつも：自分の分）':''}${tooHigh?'（権限が足りません）':''}</label>${intro}`;
   };
   modal(`<h2>見られるメニュー：${esc(u.name||u.email)} ${roleBadge(u.role)}</h2>
-    <p class="muted" style="font-size:13px">チェックしたメニューだけ、この人の左のメニューで開けます。ほかの見出しは「準備中」と出ます。${rank>=2?'メニューを1つ以上もらった管理者は、内容の編集もできます。':'社員の権限では、自分の分だけが見られ、編集はできません。'}</p>
+    <p class="muted" style="font-size:13px">チェックしたメニューだけ、この人の左のメニューで開けます。ほかの見出しは「準備中」と出ます。「説明だけ」は、そのページの最初の説明だけ見られます（押せない・中身は出ない）。${rank>=2?'メニューを1つ以上もらった管理者は、内容の編集もできます。':'社員の権限では、自分の分だけが見られ、編集はできません。'}</p>
     <div class="mn-grid">
       <fieldset><legend>上のバー・全体</legend>${MENU_EXTRA.map(m=>box(m[0],m[1])).join('')}</fieldset>
       ${NAV_GROUPS.map(g=>`<fieldset><legend>${esc(g.label)}</legend>${g.items.map(i=>box(i[0],i[1])).join('')}</fieldset>`).join('')}
@@ -6413,6 +6451,8 @@ function openMenuForm(em){
 async function saveMenus(em){
   if(!canAdmin() || viewAs){ toast(denyMsg(), true); return; }
   const ms = [...document.querySelectorAll('.mn-ck:checked:not(:disabled)')].map(c=>c.value);
+  /* 「説明だけ」は、そのメニューにチェックが無いときだけ残す */
+  document.querySelectorAll('.mn-intro:checked').forEach(c=>{ if(!ms.includes(c.value.slice(6))) ms.push(c.value); });
   const evBoxes = document.querySelectorAll('.ev-ck');
   const patch = {menus: ms};
   if(evBoxes.length) patch.eval_view = [...evBoxes].filter(c=>c.checked).map(c=>c.value);
