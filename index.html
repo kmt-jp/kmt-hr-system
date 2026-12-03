@@ -1758,7 +1758,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261203.78';
+const APP_VER = 'ver.20261203.79';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -6443,6 +6443,46 @@ async function saveTempPassword(em){
   closeModal(); authStatus = null; render();
   toast(em + ' を仮のパスワードにしました');
 }
+/* まとめて：選んだ人を同じ仮のパスワードにする（既定は、まだアカウントが無い人だけ） */
+function openTempPasswordBulk(){
+  if(!canAdmin() || viewAs) return;
+  if(!authStatus || authStatus.error){ toast('ログインの状態を読み込み中です。少し待ってからもう一度押してください', true); loadAuthStatus(); return; }
+  const me = myEmail();
+  const list = data.allowedUsers.filter(u=>(u.email||'').toLowerCase()!==me)
+    .sort((a,b)=>(ROLE_RANK[b.role]-ROLE_RANK[a.role]) || a.email.localeCompare(b.email));
+  modal(`<h3>まとめて仮のパスワードで用意</h3>
+    <p class="muted" style="margin-bottom:10px">チェックした人を、同じ仮のパスワードにします（確認メールは送りません）。最初は、まだアカウントが無い人だけにチェックが入っています。本人は初めてログインしたとき、自分のパスワードに変えるまでシステムを使えません。<br>
+    <b>同じ仮のパスワードは、メールアドレスを知っている人ならだれでも先に入れます。</b>本人に伝える直前に用意し、管理者は1人ずつ別のパスワードにするのがおすすめです。</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:2px 14px;max-height:320px;overflow:auto;border:1px solid var(--border);border-radius:8px;padding:8px 10px">
+      ${list.map(u=>{const a=authStatus[(u.email||'').toLowerCase()]||{};
+        return `<label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" class="tpb-ck" value="${esc(u.email)}" ${a.registered?'':'checked'}>
+          ${esc(u.name||u.email)} ${roleBadge(u.role)} <span class="muted" style="font-size:11px">${!a.registered?'まだ':a.must_change?'仮':'使える'}</span></label>`}).join('')}
+    </div>
+    <div class="formgrid" style="margin-top:10px"><div style="grid-column:1/-1"><label for="tpb1">仮のパスワード（6文字以上）</label>
+      <input type="text" id="tpb1" autocomplete="off" spellcheck="false"></div></div>
+    <div class="muted" id="tpb_msg" style="min-height:18px;margin-top:8px"></div>
+    <div class="modal-actions">
+      <button class="btn secondary" onclick="closeModal()">キャンセル</button>
+      <button class="btn" onclick="saveTempPasswordBulk()">チェックした人を用意する</button>
+    </div>`);
+}
+async function saveTempPasswordBulk(){
+  if(!canAdmin() || viewAs){ toast(denyMsg(), true); return; }
+  const pw = document.getElementById('tpb1').value, msg = document.getElementById('tpb_msg');
+  const ems = [...document.querySelectorAll('.tpb-ck:checked')].map(c=>c.value);
+  if(!ems.length){ msg.textContent = '1人以上チェックしてください'; return; }
+  if(pw.length < 6){ msg.textContent = '6文字以上にしてください'; return; }
+  if(!confirm(ems.length+'人を、同じ仮のパスワードにします。よろしいですか？')) return;
+  const ng = [];
+  for(let i=0;i<ems.length;i++){
+    msg.textContent = '用意しています… '+(i+1)+' / '+ems.length;
+    const r = await sb.rpc('admin_set_temp_password', {p_email: ems[i], p_password: pw});
+    if(r.error) ng.push(ems[i]+'（'+r.error.message+'）');
+  }
+  closeModal(); authStatus = null; render();
+  if(ng.length) alert((ems.length-ng.length)+'人を用意しました。\n用意できなかった人：\n'+ng.join('\n'));
+  else toast(ems.length+'人を仮のパスワードで用意しました');
+}
 function viewUsers(){
   if(!canAdmin()) return `<div class="panel"><h2>権限がありません</h2><p class="muted">${esc(denyMsg())}</p></div>`;
   const users = data.allowedUsers.slice().sort((a,b)=>(ROLE_RANK[b.role]-ROLE_RANK[a.role]) || a.email.localeCompare(b.email));
@@ -6456,6 +6496,8 @@ function viewUsers(){
       <input id="nu_name" placeholder="氏名（任意）" style="width:160px">
       <select id="nu_role">${ROLES.map(r=>`<option ${r==='社員'?'selected':''}>${r}</option>`).join('')}</select>
       <button class="btn small" onclick="addUser()">＋ ユーザーを追加</button>
+      <span class="spacer"></span>
+      <button class="btn small secondary" onclick="openTempPasswordBulk()">まだの人をまとめて仮のパスワードで用意</button>
     </div>
     <div class="tablewrap"><table>
       <tr><th>メールアドレス</th><th>氏名</th><th>権限レベル</th><th title="調整中：その人が開けるメニュー">見られるメニュー</th><th title="こころの健康の個人結果を扱える担当者">メンタル担当</th><th>ログイン</th><th>追加日</th><th></th></tr>
