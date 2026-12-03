@@ -1764,7 +1764,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261204.86';
+const APP_VER = 'ver.20261204.87';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -7737,17 +7737,20 @@ function baseHTML(){
   /* 本人の結果：管理者の評価（全体管理か、公開後）。まだなら自己評価 */
   const useBoss=m&&(adm||m.published)&&bavg(m,m.boss).a!=null,src=m?(useBoss?m.boss:m.self):null,pv=m?grpAvg(m,src).vals:labels.map(()=>null),has=pv.some(v=>v!=null);
   const series=[{name:'会社基準の最低限',vals:bs,color:'var(--warn)',dash:true}];if(has)series.push({name:'本人',vals:pv,color:'var(--accent)'});
-  const low=labels.filter((l,i)=>pv[i]!=null&&pv[i]<bs[i]);
+  /* 平均が基準どおりでも、分類の中に2点以下の項目が1つでもあれば、基準を下回っているとみなす */
+  const weak=gs.map(g=>src?g.items.filter(i=>{const v=numv(src[i]);return v!=null&&v<=2}):[]);
+  const isLow=i=>pv[i]!=null&&(pv[i]<bs[i]||weak[i].length>0);
+  const low=labels.filter((l,i)=>isLow(i));
   return `<section class="hpanel">
     <h2>会社基準の最低限と、本人の結果</h2>
-    <p class="note" style="margin-top:0">分類ごとに、会社として最低限ここまではできていてほしい点を決めています（オレンジの点線）。本人の結果（青）が点線より内側にある分類が、まず直すところです。${adm?'基準の点は、下の表で変えられます（全体管理だけ）。':''}</p>
+    <p class="note" style="margin-top:0">分類ごとに、会社として最低限ここまではできていてほしい点を決めています（オレンジの点線）。本人の結果（青）が点線より内側にある分類が、まず直すところです。平均が基準どおりでも、その分類の中に2点以下の項目が1つでもあれば、基準を下回っているとみなします。${adm?'基準の点は、下の表で変えられます（全体管理だけ）。':''}</p>
     ${adm?`<div class="addrow"><label class="muted" for="ov-who">比べる人</label><select class="sc" id="ov-who"><option value="">基準だけを見る</option>${ids.map(id=>`<option value="${id}" ${id===ovSel?'selected':''}>${esc(S.m[id].name)}</option>`).join('')}</select></div>`:''}
     ${radarSVG(labels,series)}
     <div class="legend" style="justify-content:center"><span style="--c:var(--warn)">会社基準の最低限</span>${m?`<span style="--c:var(--accent)">${esc(m.name)}（${useBoss?'管理者の評価':'自己評価'}）${has?'':'：未入力'}</span>`:''}<span style="--c:var(--sub)">点線の輪＝3点（期待どおり）</span></div>
     ${m&&!useBoss&&!adm?'<p class="note" style="text-align:center">管理者の評価は、結果の公開後にここに出ます。それまでは自己評価と比べます。</p>':''}
     ${has?(low.length?`<div class="warnline">会社基準より低い分類：${low.map(esc).join('、')}</div>`:'<p class="note" style="text-align:center">すべての分類で、会社基準を満たしています。</p>'):''}
-    <div class="tw" style="margin-top:10px"><table><thead><tr><th>分類</th><th class="n">会社基準の最低限</th>${m?'<th class="n">本人</th><th class="n">差</th>':''}</tr></thead><tbody>
-    ${labels.map((l,i)=>{const d=pv[i]==null?null:pv[i]-bs[i];return `<tr><td>${esc(l)}</td><td class="n">${adm?`<select class="sc" data-base="${esc(l)}" aria-label="${esc(l)}の会社基準">${[1,1.5,2,2.5,3,3.5,4,4.5,5].map(n=>`<option value="${n}" ${n===bs[i]?'selected':''}>${n.toFixed(1)}</option>`).join('')}</select>`:bs[i].toFixed(1)}</td>${m?`<td class="n">${pv[i]==null?'—':f1(pv[i])}</td><td class="n">${d==null?'':d<0?'<span class="diff-down">'+f1(d)+'</span>':d>0?'<span class="diff-up">+'+f1(d)+'</span>':'0'}</td>`:''}</tr>`}).join('')}
+    <div class="tw" style="margin-top:10px"><table><thead><tr><th>分類</th><th class="n">会社基準の最低限</th>${m?'<th class="n">本人</th><th class="n">差</th><th>判定</th>':''}</tr></thead><tbody>
+    ${labels.map((l,i)=>{const d=pv[i]==null?null:pv[i]-bs[i];return `<tr><td>${esc(l)}</td><td class="n">${adm?`<select class="sc" data-base="${esc(l)}" aria-label="${esc(l)}の会社基準">${[1,1.5,2,2.5,3,3.5,4,4.5,5].map(n=>`<option value="${n}" ${n===bs[i]?'selected':''}>${n.toFixed(1)}</option>`).join('')}</select>`:bs[i].toFixed(1)}</td>${m?`<td class="n">${pv[i]==null?'—':f1(pv[i])}</td><td class="n">${d==null?'':d<0?'<span class="diff-down">'+f1(d)+'</span>':d>0?'<span class="diff-up">+'+f1(d)+'</span>':'0'}</td><td>${pv[i]==null?'':isLow(i)?'<span class="pill p-warn">基準より下</span>'+(weak[i].length?' <span class="muted">2点以下：'+weak[i].map(x=>esc(x)+'（'+numv(src[x])+'点）').join('、')+'</span>':''):'<span class="pill p-ok">基準以上</span>'}</td>`:''}</tr>`}).join('')}
     </tbody></table></div>
   </section>`}
 function bindBase(){
