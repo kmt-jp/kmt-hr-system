@@ -1702,7 +1702,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261203.73';
+const APP_VER = 'ver.20261203.74';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -8251,7 +8251,7 @@ const isHead=p=>/部長|室長/.test(p.r||'');
 /* ---- 図 ---- */
 function card(n,o){
   const k=kindOf(n),vac=!n.n,cls=['oc-card',k?'k-'+k:'',vac?'vac':'',n.kenmu?'ken':''].filter(Boolean).join(' ');
-  const tags=(n.r?`<span class="oc-role">${esc(n.r)}</span>`:'')+(n.tag?`<span class="oc-tag">${esc(n.tag)}</span>`:'')+(n.kenmu?'<span class="oc-tag ken">兼務</span>':'');
+  const tags=(n.r?`<span class="oc-role">${esc(n.r)}</span>`:'')+(n.tag?`<span class="oc-tag">${esc(n.tag)}</span>`:'');
   const at=o.edit?` role="button" tabindex="0" data-oc="${esc(n.id)}" title="クリックで直す"`:'';
   return `<div class="${cls}"${at}><div class="oc-nmrow"><span class="oc-nm">${vac?'空席':esc(n.n)}</span></div>${n.note?`<div class="oc-note">${esc(n.note)}</div>`:''}${o.en&&n.en?`<div class="oc-en">${esc(n.en)}</div>`:''}${tags?`<div class="oc-tags">${tags}</div>`:''}</div>`;
 }
