@@ -1758,7 +1758,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261204.81';
+const APP_VER = 'ver.20261204.82';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -8410,7 +8410,7 @@ const SUB=u=>LG?(u.sube||''):(u.sub||'');
 const DESC=u=>LG?(u.desce||''):(u.desc||'');
 const WORK=u=>LG?(u.worke||''):(u.work||'');
 const NOTE=n=>LG?(n.notee||''):(n.note||'');
-const DOCT=()=>{const d=D()||{};return LG?Object.assign({title:'',lead:'',intro:'',diffTitle:'',diff:[],grades:{}},d.en||{}):{title:d.title,lead:d.lead,intro:(d.work||{}).intro,diffTitle:(d.work||{}).diffTitle,diff:(d.work||{}).diff||[],grades:d.grades||{}}};
+const DOCT=()=>{const d=D()||{};return LG?Object.assign({title:'',lead:'',intro:'',diffTitle:'',diff:[],roles:[],hou:[],grades:{}},d.en||{}):{title:d.title,lead:d.lead,intro:(d.work||{}).intro,diffTitle:(d.work||{}).diffTitle,diff:(d.work||{}).diff||[],roles:d.roles||[],hou:d.hou||[],grades:d.grades||{}}};
 const T=(ja,en)=>LG?en:ja;
 
 /* ---- 図 ---- */
@@ -8491,9 +8491,20 @@ function workHTML(ids,full){
     const own=WORK(u)||(!subs.length?DESC(u):'');
     const ml=subs.length?[]:memLine(u);
     return `<div class="oc-wbox"><h4>${h}</h4>${ml.map(l=>`<div class="oc-wm">${esc(l)}</div>`).join('')}${own?`<p class="oc-pre">${esc(own)}</p>`:''}${subs.map(s=>`<div class="oc-wsub"><b>${esc(UN(s))}</b>${memLine(s).map(l=>`<div class="oc-wm">${esc(l)}</div>`).join('')}${(WORK(s)||DESC(s))?`<p class="oc-pre">${esc(WORK(s)||DESC(s))}</p>`:''}</div>`).join('')}</div>`});
-  const diff=(w.diff||[]).filter(x=>x.h||x.body);
-  return `${full&&w.intro?`<p class="oc-pre">${esc(w.intro)}</p>`:''}${boxes.length?`<div class="oc-work">${boxes.join('')}</div>`:`<p class="oc-empty">${T('この範囲には部署がありません。','No departments in this range.')}</p>`}
-    ${full&&diff.length?`${w.diffTitle?`<h3 class="oc-h3">${esc(w.diffTitle)}</h3>`:''}<div class="oc-work">${diff.map(x=>`<div class="oc-wbox"><h4>${esc(x.h)}</h4><p class="oc-pre">${esc(x.body)}</p></div>`).join('')}</div>`:''}`;
+  return `${full&&w.intro?`<p class="oc-pre">${esc(w.intro)}</p>`:''}${boxes.length?`<div class="oc-work">${boxes.join('')}</div>`:`<p class="oc-empty">${T('この範囲には部署がありません。','No departments in this range.')}</p>`}`;
+}
+/* ---- 役割について：2つのグローバル人材課の違い（diff）＋ほかの役割（roles） ---- */
+function rolesHTML(){
+  const w=DOCT(),diff=(w.diff||[]).filter(x=>x.h||x.body),ex=(w.roles||[]).filter(x=>x.h||x.body);
+  if(!diff.length&&!ex.length)return '';
+  const box=x=>`<div class="oc-wbox"><h4>${esc(x.h)}</h4><p class="oc-pre">${esc(x.body)}</p></div>`;
+  return `${diff.length?`${w.diffTitle?`<h3 class="oc-h3" style="margin-top:0">${esc(w.diffTitle)}</h3>`:''}<div class="oc-work">${diff.map(box).join('')}</div>`:''}
+    ${ex.length?`<div class="oc-work" style="margin-top:12px">${ex.map(box).join('')}</div>`:''}`;
+}
+/* ---- 報連相について：何を・だれに ---- */
+function houHTML(){
+  const rows=(DOCT().hou||[]).filter(x=>x.h||x.body);
+  return rows.length?`<div class="oc-tw"><table class="oc-tbl"><thead><tr><th>${T('報告・連絡の内容','What to report')}</th><th>${T('報告先','Report to')}</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.h)}</td><td>${esc(r.body)}</td></tr>`).join('')}</tbody></table></div>`:'';
 }
 /* ---- 肩書と所属：同じ肩書・同じ英語の人は1行にまとめる（兼務のカードは入れない） ---- */
 function titleRows(ids){
@@ -8553,6 +8564,8 @@ function render(target){
     <p class="note">${up?T('最終更新：','Last updated: ')+esc(up):''}${d.src?T('　元の資料：','  Source: ')+esc(d.src):''}</p>
   </section>
   <section class="hpanel"><div class="head"><h2>${T('各部のメインの仕事','Main Work of Each Department')}</h2>${edit?'<button class="btn" type="button" data-oca="text">文章を直す</button>':''}</div>${workHTML(ids,!scope)}</section>
+  ${!scope&&rolesHTML()?`<section class="hpanel"><div class="head"><h2>${T('役割について','About Roles')}</h2>${edit?'<button class="btn" type="button" data-oca="text">文章を直す</button>':''}</div>${rolesHTML()}</section>`:''}
+  ${houHTML()?`<section class="hpanel"><div class="head"><h2>${T('報連相について','Reporting Lines')}</h2>${edit?'<button class="btn" type="button" data-oca="text">文章を直す</button>':''}</div>${houHTML()}</section>`:''}
   <section class="hpanel"><h2>${T('肩書と所属（日本語・英語）','Titles and Departments')}</h2>${titleHTML(ids)}<p class="note">${T('兼務のカードは表に入れていません。肩書は、人のカードの「肩書（日本語）」「英語の肩書」で直せます。','Concurrent positions are not listed in this table.')}</p></section>
   <section class="hpanel"><div class="head"><h2>${T('等級設定','Grades')}</h2>${edit?'<button class="btn" type="button" data-oca="grades">直す</button>':''}</div>${gradeHTML()}</section>
   </div>`;
@@ -8689,9 +8702,14 @@ function addUnder(t){if(ed&&byId(ed.n.id))add(ed.n.id,t)}
 /* ---- 文章・等級を直す ---- */
 function editText(){const d=D(),w=d.work||{},e=d.en||{},ed=e.diff||[];
   tx={title:d.title||'',lead:d.lead||'',intro:w.intro||'',diffTitle:w.diffTitle||'',diff:(w.diff||[]).map((x,i)=>({h:x.h||'',body:x.body||'',he:(ed[i]||{}).h||'',be:(ed[i]||{}).body||''})),
-    en:{title:e.title||'',lead:e.lead||'',intro:e.intro||'',diffTitle:e.diffTitle||''}};drawText()}
+    en:{title:e.title||'',lead:e.lead||'',intro:e.intro||'',diffTitle:e.diffTitle||''},
+    roles:lines(d.roles),rolesE:lines(e.roles),hou:lines(d.hou),houE:lines(e.hou)};drawText()}
+/* 「見出し｜本文」を1行ずつ（本文の改行は \n と書く） */
+function lines(a){return (a||[]).map(x=>(x.h||'')+'｜'+String(x.body||'').replace(/\n/g,'\\n')).join('\n')}
+function unlines(s){return String(s||'').split(/\n/).map(l=>l.trim()).filter(Boolean).map(l=>{const p=l.split(/[｜|]/);return{h:(p[0]||'').trim(),body:p.slice(1).join('｜').trim().replace(/\\n/g,'\n')}})}
 function readText(){if(!tx)return;tx.title=val('ot-title');tx.lead=val('ot-lead');tx.intro=val('ot-intro');tx.diffTitle=val('ot-dt');
   tx.en={title:val('ote-title'),lead:val('ote-lead'),intro:val('ote-intro'),diffTitle:val('ote-dt')};
+  tx.roles=val('ot-roles');tx.rolesE=val('ote-roles');tx.hou=val('ot-hou');tx.houE=val('ote-hou');
   tx.diff=tx.diff.map((x,i)=>({h:val('ot-h'+i),body:val('ot-b'+i),he:val('ote-h'+i),be:val('ote-b'+i)}))}
 function drawText(){
   modal(`<h3>組織図の文章を直す</h3>
@@ -8705,7 +8723,11 @@ function drawText(){
     <div class="field" style="margin-top:6px"><label for="ote-b${i}">欄${i+1}の本文（英語版）</label><textarea id="ote-b${i}" rows="4">${esc(x.be)}</textarea></div>
     <button class="btn ghost" type="button" onclick="ORG.txDel(${i})" style="margin-top:6px">この欄を消す</button></div>`).join('')}
   <button class="btn ghost" type="button" onclick="ORG.txAdd()" style="margin-top:10px">＋ 欄を追加</button>
+  <div class="field" style="margin-top:12px"><label for="ot-roles">役割について：くらべる欄の下に出す箱（1行に1つ。「見出し｜本文」の形）</label><textarea id="ot-roles" rows="3" placeholder="支援管理部｜全体：支援業務・…">${esc(tx.roles)}</textarea></div>
+  <div class="field" style="margin-top:10px"><label for="ot-hou">報連相について（1行に1つ。「内容｜報告先」の形）</label><textarea id="ot-hou" rows="3" placeholder="業務に関する報告や指揮命令｜各部署の直属の管理者">${esc(tx.hou)}</textarea></div>
   <h4 style="margin:16px 0 4px">英語版の文章</h4>
+  <div class="field"><label for="ote-roles">役割について（英語版）</label><textarea id="ote-roles" rows="3">${esc(tx.rolesE)}</textarea></div>
+  <div class="field" style="margin-top:10px"><label for="ote-hou">報連相について（英語版）</label><textarea id="ote-hou" rows="3">${esc(tx.houE)}</textarea></div>
   <div class="formgrid"><div class="field"><label for="ote-title">タイトル（英語版）</label><input id="ote-title" value="${esc(tx.en.title)}"></div>
     <div class="field"><label for="ote-lead">タイトルの下の一言（英語版）</label><input id="ote-lead" value="${esc(tx.en.lead)}"></div></div>
   <div class="field" style="margin-top:10px"><label for="ote-intro">はじめの文（英語版）</label><textarea id="ote-intro" rows="3">${esc(tx.en.intro)}</textarea></div>
@@ -8717,7 +8739,8 @@ function txAdd(){readText();tx.diff.push({h:'',body:'',he:'',be:''});drawText()}
 function txDel(i){readText();tx.diff.splice(i,1);drawText()}
 function txSave(){readText();const t=tx,keep=t.diff.filter(x=>x.h||x.body||x.he||x.be);
   change(d=>{d.title=t.title;d.lead=t.lead;d.work=Object.assign({},d.work,{intro:t.intro,diffTitle:t.diffTitle,diff:keep.map(x=>({h:x.h,body:x.body}))});
-    d.en=Object.assign({},d.en,t.en,{diff:keep.map(x=>({h:x.he,body:x.be}))})});closeModal();tx=null}
+    d.roles=unlines(t.roles);d.hou=unlines(t.hou);
+    d.en=Object.assign({},d.en,t.en,{diff:keep.map(x=>({h:x.he,body:x.be})),roles:unlines(t.rolesE),hou:unlines(t.houE)})});closeModal();tx=null}
 function editGrades(){
   const g=D().grades||{},ge=(D().en||{}).grades||{};
   modal(`<h3>等級設定を直す</h3>
@@ -8760,6 +8783,8 @@ function exportForm(){
   <div class="oc-chks">
     <label class="oc-chk"><input type="checkbox" id="ox-chart" checked> 組織図</label>
     <label class="oc-chk"><input type="checkbox" id="ox-work" checked> 各部のメインの仕事</label>
+    <label class="oc-chk"><input type="checkbox" id="ox-roles" checked> 役割について</label>
+    <label class="oc-chk"><input type="checkbox" id="ox-hou" checked> 報連相について</label>
     <label class="oc-chk"><input type="checkbox" id="ox-title" checked> 肩書と所属（日本語・英語）</label>
     <label class="oc-chk"><input type="checkbox" id="ox-grade"> 等級設定</label>
   </div>
@@ -8804,6 +8829,8 @@ function exportNow(kind){
     const MEN={person:'By Person',dept:'By Department'};
     ms.forEach(k=>parts.push(`<section class="oc-sec oc-chartsec">${ms.length>1?`<h2>${T('組織図：'+MODES[k],'Organization Chart: '+MEN[k])}</h2>`:''}${chartHTML(top?sc:'',Object.assign({},o,{mode:k}))}</section>`))}
   if(val('ox-work'))parts.push(`<section class="oc-sec"><h2>${T('各部のメインの仕事','Main Work of Each Department')}</h2>${workHTML(ids,!top)}</section>`);
+  if(val('ox-roles')&&!top&&rolesHTML())parts.push(`<section class="oc-sec"><h2>${T('役割について','About Roles')}</h2>${rolesHTML()}</section>`);
+  if(val('ox-hou')&&houHTML())parts.push(`<section class="oc-sec"><h2>${T('報連相について','Reporting Lines')}</h2>${houHTML()}</section>`);
   if(val('ox-title'))parts.push(`<section class="oc-sec"><h2>${T('肩書と所属（日本語・英語）','Titles and Departments')}</h2>${titleHTML(ids)}</section>`);
   if(val('ox-grade'))parts.push(`<section class="oc-sec"><h2>${T('等級設定','Grades')}</h2>${gradeHTML()}</section>`);
   if(!parts.length){alert('入れる内容を1つ以上選んでください');return}
