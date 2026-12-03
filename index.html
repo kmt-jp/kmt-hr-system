@@ -1205,8 +1205,22 @@ async function boot(){
   session = s;
   /* 再設定リンクから戻ってきたときは、ダッシュボードより先に新しいパスワードを決めてもらう */
   if(session && /type=recovery/.test(INITIAL_HASH)){ showNewPassword(); return; }
-  if(!session){ showLogin(); return; }
+  if(!session){ const lm=authLinkMsg(); showLogin(lm.t, lm.ok); return; }
   await start();
+}
+/* メールのリンク（登録の確認・パスワード再設定）から戻ってきたときの知らせ。
+   使い終わったリンクや期限切れのリンクを押すと、URLの # に error_code が付いて戻ってくる */
+function authLinkMsg(){
+  const h = new URLSearchParams(INITIAL_HASH.replace(/^#/,''));
+  const code = h.get('error_code') || h.get('error');
+  if(code){
+    history.replaceState(null,'',location.pathname+location.search);
+    if(/otp_expired|access_denied/.test(code))
+      return {t:'このリンクは、もう使われたか、期限が切れています。登録の確認がすでに済んでいれば、メールアドレスとパスワードでそのままログインできます。ログインできないときは、もう一度「新規登録」を押すか、全体管理者に連絡してください。'};
+    return {t:'リンクを開けませんでした（'+code+'）。メールアドレスとパスワードでログインしてみてください。'};
+  }
+  if(/type=signup/.test(INITIAL_HASH)) return {t:'登録の確認ができました。メールアドレスとパスワードでログインしてください。', ok:true};
+  return {t:''};
 }
 async function start(){
   document.getElementById('main').innerHTML = '<div class="login-wrap"><div class="muted">データ読み込み中…</div></div>';
@@ -1702,7 +1716,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261203.75';
+const APP_VER = 'ver.20261203.76';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
