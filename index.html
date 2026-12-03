@@ -1698,7 +1698,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261203.71';
+const APP_VER = 'ver.20261203.72';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -7276,11 +7276,36 @@ async function gyomuStats(p){
   return gyomuCache[p]=await res.json()}
 function gyomuRow(rows,id){const e=data.employees.find(x=>x.id===id),em=(e&&e.email||'').trim().toLowerCase();
   return em?rows.find(r=>(r.email||'').trim().toLowerCase()===em)||null:null}
-/* 担当の量（企業数・人材数）は欄に入れる。提案・内定・決定は参考として残すだけ */
+/* 業務管理の数字を成果シートの欄に入れる。入れ方はここ1か所だけ。
+   ・目標と全社の標準は入れない（期初に手で入れる）
+   ・業務管理の数字が0で、欄にすでに数字があるときは欄を変えない（記録がまだ業務管理に無い時期に、手で入れた数字を消さないため）
+   ・決定報告に新規／既存の区分が無いものがあるときは、決定の獲得率は入れない（分子が少なく出るため） */
+const GY_DEC={kmt:'KMT支援案件',shokai:'KMT紹介案件',shinsei:'申請のみ案件',both:'紹介＋申請案件'};
 function applyGyomu(m,row){
-  m.gyomu={at:new Date().toISOString(),name:row.name,companies:row.companies_main,workers:row.workers_staff,
-    decided:row.decided_jinzai,decidedDoc:row.decided_doc,proposals:row.proposals,naitei:row.naitei};
-  if(m.kind==='staff'){m.companies=row.companies_main;m.workers=row.workers_staff;m.seikaIn=true}}
+  const n=x=>+x||0,nk=row.naitei_kind||{},kept=[];
+  const put=(cur,v,label)=>{if(!v&&cur>0){kept.push(label);return cur}return v};
+  const g=m.gyomu={v:2,at:new Date().toISOString(),name:row.name,companies:n(row.companies_main),workers:n(row.workers_staff),
+    decided:n(row.decided_jinzai),decidedDoc:n(row.decided_doc),proposals:n(row.proposals),naitei:n(row.naitei),
+    movedNew:n(row.moved_new),movedOld:n(row.moved_old),jobsNew:n(row.jobs_new_cos),jobsOld:n(row.jobs_old_cos),
+    slotsNew:n(row.slots_new),slotsOld:n(row.slots_old),dec:n(row.decided),decNew:n(row.decided_new),decOld:n(row.decided_old),
+    kaizen:n(row.kaizen),list:n(row.list_added),found:n(row.found_cos),orgs:n(row.orgs_added),sns:n(row.sns_gain),
+    propOwn:n(row.prop_own),slotsOwn:n(row.prop_slots_own),slotsAll:n(row.prop_slots_all),nk,kept,decSkip:false};
+  if(m.kind==='staff'){
+    m.companies=g.companies;m.workers=g.workers;
+    m.moved.a=put(m.moved.a,g.movedNew+g.movedOld,'動いた数');
+    m.decided=put(m.decided,g.dec,'決まった数');m.kaizen=put(m.kaizen,g.kaizen,'改善の件数');
+    const pair=(k,a,b)=>{const c=m.rates[k];if(!a&&!b&&(c[0]||c[1])){kept.push(RATE_LABEL[k]);return}m.rates[k]=[a,b]};
+    pair('newJob',g.jobsNew,g.movedNew);pair('oldJob',g.jobsOld,g.companies);
+    if(g.dec>g.decNew+g.decOld)g.decSkip=true;
+    else{pair('newDec',g.decNew,g.slotsNew);pair('oldDec',g.decOld,g.slotsOld)}
+    m.seikaIn=true}
+  else if(m.kind==='local'){const L=m.loc;
+    L.list[0]=put(L.list[0],g.list,'リスト追加');L.hakkutsu[0]=put(L.hakkutsu[0],g.found,'新規企業の発掘');
+    L.mainv[0]=put(L.mainv[0],L.main==='sns'?Math.max(0,g.sns):g.orgs,L.main==='sns'?'フォロワー数の追加':'提携先数の追加');
+    const pr=(k,a,b,label)=>{const c=L.prop[k];if(!a&&!b&&(c[0]||c[1])){kept.push(label);return}c[0]=a;c[1]=b};
+    pr('own',g.propOwn,g.slotsOwn,'提案率（自分の国籍）');pr('all',g.proposals,g.slotsAll,'提案率（国籍を問わず）');
+    Object.keys(GY_DEC).forEach(k=>{L.dec[k][0]=put(L.dec[k][0],n(nk[GY_DEC[k]]),LOC_DEC[k])});
+    if(g.list||g.found||g.orgs||g.sns>0||g.proposals||Object.keys(nk).length)m.seikaIn=true}}
 async function importGyomu(ids,btn){
   const lbl=btn.textContent;btn.disabled=true;btn.textContent='読み込み中…';
   try{const rows=await gyomuStats(S.period),miss=[];let n=0;
@@ -7291,18 +7316,30 @@ async function importGyomu(ids,btn){
 function gyomuBox(m,ed){
   const g=m.gyomu,n=Object.values(S.m).filter(x=>x.kind!=='part').length,L=m.kind==='local';
   const when=g?new Date(g.at).toLocaleString('ja-JP',{dateStyle:'short',timeStyle:'short'}):'';
+  const v2=g&&g.v===2,nkTxt=v2?Object.keys(g.nk).map(k=>esc(k)+' '+g.nk[k]+'件').join('、'):'';
+  const rows=!g?'':L?`<dt>提案した候補者</dt><dd>${g.proposals} 件${v2?`（求人の募集人数の合計 ${g.slotsAll} 人）`:`（うち内定 ${g.naitei} 件）`}</dd>
+      ${v2?`<dt>うち自分の国籍の候補者</dt><dd>${g.propOwn} 件（募集人数 ${g.slotsOwn} 人）</dd>
+      <dt>内定（案件の区分ごと）</dt><dd>${nkTxt||'0 件'}</dd>
+      <dt>リスト追加・新規企業の発掘</dt><dd>${g.list} 件・${g.found} 社</dd>
+      <dt>提携先の追加・フォロワーの増減</dt><dd>${g.orgs} 件・${g.sns} 人</dd>`:`<dt>決定（人材担当として）</dt><dd>${g.decided} 件</dd>`}`
+    :`<dt>メイン担当の企業数・人材担当の人数</dt><dd>${g.companies} 社・${g.workers} 人</dd>
+      ${v2?`<dt>営業した企業</dt><dd>新規 ${g.movedNew} 社・既存 ${g.movedOld} 社</dd>
+      <dt>求人を受け付けた企業</dt><dd>新規 ${g.jobsNew} 社（募集 ${g.slotsNew} 人）・既存 ${g.jobsOld} 社（募集 ${g.slotsOld} 人）</dd>
+      <dt>決定報告（営業担当として）</dt><dd>${g.dec} 件（新規 ${g.decNew}・既存 ${g.decOld}・区分なし ${Math.max(0,g.dec-g.decNew-g.decOld)}）</dd>
+      <dt>改善（完了して確認済み）</dt><dd>${g.kaizen} 件</dd>`:''}
+      <dt>提案した候補者</dt><dd>${g.proposals} 件（うち内定 ${g.naitei} 件）</dd>`;
+  const warn=!v2?(g?'<div class="warnline">前の形で取り込んだ数字です。もう一度取り込むと、営業・管理の欄にも入ります。</div>':''):
+    (g.decSkip?'<div class="warnline">決定報告に「新規企業／既存企業」の区分が無いものがあるので、決定の獲得率（新規・既存）は入れていません。業務管理の決定報告に区分を入れてから、もう一度取り込んでください。</div>':'')
+    +(g.kept.length?`<div class="warnline">業務管理の数字が0だったので、欄の数字をそのままにしました：${g.kept.map(esc).join('、')}</div>`:'');
   return `<div class="box" style="margin-top:12px"><div class="box-h"><b>業務管理システムの数字（${esc(S.period)}）</b>
     ${ed?`<span><button class="btn" type="button" id="gy-one">この人の数字を取り込む</button> <button class="btn" type="button" id="gy-all">対象者全員（${n}名）に取り込む</button></span>`:''}</div>
-    ${g?`<dl class="kv">${L?'':`<dt>メイン担当の企業数</dt><dd>${g.companies} 社 <span class="muted">→ ①担当の欄に入れました</span></dd>
-      <dt>人材担当の人数</dt><dd>${g.workers} 人 <span class="muted">→ ①担当の欄に入れました</span></dd>`}
-      <dt>提案した候補者</dt><dd>${g.proposals} 件（うち内定 ${g.naitei} 件）</dd>
-      <dt>決定（人材担当として）</dt><dd>${g.decided} 件</dd>${g.decidedDoc?`<dt>決定（書類担当として）</dt><dd>${g.decidedDoc} 件</dd>`:''}</dl>
-      <p class="note">${esc(when)} に取り込み（業務管理の名前：${esc(g.name)}）。${L?'提案・内定・決定は参考です。提案率は募集人数と国籍の区分が要るので、下の欄に手で入れてください。':'企業数・人材数は取り込んだ時点の数なので、期末にもう一度取り込んでください。提案・内定・決定は参考で、②営業の「決まった数」には入れていません。'}</p>`
-    :`<p class="note">まだ取り込んでいません。${L?'提案・内定・決定の数を参考として表示します。':'メイン担当の企業数と人材担当の人数を①担当の欄に入れ、提案・内定・決定の数を参考として表示します。'}入れた数字はあとから手で直せます。</p>`}</div>`}
+    ${g?`<dl class="kv">${rows}</dl>${warn}
+      <p class="note">${esc(when)} に取り込み（業務管理の名前：${esc(g.name)}）。実績の欄に入れました。目標と全社の標準は手で入れます。${L?'自分の国籍の数・フォロワーの増減は、業務管理のユーザーに「担当する国」が入っている人だけ出ます。':'企業数・人材数は取り込んだ時点の数なので、期末にもう一度取り込んでください。'}入れた数字はあとから手で直せます。</p>`
+    :`<p class="note">まだ取り込んでいません。業務管理システムの記録から数えた実績を、下の欄に入れます（${L?'リスト追加・新規企業の発掘・集客・提案率・決まった数':'担当の企業数と人数・動いた数・獲得率・決まった数・改善の件数'}）。目標と全社の標準は入れません。入れた数字はあとから手で直せます。</p>`}</div>`}
 function bindGyomu(b,m){
   const o=b.querySelector('#gy-one'),a=b.querySelector('#gy-all');
   if(o)o.addEventListener('click',()=>importGyomu([m.id],o));
-  if(a)a.addEventListener('click',()=>{if(confirm('対象者全員の「メイン担当の企業数」「人材担当の人数」を、業務管理システムの今の数字で上書きします。よろしいですか？'))importGyomu(Object.keys(S.m),a)})}
+  if(a)a.addEventListener('click',()=>{if(confirm('対象者全員の成果の実績（担当・営業・管理、現地スタッフの3つ）を、業務管理システムの今の数字で上書きします。目標と全社の標準は変えません。よろしいですか？'))importGyomu(Object.keys(S.m),a)})}
 const GRADE_OPTS=['','1','2','3','4M','4S','5','現地','アルバイト'];
 const GCODE=g=>g==='現地'?'L':g==='アルバイト'?'P':(g||'2');
 const GORDER=['5','4M','4S','3','2','1','L','P'];
