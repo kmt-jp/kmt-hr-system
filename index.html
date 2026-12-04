@@ -347,6 +347,10 @@ button.btn.ghost{background:#fff;color:var(--sub);border:1px solid var(--border)
 .hy .vseg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:700}
 .hy .lvd summary{cursor:pointer;color:var(--accent);font-size:12.5px;margin-top:3px}
 .hy .lvd .lv{color:var(--fg)}
+/* 見た目をシンプルに：細かい説明（p.note）は画面に出さず、「使い方」のボタンでまとめて見る。評価制度・基準のページは説明が中身なので出す */
+.hy.hy-simple p.note{display:none}
+.help-list{margin:8px 0 0 18px;line-height:1.8;font-size:13.5px}
+.help-list li{margin:4px 0}
 .hy .sorth{font:inherit;font-weight:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
 .hy .sorth .ar{font-size:10px;color:var(--sub);opacity:.6}
 .hy .sorth.on,.hy .sorth.on .ar{color:var(--accent);opacity:1}
@@ -1815,7 +1819,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261204.111';
+const APP_VER = 'ver.20261204.112';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -7962,6 +7966,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 
 function render(){
   applyRules();
+  if(root)root.classList.toggle('hy-simple',!['overview','rules'].includes(S.page));
   const v=V();
   syncTop();
   if(S.page==='settings'&&!evAdm())S.page='list';
@@ -8993,7 +8998,7 @@ function shell(){
     ${S.page==='org'?'':`<label class="muted" for="hy-period">期</label><select class="sc" id="hy-period" ${TEST?'disabled':''}>${ps.map(p=>`<option ${p===S.period?'selected':''}>${esc(p)}</option>`).join('')}</select>
     ${adm&&!TEST?'<button class="btn" type="button" id="hy-newp">＋ 期を追加</button>':''}`}
     <div class="hy-steps" aria-label="半期の流れ">${FLOW.map((f,i)=>{const pn=phaseNow(),d=dueDate(i);return `${i?'<i>›</i>':''}<span class="${i<pn?'done':i===pn?'now':''}" title="${esc(f.t+'（'+f.d+'）')}">${i+1} ${esc(f.t.replace(/^期初：/,''))}${d?' '+mdS(d):''}</span>`}).join('')}</div>
-    <span style="flex:1"></span>${viewHTML()}<span class="muted" id="hy-saved"></span>
+    <span style="flex:1"></span>${viewHTML()}<button class="btn small" type="button" id="hy-help" title="この画面の説明と使い方">使い方</button><span class="muted" id="hy-saved"></span>
   </div>
   <div class="hy-wrap"><nav class="hy-side" aria-label="評価管理のメニュー">${navHTML()}</nav>
   <div id="hy-app" class="hy-main"></div></div>`;
@@ -9002,6 +9007,7 @@ function shell(){
   if(vs){vs.innerHTML='<option value="">—</option>'+VIEWERS.filter(v=>v.role==='self').map(v=>`<option value="${v.id}">${esc(v.name)}</option>`).join('');
     vs.value=V().role==='self'?S.viewer:'';vs.addEventListener('change',()=>{if(!vs.value)return;flush();S.viewer=vs.value;if(S.page==='analysis'||S.page==='rules'||S.page==='settings')S.page='home';shell();render()})}
   root.querySelectorAll('[data-vw]').forEach(b=>b.addEventListener('click',()=>{flush();S.viewer=b.dataset.vw;if(V().role==='self'&&(S.page==='analysis'||S.page==='rules'||S.page==='settings'||S.page==='person'))S.page='home';shell();render()}));
+  const hb=root.querySelector('#hy-help');if(hb)hb.addEventListener('click',showHelp);
   const st=root.querySelector('#hy-side-test');if(st)st.addEventListener('click',()=>{if(TEST){endTest();build();shell();render()}else startTest()});
   const hp=root.querySelector('#hy-period');if(hp)hp.addEventListener('change',e=>{flush();S.period=e.target.value;S.pleg=null;build();if(S.page==='person'&&S.m[S.pid])S.sel=S.pid;shell();render()});
   root.querySelectorAll('[data-menu]').forEach(b=>b.addEventListener('click',()=>{flush();S.page=b.dataset.menu;S.pleg=null;build();shell();render();window.scrollTo(0,0)}));
@@ -9024,6 +9030,15 @@ function viewHTML(){
     :mg&&cur.role==='self'?`<button class="btn small" type="button" data-vw="${mg.id}">管理者の画面に戻る</button>`:'';
   const others=evAdm()&&VIEWERS.some(v=>v.role==='self'&&(!me||v.id!==me.id))?`<label class="muted" for="hy-viewer">本人の画面</label><select class="sc" id="hy-viewer" style="max-width:170px"></select>`:'';
   return seg+others}
+/* 使い方：いま開いている画面の説明（p.note）を集めて出す */
+function showHelp(){
+  const h=app.querySelector('h1'),title=h?h.textContent.replace(/\s+/g,' ').trim():'評価管理';
+  const tab=app.querySelector('.tab[aria-selected="true"]'),notes=[...app.querySelectorAll('p.note')].filter(n=>n.textContent.trim()&&!n.closest('#rl-box'));
+  const seen=new Set(),items=notes.map(n=>n.innerHTML.trim()).filter(x=>!seen.has(x)&&seen.add(x));
+  modal(`<h3>使い方：${esc(title)}${tab?'（'+esc(tab.textContent.trim())+'）':''}</h3>
+    ${items.length?`<ul class="help-list">${items.map(x=>`<li>${x}</li>`).join('')}</ul>`:'<p class="muted" style="margin-top:8px">この画面には説明はありません。</p>'}
+    <p class="muted" style="margin-top:12px">評価の決まり全体は、左のメニューの「評価制度」にあります。</p>
+    <div class="modal-actions"><button class="btn" type="button" onclick="closeModal()">閉じる</button></div>`)}
 function syncTop(){const vs=root&&root.querySelector('#hy-viewer');if(vs)vs.value=V().role==='self'?S.viewer:''}
 function mount(el){
   flush();root=el;
