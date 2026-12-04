@@ -1776,7 +1776,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261204.96';
+const APP_VER = 'ver.20261204.97';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -7367,9 +7367,11 @@ function applyRules(){
   const pp=r.pts||DEF2.pts;PTS.p=pp.p.slice();PTS.note=pp.note;
   const dd=r.desc||{};new Set(Object.keys(DEF_DESC).concat(Object.keys(dd))).forEach(k=>{if(Array.isArray(dd[k]))DESC[k]=dd[k].slice(0,6);else if(DEF_DESC[k])DESC[k]=DEF_DESC[k].slice();else delete DESC[k]});
 }
-const itemMin=i=>IMIN[i]!=null?+IMIN[i]:DEFMIN;
-/* 項目の最低点より低い＝「下回った」項目 */
-const isWeak=(i,x)=>x!=null&&x<itemMin(i);
+/* 基準点数：会社の基準（IMIN、なければ DEFMIN）。管理者が個人ごとに変えたもの（シートの kmin）があればそちら */
+const stdMin=i=>IMIN[i]!=null?+IMIN[i]:DEFMIN;
+const itemMin=(i,m)=>m&&m.kmin&&m.kmin[i]!=null?+m.kmin[i]:stdMin(i);
+/* 基準点数より低い＝「下回った」項目 */
+const isWeak=(i,x,m)=>x!=null&&x<itemMin(i,m);
 const ftot=x=>x==null?'—':(Math.round(x*Math.pow(10,DIG))/Math.pow(10,DIG)).toFixed(DIG);
 const CAPS=['D','C','B','A','S'];
 const stricter=(a,b)=>!a?b:!b?a:(CAPS.indexOf(a)<CAPS.indexOf(b)?a:b);
@@ -7602,8 +7604,8 @@ function mk(name,grade,dept,title,lead,mix,kind){
     mix:{tanto:mix[0],eigyo:mix[1],kanri:mix[2]},companies:0,workers:0,moved:{a:0,t:0},
     rates:{newJob:[0,0],oldJob:[0,0],newDec:[0,0],oldDec:[0,0]},decided:0,kaizen:0,
     self:sc([],grade),boss:sc([],grade),peer:{},peerBy:'',loc:newLoc(),
-    cap:false,fb:'',ceo:'',ep:{},memo:{},memoPub:{},gyomu:null}}
-const SHEET_KEYS=['submitted','published','seikaIn','mix','companies','workers','moved','rates','decided','kaizen','self','boss','peer','peerBy','loc','cap','fb','ceo','ep','memo','memoPub','gyomu'];
+    cap:false,fb:'',ceo:'',ep:{},memo:{},memoPub:{},gyomu:null,kmin:{}}}
+const SHEET_KEYS=['submitted','published','seikaIn','mix','companies','workers','moved','rates','decided','kaizen','self','boss','peer','peerBy','loc','cap','fb','ceo','ep','memo','memoPub','gyomu','kmin'];
 
 /* 業務管理システムの数字を読む。数え方は業務管理のデータベースの eval_stats 関数1か所にまとめてある（マイページ「8. 評価制度」と同じ数字）。
    人は従業員のメールアドレスで結びつける。評価の結果は業務管理には書かない（業務管理はログインなしで読めるため） */
@@ -7798,7 +7800,7 @@ function koudou(m){const k=bavg(m,m.boss),low=MUST.map(i=>[i,numv(m.boss[i])]).f
 /* 必須項目に付けると上限がかかる点か（メモを先に書いてもらう） */
 const penHit=(it,v)=>{const x=numv(v);return MUST.includes(it)&&x!=null&&!!PEN[String(x)]&&(PEN[String(x)].lim!=null||!!PEN[String(x)].cap)};
 /* 分類ごとに会社基準と比べる。平均が基準より低い、または2点以下の項目が1つでもあれば「下回った」 */
-function below(m,src){src=src||{};return groupsOf(m.grade).map(g=>{const v=g.items.map(i=>numv(src[i])).filter(x=>x!=null),a=v.length?v.reduce((x,y)=>x+y,0)/v.length:null,weak=g.items.filter(i=>isWeak(i,numv(src[i]))),b=baseOf(g.l);return{l:g.l,a,b,weak,low:a!=null&&(a<b||weak.length>0)}})}
+function below(m,src){src=src||{};return groupsOf(m.grade).map(g=>{const v=g.items.map(i=>numv(src[i])).filter(x=>x!=null),a=v.length?v.reduce((x,y)=>x+y,0)/v.length:null,weak=g.items.filter(i=>isWeak(i,numv(src[i]),m)),b=baseOf(g.l);return{l:g.l,a,b,weak,low:a!=null&&(a<b||weak.length>0)}})}
 const lowGroups=m=>below(m,m.boss).filter(x=>x.low);
 /* ランクの上限：事故・必須項目の1点＝B。会社基準を下回った分類が1つ＝A、2つ以上＝B */
 const capB=m=>{const n=lowGroups(m).length;const c=stricter(stricter(m.cap?'B':'',koudou(m).rankCap||''),n>=2?GCAP.two:n===1?GCAP.one:'');return c||false};
@@ -7822,7 +7824,7 @@ function baseHTML(){
   const useBoss=m&&(adm||m.published)&&bavg(m,m.boss).a!=null,src=m?(useBoss?m.boss:m.self):null,pv=m?grpAvg(m,src).vals:labels.map(()=>null),has=pv.some(v=>v!=null);
   const series=[{name:'会社基準の最低限',vals:bs,color:'var(--warn)',dash:true}];if(has)series.push({name:'本人',vals:pv,color:'var(--accent)',mark:true});
   /* 平均が基準どおりでも、分類の中に2点以下の項目が1つでもあれば、基準を下回っているとみなす */
-  const weak=gs.map(g=>src?g.items.filter(i=>isWeak(i,numv(src[i]))):[]);
+  const weak=gs.map(g=>src?g.items.filter(i=>isWeak(i,numv(src[i]),m)):[]);
   const isLow=i=>pv[i]!=null&&(pv[i]<bs[i]||weak[i].length>0);
   const low=labels.filter((l,i)=>isLow(i));
   return `<section class="hpanel">
@@ -8039,7 +8041,7 @@ function foldHeads(heads,store,num){
 let rlSec='',rulesDirty=false,rlItem='';
 const RSEC={flow:{h:'半期の流れ',f:['flow'],calc:false},sougou:{h:'総合点の出し方',f:['ratio','dig','bmode'],calc:true},seika:{h:'成果の数え方',f:['std'],calc:true},
   mix:{h:'仕事の割合',f:['mix'],calc:false},rec:{h:'記録を付けるとき',f:['rec'],calc:false},pts:{h:'点の意味',f:['pts'],calc:false},
-  rank:{h:'ランク',f:['th','gcap'],calc:true},base:{h:'会社基準の最低限',f:['defMin','imin'],calc:true},items:{h:'行動の項目',f:['must','pen','desc'],calc:true}};
+  rank:{h:'ランク',f:['th','gcap'],calc:true},base:{h:'会社基準の最低限',f:['defMin'],calc:true},items:{h:'行動の項目',f:['must','pen','desc','imin'],calc:true}};
 const secOf=t=>Object.keys(RSEC).find(k=>String(t||'').indexOf(RSEC[k].h)>=0)||'';
 function openSec(k,item){
   if(rulesDirty&&rlSec&&rlSec!==k&&!confirm('保存していない変更があります。ほかの見出しを開くと消えます。よろしいですか？'))return;
@@ -8087,24 +8089,25 @@ function rulesSecHTML(k){
     body=`${h3('ランクの線（この点以上）')}<div class="addrow">${['S','A','B','C'].map(x=>`<label class="muted" for="rl-th-${x}"><span class="rank r-${x}">${x}</span></label><input type="number" class="sc" style="width:80px" step="0.05" min="0" max="5" id="rl-th-${x}" value="${TH[x]}">`).join('')}<span class="muted">D は C の線より下</span></div>
     ${h3('会社基準を下回った分類があるときのランクの上限')}<div class="addrow"><label class="muted" for="rl-g1">1つ</label>${capSel('rl-g1',GCAP.one)}<label class="muted" for="rl-g2">2つ以上</label>${capSel('rl-g2',GCAP.two)}</div>`;
   } else if(k==='base'){
-    const minSel=(attr,v,std)=>`<select class="sc" ${attr}>${std?'':'<option value="">標準</option>'}${[1,2,3,4,5].map(n=>`<option value="${n}" ${v!=null&&+v===n?'selected':''}>${n}点</option>`).join('')}</select>`;
-    body=`${h3('各項目の最低点（これより低い点の項目があると、その分類は会社基準を下回ったとみなす）')}
-    <div class="addrow"><label class="muted" for="rl-defmin">標準の最低点</label>${minSel('id="rl-defmin"',DEFMIN,true)}<span class="muted">（いまの形は3点＝2点以下で下回り）</span></div>
-    <div class="grid2">${allItems.map(g=>`<div class="box"><b>${esc(g.l)}</b><table style="width:100%"><tbody>${g.items.map(i=>`<tr><td>${esc(i)}</td><td class="n">${minSel('data-item="'+esc(i)+'"',IMIN[i],false)}</td></tr>`).join('')}</tbody></table></div>`).join('')}</div>
-    <p class="note">分類ごとの「会社基準の最低限」（平均の点）は、この下の表で変えます（変えるとすぐ保存されます）。</p>`;
+    body=`${h3('標準の基準点数')}<div class="addrow"><label class="muted" for="rl-defmin">基準点数（項目ごとに決めていないとき）</label><select class="sc" id="rl-defmin">${[1,2,3,4,5].map(n=>`<option value="${n}" ${+DEFMIN===n?'selected':''}>${n}点</option>`).join('')}</select><span class="muted">これより低い点の項目があると、その分類は会社基準を下回ったとみなします（いまの形は3点＝2点以下で下回り）</span></div>
+    <p class="note">項目ごとの基準点数と必須は「行動の項目」の「基準を変える」の一覧で、個人ごとの基準点数は社員の行動タブで変えます。分類ごとの「会社基準の最低限」（平均の点）は、この下の表で変えます（変えるとすぐ保存されます）。</p>`;
   } else if(k==='items'){
     const pts=['説明','5点','4点','3点','2点','1点'];
-    const descBox=i=>{const D=DESC[i]||['','','','','',''],ch=JSON.stringify(D)!==JSON.stringify((DEF_DESC||{})[i]||null);
-      return `<details class="rl-di" ${i===rlItem?'open':''} data-di="${esc(i)}"><summary>${esc(i)}${MUST.includes(i)?' <span class="pill p-warn">必須</span>':''}${ch?' <span class="pill p-acc">変更あり</span>':''}</summary>
-        <div style="padding:6px 0 8px 8px">${pts.map((l,j)=>`<label class="muted" style="display:block;margin-top:4px">${l}</label><textarea class="sm rl-desc" data-item="${esc(i)}" data-j="${j}" rows="${j?1:2}" ${W}>${esc(D[j]||'')}</textarea>`).join('')}
-        ${(DEF_DESC||{})[i]?`<button class="btn small ghost rl-dreset" type="button" data-item="${esc(i)}" style="margin-top:4px">この項目を最初の形に戻す</button>`:''}</div></details>`};
-    body=`${h3('必須項目')}<p class="note" style="margin-top:0">チェックした項目が必須項目です。必須項目に下の点が付くと、ほかの項目が高くても上限がかかります。</p>
-    <div class="grid2">${allItems.map(g=>`<div class="box"><b>${esc(g.l)}</b>${g.items.map(i=>`<label class="chk" style="display:flex"><input type="checkbox" class="rl-must" value="${esc(i)}" ${MUST.includes(i)?'checked':''}><span>${esc(i)}</span></label>`).join('')}</div>`).join('')}</div>
-    <div class="tw" style="margin-top:8px"><table><thead><tr><th>必須項目の点</th><th>行動点の上限</th><th>総合ランクの上限</th></tr></thead><tbody>
-      ${['2','1'].map(x=>`<tr><td>1つでも ${x}点</td><td>${limSel('rl-pl-'+x,PEN[x].lim)}</td><td>${capSel('rl-pc-'+x,PEN[x].cap)}</td></tr>`).join('')}
+    const descEd=i=>{const D=DESC[i]||['','','','','',''],ch=JSON.stringify(D)!==JSON.stringify((DEF_DESC||{})[i]||null);
+      return `${ch?' <span class="pill p-acc">文を変更</span>':''}<div class="idesc"><textarea class="sm rl-desc" data-item="${esc(i)}" data-j="0" rows="2" ${W} aria-label="${esc(i)}の説明">${esc(D[0]||'')}</textarea></div>
+        <details ${i===rlItem?'open':''} data-di="${esc(i)}"><summary>5点〜1点の姿</summary><div style="padding:4px 0 6px">${pts.slice(1).map((l,x)=>`<label class="muted" style="display:block;margin-top:4px">${l}</label><textarea class="sm rl-desc" data-item="${esc(i)}" data-j="${x+1}" rows="1" ${W}>${esc(D[x+1]||'')}</textarea>`).join('')}
+        ${(DEF_DESC||{})[i]?`<button class="btn small ghost rl-dreset" type="button" data-item="${esc(i)}" style="margin-top:4px">この項目の文を最初の形に戻す</button>`:''}</div></details>`};
+    let n=0;
+    const row=i=>`<tr><td class="item"><div class="iname"><span class="ino">${++n}</span>${esc(i)}${NEW.has(i)?'<span class="new">新</span>':''}</div>${descEd(i)}</td>
+      <td class="n"><select class="sc" data-item="${esc(i)}" aria-label="${esc(i)}の基準点数"><option value="">標準（${DEFMIN}）</option>${[1,2,3,4,5].map(x=>`<option value="${x}" ${IMIN[i]!=null&&+IMIN[i]===x?'selected':''}>${x}</option>`).join('')}</select></td>
+      <td class="n"><input type="checkbox" class="rl-must" value="${esc(i)}" ${MUST.includes(i)?'checked':''} aria-label="${esc(i)}を必須にする"></td></tr>`;
+    body=`<p class="note" style="margin-top:8px">自己評価の画面と同じ並びの一覧です。<b>基準点数</b>＝これより低い点だと「基準より下」（その分類は会社基準を下回ったとみなす）。個人ごとに変えたいときは、社員の行動タブの「基準点数」で変えます。<b>必須</b>にチェックした項目は、下の点が付くと上限がかかります。説明と5点〜1点の姿の文も、ここで書き換えられます。</p>
+    <div class="tw"><table><thead><tr><th>項目</th><th class="n">基準点数</th><th class="n">必須</th></tr></thead><tbody>
+      ${allItems.map(g=>`<tr><th colspan="3">${esc(g.l)}</th></tr>`+g.items.map(row).join('')).join('')}
     </tbody></table></div>
-    ${h3('項目ごとの点数の基準（説明と、5点〜1点の姿）')}<p class="note" style="margin-top:0">項目の名前をクリックすると開きます。ここで変えた文が、自己評価・管理者の評価の画面の「5点〜1点の姿」に出ます。</p>
-    <div class="grid2">${allItems.map(g=>`<div class="box"><b>${esc(g.l)}</b>${g.items.map(descBox).join('')}</div>`).join('')}</div>`;
+    ${h3('必須項目に付いた点での上限')}<div class="tw"><table><thead><tr><th>必須項目の点</th><th>行動点の上限</th><th>総合ランクの上限</th></tr></thead><tbody>
+      ${['2','1'].map(x=>`<tr><td>1つでも ${x}点</td><td>${limSel('rl-pl-'+x,PEN[x].lim)}</td><td>${capSel('rl-pc-'+x,PEN[x].cap)}</td></tr>`).join('')}
+    </tbody></table></div>`;
   }
   const btn=`<button class="btn rl-save" type="button">${TEST?'この基準でためす（保存しません）':'保存'}</button>`;
   return `<div class="box" id="rl-box" data-sec="${k}" style="margin:6px 0 14px;border:2px solid var(--accent)">
@@ -8129,12 +8132,13 @@ function readSec(k){
   if(k==='pts'){const p=[...box.querySelectorAll('.rl-pt')].map(e=>e.value.trim());if(p.some(x=>!x))return{err:'点の意味を空にはできません'};return{pts:{p,note:v('rl-ptnote').trim()}}}
   if(k==='rank'){const th={};['S','A','B','C'].forEach(x=>th[x]=Math.round((+v('rl-th-'+x))*100)/100);
     if(!(th.S>th.A&&th.A>th.B&&th.B>th.C&&th.C>0&&th.S<=5))return{err:'ランクの線は S ＞ A ＞ B ＞ C ＞ 0 の順にしてください（Sは5以下）'};return{th,gcap:{one:v('rl-g1'),two:v('rl-g2')}}}
-  if(k==='base'){const imin={};box.querySelectorAll('[data-item]').forEach(e=>{if(e.value!=='')imin[e.dataset.item]=+e.value});return{defMin:+v('rl-defmin')||3,imin}}
+  if(k==='base')return{defMin:+v('rl-defmin')||3};
   if(k==='items'){const must=[...box.querySelectorAll('.rl-must:checked')].map(c=>c.value);
     const pen={};['1','2'].forEach(x=>pen[x]={lim:v('rl-pl-'+x)===''?null:+v('rl-pl-'+x),cap:v('rl-pc-'+x)});
     const dw={};box.querySelectorAll('.rl-desc').forEach(e=>{const i=e.dataset.item;(dw[i]=dw[i]||['','','','','',''])[+e.dataset.j]=e.value.trim()});
     const desc={};Object.keys(dw).forEach(i=>{const d=(DEF_DESC||{})[i];if(d?JSON.stringify(dw[i])!==JSON.stringify(d):dw[i].some(x=>x))desc[i]=dw[i]});
-    return{must,pen,desc}}
+    const imin={};box.querySelectorAll('select[data-item]').forEach(e=>{if(e.value!=='')imin[e.dataset.item]=+e.value});
+    return{must,pen,desc,imin}}
   return{}}
 /* part＝その見出しの新しい値。null なら、その見出しの分を決まりの値に戻す */
 async function saveSec(k,part){
@@ -8343,14 +8347,15 @@ const selv=v=>v===''?null:v===NA?NA:+v;
 function tabKoudou(m,b){
   const s=bavg(m,m.self),k=koudou(m),ex=EXTRA[m.grade]||[],PL=m.kind==='local',pa=bavg(m,m.peer||{}),ceA=canEditAny(m);
   const row=(it,i)=>{const sv=m.self[it],bv=m.boss[it],d=(numv(sv)!=null&&numv(bv)!=null)?bv-sv:null,na=canNA(it);
-    const D=DESC[it],ce=canEdit(m,it);
+    const D=DESC[it],ce=canEdit(m,it),own=m.kmin&&m.kmin[it]!=null,low=numv(bv)!=null&&isWeak(it,numv(bv),m);
     return `<tr><td class="item"><div class="iname"><span class="ino">${i+1}</span>${esc(it)}${NEW.has(it)?'<span class="new">新</span>':''}${MUST.includes(it)?'<span class="pill p-warn">必須</span>':''}${it.indexOf('企業：')===0?' <span class="muted">（営業部の部長の意見を聞いて付ける）</span>':''}</div>
     ${D?`<div class="idesc">${esc(D[0])}</div><details><summary>5点〜1点の姿</summary><dl class="lv">${[5,4,3,2,1].map((p,j)=>`<dt>${p}点</dt><dd>${esc(D[j+1])}</dd>`).join('')}</dl></details>`:''}</td>
+    <td class="n"><select class="sc" id="km-${i}" aria-label="${esc(it)}の基準点数" ${ceA?'':'disabled'} title="この人だけ基準点数を変えるときに選ぶ">${[['',stdMin(it)+'（会社）']].concat([1,2,3,4,5].map(n=>[String(n),n+'（この人）'])).map(([v,l])=>`<option value="${v}" ${(own?String(m.kmin[it]):'')===v?'selected':''}>${l}</option>`).join('')}</select>${own?'<div><span class="pill p-acc">個人</span></div>':''}</td>
     <td class="n">${sv==null?'<span class="muted">未入力</span>':showv(sv)}</td>${PL?`<td class="n">${scoreSel('pr-'+i,m.peer[it],!ceA,na)}</td>`:''}
     <td class="ep"><div class="epread">${m.ep[it]?esc(m.ep[it]):'<span class="muted">記入なし</span>'}</div></td>
     <td class="ep"><textarea class="sm" id="mm-${i}" aria-label="${esc(it)}の管理者メモ" placeholder="管理者メモ" ${ce?'':'disabled'}>${esc(m.memo[it]||'')}</textarea>
       <label class="pubchk" for="mp-${i}"><input type="checkbox" id="mp-${i}" ${m.memoPub[it]?'checked':''} ${ce?'':'disabled'}>本人に公表</label></td>
-    <td class="n">${scoreSel('bs-'+i,bv,!ce,na)}</td>
+    <td class="n">${scoreSel('bs-'+i,bv,!ce,na)}${low?'<div><span class="pill p-warn">基準より下</span></div>':''}</td>
     <td class="n">${d==null?'':d>0?'<span class="diff-up">+'+d+'</span>':d<0?'<span class="diff-down">'+d+'</span>':'0'}</td></tr>`};
   let i=0;
   b.innerHTML=`
@@ -8360,9 +8365,9 @@ function tabKoudou(m,b){
     <div class="box"><b>点の意味</b><p class="note" style="margin-top:4px">${[5,4,3,2,1].map(n=>n+'＝'+SCALE[n]).join('／')}</p></div>
   </div>
   ${PL?`<div class="addrow"><label for="peerby" class="muted">同僚の評価をする社員（同じ国籍の担当）</label><select class="sc" id="peerby" ${ceA?'':'disabled'}><option value="">未設定</option>${STAFF().map(n=>`<option ${m.peerBy===n?'selected':''}>${n}</option>`).join('')}</select><span class="muted">同僚の評価の平均：${pa.a==null?'未入力':f1(pa.a)}（総合点には入れず、管理者が評価するときの参考にします）</span></div>`:''}
-  <div class="tw" style="margin-top:12px"><table><thead><tr><th>項目</th><th class="n">自己評価</th>${PL?'<th class="n">同僚の評価</th>':''}<th>本人のエピソード</th><th>管理者メモ</th><th class="n">管理者の評価</th><th class="n">差</th></tr></thead><tbody>
-    ${BEHAVIOR.map(g=>`<tr><th colspan="${PL?7:6}">${g.g}</th></tr>`+g.items.map(it=>row(it,i++)).join('')).join('')}
-    ${ex.length?`<tr><th colspan="${PL?7:6}">${gl(m)}で増える項目</th></tr>`+ex.map(it=>row(it,i++)).join(''):''}
+  <div class="tw" style="margin-top:12px"><table><thead><tr><th>項目</th><th class="n" title="これより低い点だと「基準より下」。会社の基準を、この人だけ変えられます">基準点数</th><th class="n">自己評価</th>${PL?'<th class="n">同僚の評価</th>':''}<th>本人のエピソード</th><th>管理者メモ</th><th class="n">管理者の評価</th><th class="n">差</th></tr></thead><tbody>
+    ${BEHAVIOR.map(g=>`<tr><th colspan="${PL?8:7}">${g.g}</th></tr>`+g.items.map(it=>row(it,i++)).join('')).join('')}
+    ${ex.length?`<tr><th colspan="${PL?8:7}">${gl(m)}で増える項目</th></tr>`+ex.map(it=>row(it,i++)).join(''):''}
   </tbody></table></div>
   ${m.submitted&&canEditAny(m)?'<div class="addrow"><span class="pill p-acc">自己評価 提出済み</span><button class="btn" type="button" id="sendback">本人に差し戻す</button></div>':''}
   <p class="note">自己評価とエピソードは本人が「本人の画面」で入力します。管理者メモは、「本人に公表」にチェックした項目だけ、結果の公開後に本人に見えます（点数は全項目見えます）。差が大きい項目は、フィードバックで話し合う材料にします。休暇は回数や長さで点にせず、「勤怠の報連相・申請」で申請・報告と、連休のときの引継ぎ・調整を見ます。行動点は、${BMODE==='item'?'全部の項目をそのまま平均します':'分類ごとに平均してから合わせます'}。顧客対応の項目は、担当していない人は「対象外」を選ぶと平均から外れます。「必須」の項目に1点・2点を付けるときは、先に管理者メモに事実（日付・回数）を書いてください（2点＝${penText('2')}、1点＝${penText('1')}）。</p>`;
@@ -8370,6 +8375,7 @@ function tabKoudou(m,b){
       if(penHit(it,v)&&!String(m.memo[it]||'').trim()){alert('「'+it+'」は必須項目です。上限がかかる点（'+numv(v)+'点）を付けるときは、先に管理者メモに事実（日付・回数）を書いてください。');e.value=m.boss[it]==null?'':m.boss[it];return}
       m.boss[it]=v;save();render()});
     const mm=b.querySelector('#mm-'+j);if(mm)mm.addEventListener('change',()=>{m.memo[it]=mm.value;save()});
+    const km=b.querySelector('#km-'+j);if(km)km.addEventListener('change',()=>{m.kmin=Object.assign({},m.kmin||{});if(km.value==='')delete m.kmin[it];else m.kmin[it]=+km.value;save();render()});
     const pr=b.querySelector('#pr-'+j);if(pr)pr.addEventListener('change',()=>{m.peer[it]=selv(pr.value);save();render()});
     const mp=b.querySelector('#mp-'+j);if(mp)mp.addEventListener('change',()=>{m.memoPub[it]=mp.checked;save()})});
   const pb=b.querySelector('#peerby');if(pb)pb.addEventListener('change',()=>{m.peerBy=pb.value;save()});
@@ -8517,7 +8523,7 @@ function tabGraph(m,b,mode){
   const sv=rm==='group'?grpAvg(m,m.self).vals:its.map(i=>numv(m.self[i]));
   const bv=rm==='group'?grpAvg(m,m.boss).vals:its.map(i=>numv(m.boss[i]));
   const series=[{name:'自己評価',vals:sv,color:'var(--ok)',dash:true,mark:!showBoss}];if(showBoss)series.push({name:'管理者の評価',vals:bv,color:'var(--accent)',mark:true});
-  const wsrc=showBoss?m.boss:m.self,isW=i=>isWeak(i,numv(wsrc[i])),wg=groupsOf(m.grade).map(g=>g.items.filter(isW));
+  const wsrc=showBoss?m.boss:m.self,isW=i=>isWeak(i,numv(wsrc[i]),m),wg=groupsOf(m.grade).map(g=>g.items.filter(isW));
   const warn=rm==='group'?wg.map(w=>w.length>0):its.map(isW);
   const wlist=groupsOf(m.grade).map((g,i)=>wg[i].length?g.l+'（'+wg[i].map(x=>x+' '+numv(wsrc[x])+'点').join('、')+'）':null).filter(Boolean);
   if(rm==='group')series.unshift({name:'会社基準の最低限',vals:labels.map(baseOf),color:'var(--warn)',dash:true});
@@ -8583,21 +8589,22 @@ function renderSelf(mid){
         ${limLine(m,k)}${capWhy(m,rank(t,false),rk)}${lowNote(m)}
         ${m.cap?'<div class="warnline">今期は記録簿の未記入放置・届出漏れ・個人情報の事故のいずれかがあったため、ランクの上限がBになっています。</div>':''}</div>
       <div class="box"><b>${leadName(m)}からのフィードバック</b><p style="margin:8px 0 0;white-space:pre-wrap">${esc(m.fb)||'<span class="muted">まだ記入されていません</span>'}</p></div></div>
-      <div class="tw" style="margin-top:12px"><table><thead><tr><th>項目</th><th class="n">自己評価</th><th class="n">管理者の評価</th><th>管理者からのメモ</th></tr></thead><tbody>
-      ${its.map((it,j)=>`<tr><td><span class="ino">${j+1}</span>${esc(it)}</td><td class="n">${showv(m.self[it])??'—'}</td><td class="n">${showv(m.boss[it])??'—'}</td>
+      <div class="tw" style="margin-top:12px"><table><thead><tr><th>項目</th><th class="n">基準点数</th><th class="n">自己評価</th><th class="n">管理者の評価</th><th>管理者からのメモ</th></tr></thead><tbody>
+      ${its.map((it,j)=>`<tr><td><span class="ino">${j+1}</span>${esc(it)}</td><td class="n">${itemMin(it,m)}</td><td class="n">${showv(m.self[it])??'—'}</td><td class="n">${showv(m.boss[it])??'—'}</td>
         <td class="ep"><div class="epread">${m.memoPub[it]&&m.memo[it]?esc(m.memo[it]):'<span class="muted">—</span>'}</div></td></tr>`).join('')}</tbody></table></div>
       <p class="note">管理者の評価の点数は、すべての項目で見られます。管理者からのメモは、管理者が公表を選んだ項目だけ表示されます。</p>`;
     return}
   b.innerHTML=`
   <p class="note" style="margin-top:10px">各項目を、自分の等級に期待される水準と比べて1〜5点で選びます。「5点〜1点の姿」を開くと目安が見られます。休暇の回数や長さは点になりません。顧客対応の項目は、担当していない場合は「対象外」を選びます（平均から外れます）。</p>
   <div class="cards"><div class="card"><span>入力した項目</span><b>${filled} / ${its.length}</b></div><div class="card"><span>自己評価の平均</span><b>${bavg(m,m.self).a==null?'—':f1(bavg(m,m.self).a)}</b></div><div class="card"><span>締切</span><b>12/15</b><small>提出すると修正できません</small></div></div>
-  <div class="tw" style="margin-top:12px"><table><thead><tr><th>項目</th><th>具体的なエピソード（自由記入）</th><th class="n">自己評価</th></tr></thead><tbody>
+  <div class="tw" style="margin-top:12px"><table><thead><tr><th>項目</th><th class="n" title="会社として、最低限この点はできていてほしい点">基準点数</th><th>具体的なエピソード（自由記入）</th><th class="n">自己評価</th>${evAdm()?'<th class="n">管理者の評価</th>':''}</tr></thead><tbody>
   ${(()=>{let i=0;const row=it=>{const D=DESC[it],j=i++;return `<tr><td class="item"><div class="iname"><span class="ino">${j+1}</span>${esc(it)}${NEW.has(it)?'<span class="new">新</span>':''}${MUST.includes(it)?'<span class="pill p-warn">必須</span>':''}</div>
     ${D?`<div class="idesc">${esc(D[0])}</div><details><summary>5点〜1点の姿</summary><dl class="lv">${[5,4,3,2,1].map((p,x)=>`<dt>${p}点</dt><dd>${esc(D[x+1])}</dd>`).join('')}</dl></details>`:''}</td>
+    <td class="n">${itemMin(it,m)}</td>
     <td class="ep"><textarea class="sm" id="ep-${j}" aria-label="${esc(it)}の具体的なエピソード" placeholder="例：いつ、何をして、どうなったか" ${lockd?'disabled':''}>${esc(m.ep[it]||'')}</textarea></td>
-    <td class="n">${scoreSel('ss-'+j,m.self[it],lockd,canNA(it))}</td></tr>`};
-    const ex=EXTRA[m.grade]||[];
-    return BEHAVIOR.map(g=>`<tr><th colspan="3">${g.g}</th></tr>`+g.items.map(row).join('')).join('')+(ex.length?`<tr><th colspan="3">${gl(m)}で増える項目</th></tr>`+ex.map(row).join(''):'')})()}
+    <td class="n">${scoreSel('ss-'+j,m.self[it],lockd,canNA(it))}</td>${evAdm()?`<td class="n">${m.boss[it]==null?'<span class="muted">—</span>':showv(m.boss[it])}</td>`:''}</tr>`};
+    const ex=EXTRA[m.grade]||[],cs=evAdm()?5:4;
+    return BEHAVIOR.map(g=>`<tr><th colspan="${cs}">${g.g}</th></tr>`+g.items.map(row).join('')).join('')+(ex.length?`<tr><th colspan="${cs}">${gl(m)}で増える項目</th></tr>`+ex.map(row).join(''):'')})()}
   </tbody></table></div>
   <div class="addrow">${lockd?'<span class="pill p-acc">提出済み</span><span class="muted">修正したいときは、評価者に差し戻しをお願いしてください。</span>'
     :`<button class="btn primary" type="button" id="submit" ${filled<its.length?'disabled':''}>自己評価を提出する</button><span class="muted">${filled<its.length?'すべての項目を選ぶと提出できます（あと'+(its.length-filled)+'項目）':'提出すると、管理者の評価に進みます'}</span>`}</div>`;
