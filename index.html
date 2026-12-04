@@ -373,6 +373,8 @@ button.btn.ghost{background:#fff;color:var(--sub);border:1px solid var(--border)
 .mxp{background:#fff;width:min(1100px,94vw);height:86vh;border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
 .mxh{display:flex;align-items:center;gap:8px;font-size:15px}
 .mxp textarea{flex:1;width:100%;font:inherit;font-size:15px;line-height:1.7;padding:12px;border:1px solid #b9c6d3;border-radius:8px;resize:none}
+.hy tr.grpr th.grph{background:var(--accent-soft);color:var(--accent);font-size:15px;font-weight:800;padding:10px 14px;border-top:2px solid var(--accent);border-left:5px solid var(--accent);text-align:left;letter-spacing:.02em}
+.hy tr.grpr th.grph .gno{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px;margin-right:8px;vertical-align:1px}
 .hy .sheeth{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0 4px;padding:10px 14px;border:1px solid var(--edge);border-radius:10px;background:var(--accent-soft)}
 .hy .sheett{font-size:16px;font-weight:800;color:var(--accent);margin-right:6px}
 .hy .sec{border:1px solid var(--edge);border-radius:10px;padding:12px 14px;margin-top:14px;background:var(--panel)}
@@ -1836,7 +1838,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261205.128';
+const APP_VER = 'ver.20261205.129';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -7391,16 +7393,18 @@ sb.auth.onAuthStateChange((event, s)=>{
    インセンティブの計算は、ここにはまだ入れていない。 */
 const Hyoka=(function(){
 const BEHAVIOR=[
-  {g:'仕事の進め方',items:['正確さ・丁寧さ','処理の早さ','優先順位の判断','期限と自己完結（催促なし）','やり遂げる力']},
+  {g:'仕事の進め方',items:['正確さ・丁寧さ','処理の早さ','優先順位の判断','期限と自己完結（催促なし）']},
   {g:'情報の共有',items:['報連相・引継ぎ','記録・アラート対応','共有事項の確認','気づきの共有']},
   {g:'顧客対応',items:['企業：対応の早さ','企業：対応の丁寧さ','企業：要望・トラブルの解決','人材：対応の早さ','人材：対応の丁寧さ','人材：支援・状況把握']},
-  {g:'チームへの貢献',items:['協力の姿勢','全体の流れへの配慮']},
+  {g:'協調性',items:['協力の姿勢','全体の流れへの配慮']},
   {g:'規律・ルール',items:['誠実さ・規律','勤怠（遅刻・早退・打刻）','勤怠の報連相・申請','届出：出張・経費']},
   {g:'リスク管理・会社視点',items:['法令・制度の順守','会社の信用への配慮','コスト意識']},
   {g:'主体性',items:['自分から動く','自分で考える','提案・発言','提案の実行']},
   {g:'成長・改善',items:['改善・工夫','挑戦・学習']}
 ];
-const NEW=new Set(['処理の早さ','優先順位の判断','期限と自己完結（催促なし）','やり遂げる力','記録・アラート対応','共有事項の確認','気づきの共有','企業：対応の早さ','企業：対応の丁寧さ','企業：要望・トラブルの解決','人材：対応の早さ','人材：対応の丁寧さ','人材：支援・状況把握','全体の流れへの配慮','勤怠（遅刻・早退・打刻）','勤怠の報連相・申請','届出：出張・経費','自分から動く','自分で考える','提案・発言','提案の実行','法令・制度の順守','会社の信用への配慮','コスト意識']);
+/* 分類の見出し行（番号つきの帯）。表の中で項目のまとまりが分かるようにする */
+const grpTh=(n,l,cs)=>`<tr class="grpr"><th colspan="${cs}" class="grph"><span class="gno">${n}</span>${esc(l)}</th></tr>`;
+const NEW=new Set(['処理の早さ','優先順位の判断','期限と自己完結（催促なし）','記録・アラート対応','共有事項の確認','気づきの共有','企業：対応の早さ','企業：対応の丁寧さ','企業：要望・トラブルの解決','人材：対応の早さ','人材：対応の丁寧さ','人材：支援・状況把握','全体の流れへの配慮','勤怠（遅刻・早退・打刻）','勤怠の報連相・申請','届出：出張・経費','自分から動く','自分で考える','提案・発言','提案の実行','法令・制度の順守','会社の信用への配慮','コスト意識']);
 /* 必須項目：管理者の評価が2点なら行動点の上限3.0、1点なら上限2.0＋総合ランクの上限B */
 const MUST=['誠実さ・規律','勤怠（遅刻・早退・打刻）','勤怠の報連相・申請','法令・制度の順守'];
 /* 対象外：担当していない人は顧客対応の項目を「対象外」にでき、平均から外す */
@@ -7491,18 +7495,12 @@ const DESC={
    '優先順位をつけて、順番どおりに進める',
    'ときどき順番を間違え、急ぎの仕事が後回しになる',
    '順番を考えずに進め、急ぎや大事な仕事が後回しになることが多い'],
- '期限と自己完結（催促なし）':['自分の仕事を、人からリマインドされなくても、期限までに自分で終える',
-   'リマインドなしで、いつも期限どおりに終える。遅れそうなときは、期限の前に自分から相談する。周りの人の期限も気にかけて声をかけられる',
-   'リマインドなしで、期限どおりに終える',
-   'ほぼ期限どおりだが、期限の前にリマインドが要ることがときどきある',
-   '期限の前のリマインドがよく要る。または、期限を過ぎてからリマインドされて動くことがときどきある',
-   '期限を過ぎてからリマインドされないと動かないことが頻繁にある'],
- 'やり遂げる力':['任された業務を、途中で止めずに最後までやり遂げる',
-   '難しい仕事も自分で工夫して最後までやり遂げ、結果まで報告する',
-   '任された仕事を、催促なしで最後までやり遂げる',
-   '任された仕事を、最後までやり遂げる',
-   'ときどき途中で止まり、催促が必要になる',
-   '途中で投げ出す、または放置することがある'],
+ '期限と自己完結（催促なし）':['任された仕事を、人からリマインドされなくても、期限までに最後までやり遂げる',
+   '難しい仕事も自分で工夫して、リマインドなしで期限どおりに最後までやり遂げ、結果まで報告する。遅れそうなときは期限の前に自分から相談し、周りの人の期限も気にかけて声をかけられる',
+   'リマインドなしで、期限どおりに最後までやり遂げる',
+   'ほぼ期限どおりに最後までやり遂げるが、期限の前にリマインドが要ることがときどきある',
+   '期限の前のリマインドがよく要る。または、途中で止まって催促が必要になることがときどきある',
+   '期限を過ぎてからリマインドされないと動かない、または途中で投げ出す・放置することが頻繁にある'],
  '記録・アラート対応':['担当案件の記録をきちんと残し、システムのリマインドやアラートに対応する',
    '記録に漏れがなく、アラートが出る前に対応を済ませている',
    '記録に漏れがなく、アラートやリマインドを放置しない',
@@ -7896,7 +7894,7 @@ function seika(m){if(!m.seikaIn)return null;if(m.kind==='local')return locCalc(m
   const ep=eigyoP(m);if(ep==null&&m.mix.eigyo)return null;
   return(tantoP(m).p*m.mix.tanto+(ep||0)*m.mix.eigyo+kanriP(m)*m.mix.kanri)/100}
 function avg(o){const v=Object.values(o).filter(x=>x!=null&&x!=='');return v.length?{a:v.reduce((s,x)=>s+ +x,0)/v.length,n:v.length,miss:Object.keys(o).length-v.length}:{a:null,n:0,miss:Object.keys(o).length}}
-function groupsOf(grade){const gs=BEHAVIOR.map(g=>({l:g.g,items:g.items})),ex=EXTRA[grade]||[];if(ex.length)gs.push({l:'等級で増える項目',items:ex});return gs}
+function groupsOf(grade){const gs=BEHAVIOR.map(g=>({l:g.g,items:g.items})),ex=EXTRA[grade]||[];if(ex.length)gs.push({l:'役割の項目',items:ex});return gs}
 /* 行動の平均：分類ごとに平均してから、分類の平均を合わせる（項目の多い分類が重くならないように）。対象外は外す */
 function bavg(m,o){o=o||{};let n=0,miss=0;items(m.grade).forEach(k=>{const v=o[k];if(v==null||v==='')miss++;else n++});
   if(BMODE==='item'){const v=items(m.grade).map(i=>numv(o[i])).filter(x=>x!=null);return{a:v.length?v.reduce((a,b)=>a+b,0)/v.length:null,n,miss}}
@@ -8314,7 +8312,7 @@ function renderOverview(){
   <section class="hpanel">
     <h2>行動の項目</h2>
     <div class="grid2">${BEHAVIOR.map(g=>`<div class="box"><b>${esc(g.g)}</b><ul class="ov-list">${g.items.map(i=>`<li>${esc(i)}${NEW.has(i)?' <span class="new">新</span>':''}${MUST.includes(i)?' <span class="pill p-warn">必須</span>':''}${evAdm()?` <button class="btn small ghost" type="button" data-redit="${esc(i)}" style="padding:1px 8px">編集</button>`:''}${DESC[i]?`<div class="muted">${esc(DESC[i][0])}</div>${lvHTML(i)}`:''}</li>`).join('')}</ul></div>`).join('')}</div>
-    <h3>等級で増える項目</h3>
+    <h3>役割の項目（等級で増える）</h3>
     <ul class="ov-list">${Object.entries(EXTRA).map(([g,l])=>`<li>${gname[g]||g}：${l.map(esc).join('、')}</li>`).join('')}</ul>
   </section>`;
   bindFlow(V().role==='self'?'self':'admin');bindBase();
@@ -8360,7 +8358,7 @@ function rulesSecHTML(k){
   const gname={'5':'等級5','4M':'等級4M','4S':'等級4S','3':'等級3','2':'等級2','1':'等級1','L':'現地スタッフ','P':'アルバイト'};
   const capSel=(id,v)=>`<select class="sc" id="${id}">${[['','なし'],['A','A'],['B','B'],['C','C']].map(([x,l])=>`<option value="${x}" ${x===(v||'')?'selected':''}>${l}</option>`).join('')}</select>`;
   const limSel=(id,v)=>`<select class="sc" id="${id}"><option value="">なし</option>${[1,1.5,2,2.5,3,3.5,4].map(n=>`<option value="${n}" ${v!=null&&+v===n?'selected':''}>${n.toFixed(1)}</option>`).join('')}</select>`;
-  const allItems=BEHAVIOR.map(g=>({l:g.g,items:g.items})).concat([{l:'等級で増える項目',items:[...new Set([].concat(...Object.values(EXTRA)))]}]);
+  const allItems=BEHAVIOR.map(g=>({l:g.g,items:g.items})).concat([{l:'役割の項目（等級で増える）',items:[...new Set([].concat(...Object.values(EXTRA)))]}]);
   const W='style="width:100%"',h3=t=>`<h3 style="font-size:14px;margin-top:14px">${t}</h3>`;
   const saved=data.evalRules&&data.evalRules._at?`最後に変えた日：${esc(new Date(data.evalRules._at).toLocaleString('ja-JP'))}（${esc(data.evalRules._by||'')}）`:'まだ変えていません（決まりの値です）';
   let body='';
@@ -8427,7 +8425,7 @@ function rulesSecHTML(k){
       <td class="n"><input type="checkbox" class="rl-must" value="${esc(i)}" ${MUST.includes(i)?'checked':''} aria-label="${esc(i)}を必須にする"></td></tr>`;
     body=`<p class="note" style="margin-top:8px">自己評価の画面と同じ並びの一覧です。<b>基準点数</b>＝これより低い点だと「基準より下」（その分類は会社基準を下回ったとみなす）。個人ごとに変えたいときは、社員の行動タブの「基準点数」で変えます。<b>必須</b>にチェックした項目は、下の点が付くと上限がかかります。説明と5点〜1点の姿の文も、ここで書き換えられます。</p>
     <div class="tw"><table><thead><tr><th>項目</th><th class="n">基準点数</th><th class="n">必須</th></tr></thead><tbody>
-      ${allItems.map(g=>`<tr><th colspan="3">${esc(g.l)}</th></tr>`+g.items.map(row).join('')).join('')}
+      ${allItems.map((g,gi)=>grpTh(gi+1,g.l,3)+g.items.map(row).join('')).join('')}
     </tbody></table></div>
     ${h3('必須項目に付いた点での上限　対策A')}<div class="tw"><table><thead><tr><th>必須項目の点</th><th>行動点の上限</th><th>総合ランクの上限</th></tr></thead><tbody>
       ${['2','1'].map(x=>`<tr><td>1つでも ${x}点</td><td>${limSel('rl-pl-'+x,PEN[x].lim)}</td><td>${capSel('rl-pc-'+x,PEN[x].cap)}</td></tr>`).join('')}
@@ -8720,8 +8718,8 @@ function tabKoudou(m,b){
   </div>
   ${PL?`<div class="addrow"><label for="peerby" class="muted">同僚の評価をする社員（同じ国籍の担当）</label><select class="sc" id="peerby" ${ceA?'':'disabled'}><option value="">未設定</option>${STAFF().map(n=>`<option ${m.peerBy===n?'selected':''}>${n}</option>`).join('')}</select><span class="muted">同僚の評価の平均：${pa.a==null?'未入力':f1(pa.a)}（総合点には入れず、管理者が評価するときの参考にします）</span></div>`:''}
   <div class="tw" style="margin-top:12px"><table><thead><tr><th>項目</th><th class="n" title="これより低い点だと「基準より下」。会社の基準を、この人だけ変えられます">基準点数</th><th class="n">自己評価</th>${PL?'<th class="n">同僚の評価</th>':''}<th>本人のエピソード</th><th>管理者メモ</th><th class="n">管理者の評価</th><th class="n">差</th></tr></thead><tbody>
-    ${BEHAVIOR.map(g=>`<tr><th colspan="${PL?8:7}">${g.g}</th></tr>`+g.items.map(it=>row(it,i++)).join('')).join('')}
-    ${ex.length?`<tr><th colspan="${PL?8:7}">${gl(m)}で増える項目</th></tr>`+ex.map(it=>row(it,i++)).join(''):''}
+    ${BEHAVIOR.map((g,gi)=>grpTh(gi+1,g.g,PL?8:7)+g.items.map(it=>row(it,i++)).join('')).join('')}
+    ${ex.length?grpTh(BEHAVIOR.length+1,gl(m)+'の役割の項目',PL?8:7)+ex.map(it=>row(it,i++)).join(''):''}
   </tbody></table></div>
   ${m.submitted&&canEditAny(m)?'<div class="addrow"><span class="pill p-acc">自己評価 提出済み</span><button class="btn" type="button" id="sendback">本人に差し戻す</button></div>':''}
   <p class="note">自己評価とエピソードは本人が「本人の画面」で入力します。管理者メモは、「本人に公表」にチェックした項目だけ、結果の公開後に本人に見えます（点数は全項目見えます）。差が大きい項目は、フィードバックで話し合う材料にします。休暇は回数や長さで点にせず、「勤怠の報連相・申請」で申請・報告と、連休のときの引継ぎ・調整を見ます。行動点は、${BMODE==='item'?'全部の項目をそのまま平均します':'分類ごとに平均してから合わせます'}。顧客対応の項目は、担当していない人は「対象外」を選ぶと平均から外れます。「必須」の項目に1点・2点を付けるときは、先に管理者メモに事実（日付・回数）を書いてください（2点＝${penText('2')}、1点＝${penText('1')}）。</p>`;
@@ -8785,8 +8783,7 @@ const OLD_MAP={
  '正確さ・丁寧さ':['決められた手順どおり','原因追及とともに'],
  '処理の早さ':['優先順位をつけ'],
  '優先順位の判断':['優先順位をつけ'],
- '期限と自己完結（催促なし）':[],
- 'やり遂げる力':['最後まで責任をもって','最後までやり遂げて'],
+ '期限と自己完結（催促なし）':['最後まで責任をもって','最後までやり遂げて'],
  '記録・アラート対応':[],
  '共有事項の確認':['業務指示・命令の内容を理解'],
  '企業：対応の丁寧さ':['接客態度','お客様に納得'],
@@ -8975,7 +8972,7 @@ function renderSelf(mid){
     <td class="ep"><textarea class="sm" id="ep-${j}" aria-label="${esc(it)}の具体的なエピソード" placeholder="例：いつ、何をして、どうなったか" ${lockd?'disabled':''}>${esc(m.ep[it]||'')}</textarea></td>
     <td class="n">${scoreSel('ss-'+j,m.self[it],lockd,canNA(it))}</td>${evAdm()?`<td class="n">${m.boss[it]==null?'<span class="muted">—</span>':showv(m.boss[it])}</td>`:''}</tr>`};
     const ex=EXTRA[m.grade]||[],cs=evAdm()?4:3;   /* 本人の画面には基準点数を出さない（全体管理が開いても）。管理者の評価の列は全体管理だけ */
-    return BEHAVIOR.map(g=>`<tr><th colspan="${cs}">${g.g}</th></tr>`+g.items.map(row).join('')).join('')+(ex.length?`<tr><th colspan="${cs}">${gl(m)}で増える項目</th></tr>`+ex.map(row).join(''):'')})()}
+    return BEHAVIOR.map((g,gi)=>grpTh(gi+1,g.g,cs)+g.items.map(row).join('')).join('')+(ex.length?grpTh(BEHAVIOR.length+1,gl(m)+'の役割の項目',cs)+ex.map(row).join(''):'')})()}
   </tbody></table></div>
   <div class="addrow">${lockd?'<span class="pill p-acc">提出済み</span><span class="muted">修正したいときは、評価者に差し戻しをお願いしてください。</span>'
     :`<button class="btn primary" type="button" id="submit" ${filled<its.length?'disabled':''}>自己評価を提出する</button><span class="muted">${filled<its.length?'すべての項目を選ぶと提出できます（あと'+(its.length-filled)+'項目）':'提出すると、管理者の評価に進みます'}</span>`}</div>`;
@@ -9045,7 +9042,7 @@ function startTest(){
     [4,Object.assign({'挑戦・学習':3},NAK),4,NAK,{}],
     [null,{},3,{'正確さ・丁寧さ':4,'協力の姿勢':4,'提案・発言':2},{submitted:false,half:true}],
     /* 七海：営業部長。営業が強く、行動も安定 */
-    [4,{'提案の実行':5,'やり遂げる力':5,'チーム管理':4,'育成':3,'複数チーム管理、判断と評価':4},4,{'育成':4},
+    [4,{'提案の実行':5,'期限と自己完結（催促なし）':5,'チーム管理':4,'育成':3,'複数チーム管理、判断と評価':4},4,{'育成':4},
       {published:true,fb:'（見本）新規の開拓と決定の数が部を引っぱっています。次は課のリーダーが自分で判断できるように、任せる範囲を広げてください。',
        mix:[30,60,10],seika:{companies:40,workers:120,moved:{a:60,t:50},rates:{newJob:[8,30],oldJob:[15,30],newDec:[6,15],oldDec:[8,20]},decided:12,kaizen:2}}],
     /* 八雲：支援管理部長。管理が中心。必須項目に2点がある */
