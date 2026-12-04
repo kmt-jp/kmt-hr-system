@@ -1776,7 +1776,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261204.94';
+const APP_VER = 'ver.20261204.95';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -8000,7 +8000,8 @@ function renderOverview(){
   ${baseHTML()}
   <section class="hpanel">
     <h2>行動の項目</h2>
-    <div class="grid2">${BEHAVIOR.map(g=>`<div class="box"><b>${esc(g.g)}</b><ul class="ov-list">${g.items.map(i=>`<li>${esc(i)}${NEW.has(i)?' <span class="new">新</span>':''}${MUST.includes(i)?' <span class="pill p-warn">必須</span>':''}${DESC[i]?`<div class="muted">${esc(DESC[i][0])}</div>`:''}</li>`).join('')}</ul></div>`).join('')}</div>
+    ${evAdm()?`<div class="addrow" style="margin:0 0 8px"><button class="btn" type="button" data-redit="">項目と点数の基準を編集</button><span class="muted">${TEST?'テスト用：変えても保存しません':'各項目の「編集」から、その項目の説明と5点〜1点の姿を変えられます（全体管理だけ）'}</span></div>`:''}
+    <div class="grid2">${BEHAVIOR.map(g=>`<div class="box"><b>${esc(g.g)}</b><ul class="ov-list">${g.items.map(i=>`<li>${esc(i)}${NEW.has(i)?' <span class="new">新</span>':''}${MUST.includes(i)?' <span class="pill p-warn">必須</span>':''}${evAdm()?` <button class="btn small ghost" type="button" data-redit="${esc(i)}" style="padding:1px 8px">編集</button>`:''}${DESC[i]?`<div class="muted">${esc(DESC[i][0])}</div>`:''}</li>`).join('')}</ul></div>`).join('')}</div>
     <h3>等級で増える項目</h3>
     <ul class="ov-list">${Object.entries(EXTRA).map(([g,l])=>`<li>${gname[g]||g}：${l.map(esc).join('、')}</li>`).join('')}</ul>
   </section>`;
@@ -8008,6 +8009,11 @@ function renderOverview(){
   /* 見出しに番号を付けて畳めるようにする（畳んだ見出しは ovFold に覚える） */
   foldHeads([...app.querySelectorAll('section.hpanel > h2')],ovFold,true);
   const rb=app.querySelector('#rl-box');if(rb)foldHeads([...rb.querySelectorAll(':scope > h3')],rlFold,false);
+  /* 「9. 行動の項目」の編集ボタン：基準を変えるを開き、5. の項目まで動く */
+  app.querySelectorAll('[data-redit]').forEach(b=>b.addEventListener('click',()=>{rulesOpen=true;rlItem=b.dataset.redit;rlFold.clear();
+    [...ovFold].forEach(k=>{if(k.indexOf('総合点の出し方')>=0)ovFold.delete(k)});render();
+    const t=rlItem?[...app.querySelectorAll('[data-di]')].find(d=>d.dataset.di===rlItem):[...app.querySelectorAll('#rl-box > h3')].pop();
+    if(t){t.scrollIntoView({block:'center'});const ta=t.querySelector&&t.querySelector('textarea');if(ta)ta.focus({preventScroll:true})}}));
   const oa=app.querySelector('#ov-openall'),ca=app.querySelector('#ov-closeall');
   if(oa)oa.addEventListener('click',()=>{ovFold.clear();rlFold.clear();render()});
   if(ca)ca.addEventListener('click',()=>{app.querySelectorAll('section.hpanel > .fold-h').forEach(h=>ovFold.add(h.dataset.fk));render()});
@@ -8026,7 +8032,7 @@ function foldHeads(heads,store,num){
     h.addEventListener('click',tg);h.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tg()}})})}
 
 /* ---------- 基準を変える（全体管理。テスト用では保存せず、テストを終わると元に戻る） ---------- */
-let rulesOpen=false,rulesDirty=false;
+let rulesOpen=false,rulesDirty=false,rlItem='';
 function rulesHTML(){
   const gname={'5':'等級5','4M':'等級4M','4S':'等級4S','3':'等級3','2':'等級2','1':'等級1','L':'現地スタッフ','P':'アルバイト'};
   const capSel=(id,v)=>`<select class="sc" id="${id}">${[['','なし'],['A','A'],['B','B'],['C','C']].map(([k,l])=>`<option value="${k}" ${k===(v||'')?'selected':''}>${l}</option>`).join('')}</select>`;
@@ -8040,7 +8046,7 @@ function rulesHTML(){
       <span class="muted rl-dirty"></span></div>`;
   const pts=['説明','5点','4点','3点','2点','1点'];
   const descBox=i=>{const D=DESC[i]||['','','','','',''],ch=JSON.stringify(D)!==JSON.stringify((DEF_DESC||{})[i]||null);
-    return `<details class="rl-di"><summary>${esc(i)}${ch?' <span class="pill p-acc">変更あり</span>':''}</summary>
+    return `<details class="rl-di" ${i===rlItem?'open':''} data-di="${esc(i)}"><summary>${esc(i)}${ch?' <span class="pill p-acc">変更あり</span>':''}</summary>
       <div style="padding:6px 0 8px 8px">${pts.map((l,j)=>`<label class="muted" style="display:block;margin-top:4px">${l}</label><textarea class="sm rl-desc" data-item="${esc(i)}" data-j="${j}" rows="${j?1:2}" style="width:100%">${esc(D[j]||'')}</textarea>`).join('')}
       ${(DEF_DESC||{})[i]?`<button class="btn small ghost rl-dreset" type="button" data-item="${esc(i)}" style="margin-top:4px">この項目を最初の形に戻す</button>`:''}</div></details>`};
   return `<div class="box" id="rl-box" style="margin:0 0 14px;border:2px solid var(--accent)">
