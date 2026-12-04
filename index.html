@@ -316,7 +316,7 @@ button.btn.ghost{background:#fff;color:var(--sub);border:1px solid var(--border)
 .kv dd{font-weight:600}
 
 /* ===== 人事評価（新制度 2026）。評価管理タブの中だけに効く（.hy の中） ===== */
-.hy{--bg:#f3f5f9;--panel:#ffffff;--fg:#1a2332;--sub:#5b687c;--line:#dce2eb;--soft:#eef4f6;
+.hy{--bg:#f3f5f9;--panel:#ffffff;--fg:#1a2332;--sub:#5b687c;--line:#dce2eb;--edge:#b9c6d3;--soft:#eef4f6;
   --accent:#0b7a84;--accent-ink:#ffffff;--accent-soft:#e0f1f3;
   --ok:#15803d;--ok-soft:#e2f3e7;--warn:#b45309;--warn-soft:#fcefd9;--bad:#b91c1c;--bad-soft:#fae4e4;--s:#6d28d9;--s-soft:#eee6fc;
   --body:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;--mono:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
@@ -327,7 +327,7 @@ button.btn.ghost{background:#fff;color:var(--sub);border:1px solid var(--border)
 .hy-title{font-size:18px;font-weight:800;margin-right:6px}
 .hy-main{display:grid;gap:18px;min-width:0}
 .hy-wrap{display:grid;grid-template-columns:176px minmax(0,1fr);gap:16px;align-items:start}
-.hy-side{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 6px;position:sticky;top:8px}
+.hy-side{background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:8px 6px;position:sticky;top:8px}
 .hy-side .gh{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);font-weight:700;margin:12px 10px 3px}
 .hy-side .gh svg{width:16px;height:16px;flex:none;color:var(--accent)}
 .hy-side button{display:flex;gap:8px;align-items:center;width:100%;font:inherit;font-size:14px;font-weight:600;text-align:left;padding:7px 10px;border:0;border-radius:7px;background:none;color:var(--fg);cursor:pointer}
@@ -360,7 +360,7 @@ button.btn.ghost{background:#fff;color:var(--sub);border:1px solid var(--border)
 .hy .dbar{display:grid;grid-template-columns:54px 1fr;gap:5px 8px;align-items:center;font-size:13px}
 .hy .dbar i{display:inline-block;height:14px;background:var(--accent);border-radius:3px;vertical-align:middle;margin-right:6px}
 @media (max-width:860px){.hy-wrap{grid-template-columns:1fr}.hy-side{position:static;display:flex;flex-wrap:wrap;gap:2px}.hy-side .gh{display:none}.hy-side button{width:auto}.hy-side .foot{border:0;margin:0;padding:0}}
-.hy .ycell{display:block;width:100%;text-align:left;font:inherit;font-size:13px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer;color:inherit;min-height:54px}
+.hy .ycell{display:block;width:100%;text-align:left;font:inherit;font-size:13px;padding:8px 10px;border:1px solid var(--edge);border-radius:8px;background:var(--panel);cursor:pointer;color:inherit;min-height:54px}
 .hy .ycell:hover{border-color:var(--accent)}
 .hy .ycell.on{background:var(--accent-soft);border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .hy .ycell.none{cursor:default;background:var(--soft);color:var(--sub);border-color:transparent}
@@ -374,14 +374,16 @@ button.btn.ghost{background:#fff;color:var(--sub);border:1px solid var(--border)
 .hy .kv dd{font-weight:400}
 .hy *{box-sizing:border-box}
 .hy .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:8px}
-.hy .card{background:var(--soft);border-radius:8px;padding:10px 12px;min-width:0}
+.hy .card{background:var(--soft);border:1px solid var(--edge);border-radius:8px;padding:10px 12px;min-width:0}
+.hy .pmeta{display:flex;flex-wrap:wrap;gap:4px 16px;list-style:none;margin:0;padding:0;font-size:13.5px}
+.hy .pmeta span{color:var(--sub);font-size:12px;margin-right:6px}
 .hy .card span{display:block;font-size:11.5px;color:var(--sub);font-weight:700}
 .hy .card b{font-family:var(--mono);font-size:19px;font-variant-numeric:tabular-nums}
 .hy .card small{display:block;font-size:11.5px;color:var(--sub)}
 .hy tr.total td{font-weight:700;border-top:2px solid var(--line)}
 .hy input[type=text]{font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:5px;background:var(--panel);color:var(--fg);min-width:0}
 .hy .addrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
-.hy .hpanel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;min-width:0}
+.hy .hpanel{background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:16px 18px;min-width:0}
 /* 見出しで畳む（評価制度の概要・基準を変える） */
 .hy .fold-h{cursor:pointer;user-select:none}
 .hy .fold-h::before{content:'▾';display:inline-block;width:1.1em;color:var(--sub)}
@@ -398,7 +400,7 @@ button.btn.ghost{background:#fff;color:var(--sub);border:1px solid var(--border)
 .hy .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
 .hy button:focus-visible,.hy select:focus-visible,.hy input:focus-visible,.hy textarea:focus-visible,.hy tr:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .hy .flow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:6px}
-.hy .step{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--soft);min-width:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.hy .step{border:1px solid var(--edge);border-radius:8px;padding:8px 10px;background:var(--soft);min-width:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
 .hy .step:hover{border-color:var(--accent)}
 .hy .flowdetail{margin-top:10px;border:1px solid var(--accent);border-radius:8px;padding:10px 14px;background:var(--panel);display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
 .hy .flowdetail p{margin:2px 0 0;font-size:13px}
@@ -435,7 +437,7 @@ button.btn.ghost{background:#fff;color:var(--sub);border:1px solid var(--border)
 .hy .tab:hover{background:var(--accent-soft,#e6f4f5)}
 .hy .tab[aria-selected="true"]{background:var(--accent);color:#fff}
 .hy .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
-.hy .box{border:1px solid var(--line);border-radius:8px;padding:12px 14px;min-width:0}
+.hy .box{border:1px solid var(--edge);border-radius:8px;padding:12px 14px;min-width:0}
 .hy .box-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
 .hy .box-h b{font-size:14px}
 .hy .score{font-family:var(--mono);font-weight:600;font-size:22px;font-variant-numeric:tabular-nums}
@@ -1819,7 +1821,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261204.112';
+const APP_VER = 'ver.20261204.113';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -8491,7 +8493,8 @@ function renderPerson(){
   app.innerHTML=`
   <section class="hpanel">
     <button type="button" class="back" id="pback">← 社員の一覧にもどる</button>
-    <div class="head" style="margin-top:8px"><h1>${esc(empName(id))}</h1>${retired?`<span class="pill p-soft">${esc(e.status)}</span>`:inT?'<span class="pill p-acc">評価の対象</span>':'<span class="pill p-soft">評価の対象外</span>'}</div>
+    <div class="head" style="margin-top:8px"><div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px"><h1>${esc(empName(id))}</h1>
+      <ul class="pmeta">${[['社員番号',e.empNo],['雇用形態',e.employmentType],['国籍',e.nationality]].filter(x=>x[1]).map(([l,v])=>`<li><span>${l}</span>${esc(v)}</li>`).join('')}</ul></div>${retired?`<span class="pill p-soft">${esc(e.status)}</span>`:inT?'<span class="pill p-acc">評価の対象</span>':'<span class="pill p-soft">評価の対象外</span>'}</div>
     <h3>社員情報</h3>
     <div class="cards">
       <div class="card"><span>等級</span><b>${esc(e.grade||'未設定')}</b></div>
@@ -8500,7 +8503,6 @@ function renderPerson(){
       <div class="card"><span>${retired?'在籍期間':'入社年数'}</span><b style="font-size:17px">${tenure(e.hireDate,retired?e.resignDate:null)}</b></div>
       <div class="card"><span>評価者</span><b style="font-size:15px">${esc(lead)}</b></div>
     </div>
-    <dl class="kv">${e.empNo?`<dt>社員番号</dt><dd>${esc(e.empNo)}</dd>`:''}${e.employmentType?`<dt>雇用形態</dt><dd>${esc(e.employmentType)}</dd>`:''}${e.nationality?`<dt>国籍</dt><dd>${esc(e.nationality)}</dd>`:''}</dl>
     ${typeof openEmp==='function'&&menuOn('employees')&&canSeeEmp(id)?'<div class="addrow"><button type="button" class="btn" id="pemp">従業員・人事情報のページを開く</button></div>':''}
   </section>
   <section class="hpanel">
