@@ -1836,7 +1836,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261205.127';
+const APP_VER = 'ver.20261205.128';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -1880,12 +1880,12 @@ function renderNav(){
       if(!g.items.some(([k])=>{ const it=NAV.find(n=>n[0]===k); return it && myRank()>=it[2]; })) return '';
       gno++;
       return `<div class="sb-group" style="--gc:var(--g-${g.tone});--gt:var(--g-${g.tone}-t)">
-        <div class="sb-gh sb-off" aria-disabled="true">${ic(g.icon)}<span>${gno}. ${esc(g.label)}</span><span class="soon">準備中</span></div></div>`;
+        <div class="sb-gh sb-off" aria-disabled="true"><span>${gno}. ${esc(g.label)}</span><span class="soon">準備中</span></div></div>`;
     }
     const open = sbOpen[g.key]; gno++;
     return `<div class="sb-group" style="--gc:var(--g-${g.tone});--gt:var(--g-${g.tone}-t)">
       <button class="sb-gh" onclick="toggleGroup('${g.key}')" aria-expanded="${open}">
-        ${ic(g.icon)}<span>${gno}. ${esc(g.label)}</span>${items.length?'':'<span class="soon">準備中</span>'}<span class="tri">${open?'▲':'▼'}</span>
+        <span>${gno}. ${esc(g.label)}</span>${items.length?'':'<span class="soon">準備中</span>'}<span class="tri">${open?'▲':'▼'}</span>
       </button>
       ${open? `<div class="sb-items">${shown.map(([k,l],i)=>items.some(x=>x[0]===k)? `
         <button class="sb-item ${view===k?'active':''}" onclick="go('${k}')">
