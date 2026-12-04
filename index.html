@@ -1836,7 +1836,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261204.123';
+const APP_VER = 'ver.20261204.124';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員一覧']]},
@@ -7690,8 +7690,8 @@ function mk(name,grade,dept,title,lead,mix,kind){
     mix:{tanto:mix[0],eigyo:mix[1],kanri:mix[2]},companies:0,workers:0,moved:{a:0,t:0},
     rates:{newJob:[0,0],oldJob:[0,0],newDec:[0,0],oldDec:[0,0]},decided:0,kaizen:0,
     self:sc([],grade),boss:sc([],grade),peer:{},peerBy:'',loc:newLoc(),
-    cap:false,fb:'',ceo:'',ep:{},memo:{},memoPub:{},gyomu:null,kmin:{},mf:{},goal:'',review:'',raiseAmt:'',raiseWhy:'',ceoPub:false}}
-const SHEET_KEYS=['submitted','published','seikaIn','mix','companies','workers','moved','rates','decided','kaizen','self','boss','peer','peerBy','loc','cap','fb','ceo','ep','memo','memoPub','gyomu','kmin','mf','goal','review','raiseAmt','raiseWhy','ceoPub'];
+    cap:false,fb:'',ceo:'',ep:{},memo:{},memoPub:{},gyomu:null,kmin:{},mf:{},goal:'',review:'',raiseAmt:'',raiseWhy:'',ceoPub:false,mendan:''}}
+const SHEET_KEYS=['submitted','published','seikaIn','mix','companies','workers','moved','rates','decided','kaizen','self','boss','peer','peerBy','loc','cap','fb','ceo','ep','memo','memoPub','gyomu','kmin','mf','goal','review','raiseAmt','raiseWhy','ceoPub','mendan'];
 
 /* 業務管理システムの数字を読む。数え方は業務管理のデータベースの eval_stats 関数1か所にまとめてある（マイページ「8. 評価制度」と同じ数字）。
    人は従業員のメールアドレスで結びつける。評価の結果は業務管理には書かない（業務管理はログインなしで読めるため） */
@@ -8031,21 +8031,35 @@ function render(){
       return `<tr data-id="${id}" tabindex="0"><td class="muted" style="white-space:nowrap">${esc(m.empNo||'—')}</td><td><button type="button" class="linkname" data-open="${id}">${esc(m.name)}</button>${!adm&&id===me?' <span class="muted">（自分）</span>':''}</td><td>${m.grade==='L'?'現地':m.grade==='P'?'アルバイト':m.grade}</td><td>${esc(m.dept)}${m.title?'　'+esc(m.title):''}</td><td>${leadName(m)}</td>
       ${hide?'<td class="n">—</td><td class="n">—</td><td class="n">—</td><td><span class="muted">公開前</span></td>':`<td class="n">${fx(seika(m))}</td><td class="n">${k.a==null?'—':f1(k.a)}</td><td class="n">${ftot(t)}</td>
       <td><span class="rank r-${r}">${r}</span>${capB(m)?' <span class="pill p-warn">上限'+capB(m)+'</span>':''}${k.lim!=null?' <span class="pill p-warn">行動の上限'+k.lim.toFixed(1)+'</span>':''}</td>`}
-      ${(x=>`<td>${taskCell(x)}</td><td>${x.mine?'<b>'+esc(x.who)+'</b>':esc(x.who)}</td>`)(nextTask(m))}</tr>`}).join('')}</tbody></table></div>
+      ${(x=>`<td>${taskCell(x)}</td><td>${x.mine?'<b>'+esc(x.who)+'</b>':esc(x.who)}</td>`)(nextTask(m))}${mendanCell(m,id,adm,me)}</tr>`}).join('')}</tbody></table></div>
   </section>
   `;
   /* 見出しをクリック：昇順（A→Z・小さい順）→ 降順 → 元の並び */
   bindSort('#list','lsort');
+  bindMendan('#list');
   document.querySelectorAll('#list tbody tr').forEach(tr=>{
     /* 自分の行は「本人の画面」を開く */
     const go=()=>{const id=tr.dataset.id;if(!adm&&id===me){S.viewer='self-'+id;S.stab='self';render();window.scrollTo(0,0)}else openPerson(id)};
     tr.addEventListener('click',go);tr.addEventListener('keydown',e=>{if(e.target===tr&&(e.key==='Enter'||e.key===' ')){e.preventDefault();go()}})});
 }
 
+/* 代表面談：済みのチェック。チェックすると今日の日付が入る。押せるのは管理者と本人 */
+const ymdJ=d=>d?d.replace(/^(\d{4})-(\d{2})-(\d{2})$/,'$1/$2/$3'):'';
+function mendanCell(m,id,adm,me){const can=adm||id===me;
+  return `<td class="mendan" style="white-space:nowrap"><label style="display:inline-flex;align-items:center;gap:5px;cursor:${can?'pointer':'default'}"><input type="checkbox" data-mendan="${id}" ${m.mendan?'checked':''} ${can?'':'disabled'} aria-label="${esc(m.name)}の代表面談"> <span>${m.mendan?'済み':'まだ'}</span></label>${m.mendan?`<div class="muted" style="font-size:12px">${ymdJ(m.mendan)}</div>`:''}</td>`}
+function bindMendan(sel){document.querySelectorAll(sel+' td.mendan').forEach(td=>td.addEventListener('click',e=>e.stopPropagation()));
+  document.querySelectorAll(sel+' [data-mendan]').forEach(c=>c.addEventListener('change',async()=>{
+    const id=c.dataset.mendan,m=S.m[id];if(!m)return;const prev=m.mendan;m.mendan=c.checked?isoD(today0()):'';
+    if(evAdm()){save();render();return}
+    if(TEST){render();return}
+    try{await q(sb.rpc('set_ceo_mendan',{p_emp:id,p_period:S.period,p_date:m.mendan}));
+      const ev=data.evaluations.find(v=>v.empId===id&&v.period===S.period&&!isLegacy(v));if(ev&&ev.sheet)ev.sheet.mendan=m.mendan;toast(m.mendan?'代表面談を済みにしました':'代表面談のチェックを外しました')}
+    catch(e){m.mendan=prev;toast('保存できませんでした：'+(e.message||e))}
+    render()}))}
 /* 項目ごとの点数の基準（5点〜1点の姿）。開くと出る */
 const lvHTML=i=>{const D=DESC[i];return D&&D.slice(1).some(x=>x)?`<details class="lvd"><summary>5点〜1点の姿</summary><dl class="lv">${[5,4,3,2,1].map((p,j)=>`<dt>${p}点</dt><dd>${esc(D[j+1]||'')}</dd>`).join('')}</dl></details>`:''};
 /* ---------- 評価シートの一覧：列と並べ替え ---------- */
-const LCOLS=[['no','社員番号'],['name','名前'],['grade','等級'],['dept','所属・肩書'],['lead','評価者'],['seika','成果',1],['koudou','行動',1],['total','総合',1],['rank','ランク'],['task','次にやること（期限）'],['who','やる人']];
+const LCOLS=[['no','社員番号'],['name','名前'],['grade','等級'],['dept','所属・肩書'],['lead','評価者'],['seika','成果',1],['koudou','行動',1],['total','総合',1],['rank','ランク'],['task','次にやること（期限）'],['who','やる人'],['mendan','代表面談']];
 /* 並べ替えの見出し（▲＝A→Z・小さい順、▼＝Z→A・大きい順、もう一度で元の並び） */
 const sortHeads=(cols,c)=>cols.map(([k,l,n])=>{if(!k)return '<th></th>';const on=c&&c.k===k;return `<th class="${n?'n':''}" aria-sort="${on?(c.d>0?'ascending':'descending'):'none'}"><button type="button" class="sorth ${on?'on':''}" data-sort="${k}" title="クリックで並べ替え（A→Z／Z→A）">${l}<span class="ar">${on?(c.d>0?'▲':'▼'):'↕'}</span></button></th>`}).join('');
 function bindSort(sel,key){document.querySelectorAll(sel+' [data-sort]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.sort,c=S[key];
@@ -8056,7 +8070,7 @@ function sortVis(vis,adm,me,c){c=c===undefined?S.lsort:c;if(!c)return vis;
     case 'no':return m.empNo||'';case 'name':return m.name||'';case 'grade':return GORDER.indexOf(m.grade);case 'dept':return (m.dept||'')+(m.title||'');case 'lead':return leadName(m);
     case 'seika':return hid(id)?null:seika(m);case 'koudou':return hid(id)?null:koudou(m).a;case 'total':return hid(id)?null:total(m);
     case 'rank':{const t=hid(id)?null:total(m);return t==null?null:'SABCD'.indexOf(rank(t,capB(m)))}
-    case 'task':return x.done?'~':(x.due?isoD(x.due):'')+x.t;case 'who':return x.who}};
+    case 'task':return x.done?'~':(x.due?isoD(x.due):'')+x.t;case 'who':return x.who;case 'mendan':return m.mendan||null}};
   return vis.slice().sort((a,b)=>{const x=val(a),y=val(b);if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;   /* 空は いつも下 */
     return (typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),'ja',{numeric:true}))*c.d})}
 /* ---------- 進み具合の数（ホームと評価シートの一覧） ---------- */
