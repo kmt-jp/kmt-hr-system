@@ -1834,7 +1834,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261204.121';
+const APP_VER = 'ver.20261204.122';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員一覧']]},
@@ -7827,8 +7827,8 @@ const FLOW=[
  {t:'期中',d:'7月〜11月',due:{m:4,d:30},admin:'成果の数字は業務管理システムの記録から数える。成果タブの「業務管理から取り込む」で入れ、取り込めない数字は管理者が入力する（数え方は概要の「成果の数え方」）。',self:'成果の数字は、業務管理システムの記録から数えます。記録の担当の欄を正しく入れてください。',go:{admin:['seika','成果タブを開く'],self:['seika','成果を見る']}},
  {t:'自己評価の入力',d:'11/15〜',due:{m:5,d:10},admin:'本人が、行動の各項目を1〜5点で入力する。評価者はこの段階では見るだけ。',self:'行動の各項目を、1〜5点で選びます。',go:{admin:['selfview','本人の画面で試す'],self:['self','自己評価を入力する']}},
  {t:'本人の提出',d:'12/15まで',sub:'自己評価・昇給希望',due:{m:5,d:15},admin:'本人が提出すると評価者に通知される。評価者は行動の評価を付ける。必要なら本人に差し戻す。',self:'すべての項目を選んだら提出します。提出後は自分では直せません。',go:{admin:['koudou','行動タブ（管理者の評価）を開く'],self:['self','提出する']}},
- {t:'代表の査定・確定',d:'12月末まで',due:{m:5,d:31},admin:'総合点とランク、本人の昇給希望を材料に、代表が昇給などを判断し、フィードバックを書く。',self:'代表が査定します。この段階では、本人がすることはありません。',go:{admin:['raise','代表フィードバックのタブを開く'],self:['fb','結果を見る']}},
- {t:'フィードバック',d:'1/15ごろ',due:{m:6,d:15},admin:'評価者がフィードバックを書き、「本人に公開する」にチェックすると、本人の画面に結果が出る。',self:'総合点・ランク・評価者からのフィードバックが見られます。',go:{admin:['sougou','管理者フィードバックのタブを開く'],self:['fb','結果とフィードバックを見る']}},
+ {t:'代表の査定・確定',d:'12月末まで',due:{m:5,d:31},admin:'総合点とランク、本人の昇給希望を材料に、代表が昇給などを判断し、フィードバックを書く。',self:'代表が査定します。この段階では、本人がすることはありません。',go:{admin:['raise','代表フィードバックのタブを開く'],self:['sougou','結果を見る']}},
+ {t:'フィードバック',d:'1/15ごろ',due:{m:6,d:15},admin:'評価者がフィードバックを書き、「本人に公開する」にチェックすると、本人の画面に結果が出る。',self:'総合点・ランク・評価者からのフィードバックが見られます。',go:{admin:['sougou','管理者フィードバックのタブを開く'],self:['sougou','結果とフィードバックを見る']}},
  {t:'昇給の反映',d:'1月から',due:{m:6,d:31},admin:'代表が決めた昇給を、1月の給与から反映する（経営管理室）。',self:'昇給がある場合、1月の給与から反映されます。',go:{admin:null,self:null}}
 ];
 /* 締め切りの日：期の始まり（上期＝1月、下期＝7月）から due.m か月目の due.d 日。月末を超えるときは月末 */
@@ -8134,7 +8134,7 @@ const secH=(n,t,sub)=>`<div class="sec"><div class="sech">${n?`<span class="sno"
 function prevOf(m){const pp=perOf(S.period),prevP=pp?(pp.h==='下期'?pp.y+'上期':(pp.y-1)+'下期'):'',pv=prevP&&data.evaluations.find(v=>v.empId===m.id&&v.period===prevP&&!isLegacy(v));return{prevP,pv}}
 const txtBox=t=>`<div class="box">${t?esc(t).replace(/<<BSN>>/g,'<br>'):'<span class="muted">まだ書いていません。</span>'}</div>`;
 /* ① 成果：前期の振り返り・今期の目標 ＋ 成果の数字 */
-function tabSeikaTop(m,b,ed){
+function tabSeikaTop(m,b,ed,skEd){if(skEd===undefined)skEd=ed;
   const {prevP,pv}=prevOf(m),prevGoal=pv&&pv.sheet&&pv.sheet.goal||'';
   b.innerHTML=`${secH('','前期の振り返り',prevP?prevP+'を振り返って':'')}
     ${prevGoal?`<div class="muted" style="margin:0 0 6px">${esc(prevP)}の目標：${esc(prevGoal)}</div>`:''}
@@ -8144,7 +8144,7 @@ function tabSeikaTop(m,b,ed){
     ${secH('','成果の数字','')}<div id="sk-main"></div></div>`;
   const rv=b.querySelector('#sh-review');if(rv)rv.addEventListener('input',()=>{m.review=rv.value;save()});
   const g=b.querySelector('#sh-goal');if(g)g.addEventListener('input',()=>{m.goal=g.value;save()});
-  tabSeika(m,b.querySelector('#sk-main'),ed);
+  tabSeika(m,b.querySelector('#sk-main'),skEd);
 }
 /* ④ 昇給希望：本人の希望金額と理由 ＋ 代表からのフィードバック */
 function raiseHTML(m,selfEd,ceoEd,showCeo,pubEd){
@@ -8913,34 +8913,41 @@ function tabGraph(m,b,mode){
 /* ---------- 本人の画面 ---------- */
 function renderSelf(mid){
   const m=S.m[mid],its=items(m.grade),filled=its.filter(k=>m.self[k]!=null).length,lockd=m.submitted||!evAdm(),st=statusOf(m);
-  const tabs=[['graph','グラフ'],['self','自己評価'],['seika','成果'],['fb','結果とフィードバック'],['raise','昇給希望・代表フィードバック']];
+  const tabs=[['seika','成果'],['self','行動（自己評価）'],['sougou','総合・グラフ・管理者フィードバック'],['raise','昇給希望・代表フィードバック']];
+  if(!tabs.some(t=>t[0]===S.stab))S.stab=S.stab==='fb'||S.stab==='graph'?'sougou':'self';
   app.innerHTML=`
   <section class="hpanel">
     <div class="head"><h1>わたしの評価　<span class="muted">${esc(m.name)}／${gl(m)}／${esc(m.dept)}</span></h1><span class="pill ${st[1]}">${st[0]}</span></div>
     ${flowHTML('self')}
     <p class="note">本人の画面では、自分の評価だけが見られます。${evAdm()?'管理者は、本人から聞いた自己評価とエピソードを、ここで代わりに入力できます。':''}</p>
+    ${sheetHead(m)}
     <div class="tabs" role="tablist">${tabs.map(([k,l],n)=>`<button class="tab" role="tab" type="button" data-stab="${k}" aria-selected="${S.stab===k}">${'①②③④⑤⑥'[n]} ${l}</button>`).join('')}</div>
     <div id="sbody"></div>
   </section>`;
   app.querySelectorAll('[data-stab]').forEach(t=>t.addEventListener('click',()=>{S.stab=t.dataset.stab;save();render()}));
   bindFlow('self');
   const b=document.getElementById('sbody');
-  if(S.stab==='graph'){tabGraph(m,b,'self');return}
-  if(S.stab==='raise'){b.innerHTML=raiseHTML(m,!m.published,false,!!m.ceoPub,null);bindRaise(m,b);return}
-  if(S.stab==='seika'){tabSeika(m,b,false);b.insertAdjacentHTML('afterbegin','<p class="note" style="margin-top:10px">成果の数字は管理者が入力します。違っていると思ったら、評価者に相談してください。</p>');return}
-  if(S.stab==='fb'){
-    if(!m.published){b.innerHTML=`<div class="lock"><b>まだ公開されていません</b><p class="muted">代表の査定が終わると、総合点・ランク・評価者からのフィードバックがここに表示されます。</p></div>`;return}
-    const t=total(m),rk=rank(t,capB(m)),k=koudou(m);
-    b.innerHTML=`<div class="grid2" style="margin-top:10px">
-      <div class="box"><div class="box-h"><b>総合</b><span><span class="score">${ftot(t)}</span> <span class="rank r-${rk}" style="vertical-align:middle">${rk}</span></span></div>
+  if(S.stab==='raise'){b.innerHTML=raiseHTML(m,!lockd,false,!!m.ceoPub,null);bindRaise(m,b);return}
+  if(S.stab==='seika'){tabSeikaTop(m,b,!lockd,false);const sk=b.querySelector('#sk-main');if(sk)sk.insertAdjacentHTML('afterbegin','<p class="note" style="margin-top:0">成果の数字は管理者が入力します。違っていると思ったら、評価者に相談してください。</p>');return}
+  if(S.stab==='sougou'){
+    const pub=m.published,t=total(m),rk=rank(t,capB(m)),k=koudou(m);
+    b.innerHTML=`${secH('','総合','')}
+      ${pub?`<div class="box-h"><b>総合点</b><span><span class="score">${ftot(t)}</span> <span class="rank r-${rk}" style="vertical-align:middle">${rk}</span></span></div>
         <dl class="kv"><dt>成果点</dt><dd>${fx(seika(m))}</dd><dt>行動点（管理者の評価）</dt><dd>${k.a==null?'—':f1(k.a)}</dd><dt>自己評価の平均</dt><dd>${bavg(m,m.self).a==null?'—':f1(bavg(m,m.self).a)}</dd></dl>
         ${limLine(m,k)}${capWhy(m,rank(t,false),rk)}${lowNote(m)}
-        ${m.cap?'<div class="warnline">今期は記録簿の未記入放置・届出漏れ・個人情報の事故のいずれかがあったため、ランクの上限がBになっています。</div>':''}</div>
-      <div class="box"><b>${leadName(m)}からのフィードバック</b><p style="margin:8px 0 0;white-space:pre-wrap">${esc(m.fb)||'<span class="muted">まだ記入されていません</span>'}</p></div></div>
-      <div class="tw" style="margin-top:12px"><table><thead><tr><th>項目</th><th class="n">自己評価</th><th class="n">管理者の評価</th><th>管理者からのメモ</th></tr></thead><tbody>
-      ${its.map((it,j)=>`<tr><td><span class="ino">${j+1}</span>${esc(it)}</td><td class="n">${showv(m.self[it])??'—'}</td><td class="n">${showv(m.boss[it])??'—'}</td>
-        <td class="ep"><div class="epread">${m.memoPub[it]&&m.memo[it]?(()=>{const f=(m.mf&&m.mf[it])||{};return (f.d||f.n?'<span class="muted">'+(f.d?esc(f.d):'')+(f.n?' '+esc(f.n)+'回':'')+'</span> ':'')+esc(m.memo[it])})():'<span class="muted">—</span>'}</div></td></tr>`).join('')}</tbody></table></div>
-      <p class="note">管理者の評価の点数は、すべての項目で見られます。管理者からのメモは、管理者が公表を選んだ項目だけ表示されます。</p>`;
+        ${m.cap?'<div class="warnline">今期は記録簿の未記入放置・届出漏れ・個人情報の事故のいずれかがあったため、ランクの上限がBになっています。</div>':''}`
+      :'<p class="muted" style="margin:0">総合点とランクは、結果が公開されると表示されます。</p>'}</div>
+      ${secH('','グラフ','')}<div id="sg-graph"></div></div>
+      ${secH('','管理者からのフィードバック','')}
+      ${pub?`<div class="box" style="white-space:pre-wrap">${esc(m.fb)||'<span class="muted">まだ記入されていません</span>'}</div>
+        <div class="tw" style="margin-top:12px"><table><thead><tr><th>項目</th><th class="n">自己評価</th><th class="n">管理者の評価</th><th>管理者からのメモ</th></tr></thead><tbody>
+        ${its.map((it,j)=>`<tr><td><span class="ino">${j+1}</span>${esc(it)}</td><td class="n">${showv(m.self[it])??'—'}</td><td class="n">${showv(m.boss[it])??'—'}</td>
+          <td class="ep"><div class="epread">${m.memoPub[it]&&m.memo[it]?(()=>{const f=(m.mf&&m.mf[it])||{};return (f.d||f.n?'<span class="muted">'+(f.d?esc(f.d):'')+(f.n?' '+esc(f.n)+'回':'')+'</span> ':'')+esc(m.memo[it])})():'<span class="muted">—</span>'}</div></td></tr>`).join('')}</tbody></table></div>
+        <p class="note">管理者の評価の点数は、すべての項目で見られます。管理者からのメモは、管理者が公表を選んだ項目だけ表示されます。</p>`
+      :'<p class="muted" style="margin:0">管理者からのフィードバックは、結果が公開されると表示されます。</p>'}</div>
+      ${pub?`${secH('','前回との比較','')}<div id="sg-cmp"></div></div>`:''}`;
+    tabGraph(m,b.querySelector('#sg-graph'),'self');
+    const cp=b.querySelector('#sg-cmp');if(cp)cmpPrev(m,cp);
     return}
   b.innerHTML=`
   <p class="note" style="margin-top:10px">各項目を、自分の等級に期待される水準と比べて1〜5点で選びます。「5点〜1点の姿」を開くと目安が見られます。休暇の回数や長さは点になりません。顧客対応の項目は、担当していない場合は「対象外」を選びます（平均から外れます）。</p>
