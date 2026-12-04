@@ -1764,7 +1764,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261204.90';
+const APP_VER = 'ver.20261204.91';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -7797,7 +7797,10 @@ function rank(x,cap){if(x==null)return'—';let r=x>=4.5?'S':x>=3.7?'A':x>=2.8?'
 const V=()=>VIEWERS.find(v=>v.id===S.viewer)||VIEWERS[0]||{id:'',role:'view'};
 /* 調整中：評価をすべて扱えるのは全体管理だけ。
    管理者は「評価者の画面」で、自分と、自分が評価者になっている人だけを見られる（見るだけ） */
-function evAdm(){return myRank()>=3}
+/* テスト用（見本の社員・保存しない）の中では、テストを使える人を管理者と同じに扱う＝ 点を入れたり公開したりをためせる。
+   テストを使えるのは evTestOk() の1か所だけ：全体管理と、評価管理のメニューをもらった管理者 */
+function evAdm(){return myRank()>=3||(TEST&&evTestOk())}
+function evTestOk(){return myRank()>=3||(myRank()>=2&&menuOn('evals'))}
 function evLead(){return !evAdm()&&myRank()>=2}
 function visIds(){const me=myEmpId(),u=myUser(),extra=(u&&u.evalView)||[];
   return evAdm()?Object.keys(S.m):Object.keys(S.m).filter(id=>id===me||(me&&S.m[id].lead===me)||(evLead()&&extra.includes(id)))}
@@ -8427,7 +8430,7 @@ function renderSettings(){
    評価管理のほかの画面に移るときは、全体の render() が endTest() を呼んで必ず元に戻す。 */
 let TEST=false,REAL=null;
 function startTest(){
-  if(TEST||!evAdm())return;flush();
+  if(TEST||!evTestOk())return;flush();
   const P=perOf(S.period)?S.period:'2026下期';
   REAL={emp:data.employees,ev:data.evaluations,base:data.evalBase,period:S.period};
   const E=(n,name,g,dept,pos)=>({id:'test-'+n,nameKanji:name,nameRoma:name,status:'在籍',evalTarget:true,grade:g,department:dept,position:pos,evalLead:'代表',empNo:'T0'+n,hireDate:'2023-04-01'});
@@ -8464,7 +8467,7 @@ function shell(){
     <b class="hy-title">評価管理${TEST?'（テスト用）':''}</b>
     ${S.page==='org'?'':`<label class="muted" for="hy-period">期</label><select class="sc" id="hy-period" ${TEST?'disabled':''}>${ps.map(p=>`<option ${p===S.period?'selected':''}>${esc(p)}</option>`).join('')}</select>
     ${adm&&!TEST?'<button class="btn" type="button" id="hy-newp">＋ 期を追加</button>':''}`}
-    ${adm&&!TEST?'<button class="btn" type="button" id="hy-test" title="見本の社員で、点の付け方やグラフをためします。何も保存しません">テスト用でためす</button>':''}
+    ${evTestOk()&&!TEST?'<button class="btn" type="button" id="hy-test" title="見本の社員で、点の付け方やグラフをためします。何も保存しません">テスト用でためす</button>':''}
     ${S.page==='settings'||S.page==='overview'||S.page==='org'?'':'<label class="muted" for="hy-viewer">表示</label><select class="sc" id="hy-viewer"></select>'}
     <span style="flex:1"></span><span class="muted" id="hy-saved"></span>
   </div>
