@@ -397,9 +397,10 @@ button.btn.ghost{background:#fff;color:var(--sub);border:1px solid var(--border)
 .hy .r-B{background:var(--accent-soft);color:var(--accent)}
 .hy .r-C{background:var(--warn-soft);color:var(--warn)}
 .hy .r-D{background:var(--bad-soft);color:var(--bad)}
-.hy .tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:12px 0 4px}
-.hy .tab{font:inherit;font-size:13px;padding:8px 14px;border:0;border-bottom:2px solid transparent;background:none;color:var(--sub);cursor:pointer;font-weight:700}
-.hy .tab[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+.hy .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 8px}
+.hy .tab{font:inherit;font-size:14px;padding:9px 18px;border:1.5px solid var(--accent);border-radius:999px;background:var(--panel);color:var(--accent);cursor:pointer;font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.hy .tab:hover{background:var(--accent-soft,#e6f4f5)}
+.hy .tab[aria-selected="true"]{background:var(--accent);color:#fff}
 .hy .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
 .hy .box{border:1px solid var(--line);border-radius:8px;padding:12px 14px;min-width:0}
 .hy .box-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
@@ -1776,7 +1777,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261204.99';
+const APP_VER = 'ver.20261204.100';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -7339,19 +7340,25 @@ const showv=x=>x===NA?'対象外':x;
 const EXTRA={'3':['チーム管理','育成'],'4M':['チーム管理','育成','複数チーム管理、判断と評価'],'4S':['分野の責任'],'5':['方針と全体']};
 const RATIO={'5':.8,'4M':.7,'4S':.7,'3':.6,'2':.5,'1':.3,'L':.5,'P':0};
 const gl=m=>m.grade==='L'?'現地スタッフ':m.grade==='P'?'アルバイト':'等級'+m.grade;
-const STD={newJob:.20,oldJob:.40,newDec:.30,oldDec:.35,decided:6};
+const STD={newJob:.20,oldJob:.40,newDec:.30,oldDec:.35,dec:.33,decided:6};
 /* ---------- 評価の基準（全体管理が「① 評価制度の概要」の「基準を変える」で変えられる） ----------
    保存先は org_chart の id='eval_rules' の doc.rules。入っていない値は DEF_RULES（下の決まり）を使う。
    RATIO・MUST・TH・PEN・GCAP などの中身は applyRules() が入れ替える（計算はこれらを読むだけ） */
 const TH={S:4.5,A:3.7,B:2.8,C:2.0};                       /* ランクの線（この点以上） */
-const PEN={'2':{lim:3,cap:''},'1':{lim:2,cap:'B'}};        /* 必須項目の点ごと：行動点の上限・ランクの上限 */
+const PEN={'2':{lim:3,cap:'B'},'1':{lim:2,cap:'C'}};        /* 対策A：必須項目が2点＝上限B、1点＝上限C */        /* 必須項目の点ごと：行動点の上限・ランクの上限 */
 const GCAP={one:'A',two:'B'};                              /* 分類の平均が会社基準より低い分類が1つ／2つ以上のときのランクの上限 */
 /* 赤点率：赤点（管理者の評価が基準点数より低い項目）の重さ÷評価した項目数。重さ＝足りない点数（必須は w 倍）。
    赤点率が 0%を超えて t1%未満＝c0、t1〜t2%＝c1、t2%以上＝c2 がランクの上限 */
 const RED={w:2,t1:5,t2:15,c0:'A',c1:'B',c2:'C'};
-let BMODE='group',DEFMIN=3,IMIN={},DIG=1;
+/* 成果の点の付け方（対策E・G・H・J。決まりの値は前の形。「成果の数え方」の基準を変えるで選ぶ）
+   bt＝目標と比べる区切り（5点,4点,3点,2点の下限。割合）、bs＝全社の標準と比べる区切り、w＝動いた数・確率・決まった数の配分（%）、
+   small＝分母5未満（'3'＝3点／'skip'＝計算から外す）、notgt＝目標なし（'3'＝3点／'skip'＝外して成果点を出さない）、merge＝決定の獲得率を新規＋既存で1本にする */
+const SK={bt:[1.2,1.0,.8,.5],bs:[1.5,1.2,.8,.5],w:[40,30,30],small:'3',notgt:'3',merge:false};
+/* 管理者メモ（対策D）：pts の点を付けるときは、内容を min 文字以上書く。必須項目に2点以下を付けるときは日付も */
+const MEMO={pts:[1,2,5],min:10};
+let BMODE='group',DEFMIN=3,IMIN={},DIG=2;                  /* 対策B：総合点は小数2けた */
 let DEF_DESC=null,DEF2=null;                              /* DEF2：半期の流れ・成果の標準・仕事の割合の目安・記録のこと・点の意味の、最初の形 */                                         /* 項目ごとの点数の基準（説明と5点〜1点の姿）の、最初の形。DESC を書き換える前に1回だけ写す */                  /* 行動点の出し方・項目の最低点（標準と項目ごと）・総合点の小数の桁 */
-const DEF_RULES=JSON.parse(JSON.stringify({ratio:RATIO,th:TH,must:MUST,pen:PEN,gcap:GCAP,red:RED,bmode:'group',defMin:3,imin:{},dig:1}));
+const DEF_RULES=JSON.parse(JSON.stringify({ratio:RATIO,th:TH,must:MUST,pen:PEN,gcap:GCAP,red:RED,bmode:'group',defMin:3,imin:{},dig:2,sk:SK,memo:MEMO}));
 function applyRules(){
   const r=Object.assign({},DEF_RULES,data.evalRules||{}),d=DEF_RULES;
   Object.keys(d.ratio).forEach(g=>RATIO[g]=r.ratio&&r.ratio[g]!=null?+r.ratio[g]:d.ratio[g]);
@@ -7360,7 +7367,8 @@ function applyRules(){
   ['1','2'].forEach(x=>{const v=(r.pen||{})[x]||d.pen[x];PEN[x]={lim:v.lim==null||v.lim===''?null:+v.lim,cap:v.cap||''}});
   GCAP.one=(r.gcap||d.gcap).one||'';GCAP.two=(r.gcap||d.gcap).two||'';
   Object.assign(RED,d.red,r.red||{});['w','t1','t2'].forEach(x=>RED[x]=+RED[x]);
-  BMODE=r.bmode==='item'?'item':'group';DEFMIN=+r.defMin||3;IMIN=Object.assign({},r.imin||{});DIG=+r.dig===2?2:1;
+  BMODE=r.bmode==='item'?'item':'group';DEFMIN=+r.defMin||3;IMIN=Object.assign({},r.imin||{});DIG=+r.dig===1?1:2;
+  Object.assign(SK,JSON.parse(JSON.stringify(d.sk)),r.sk||{});Object.assign(MEMO,JSON.parse(JSON.stringify(d.memo)),r.memo||{});
   /* 項目ごとの点数の基準：変えた項目だけ r.desc に入っている */
   if(!DEF_DESC)DEF_DESC=JSON.parse(JSON.stringify(DESC));
   if(!DEF2)DEF2=JSON.parse(JSON.stringify({flow:FLOW.map(f=>({t:f.t,d:f.d,admin:f.admin,self:f.self})),std:STD,mix:SEIKA_MIX,rec:REC,pts:PTS}));
@@ -7383,6 +7391,9 @@ const thText=()=>`S ${TH.S.toFixed(2).replace(/0$/,'')}以上／A ${TH.A.toFixed
 const penText=x=>{const p=PEN[x];const a=[];if(p.lim!=null)a.push('行動点の上限 '+p.lim.toFixed(1));if(p.cap)a.push('総合ランクの上限 '+p.cap);return a.length?a.join('、'):'上限なし'};
 const minText=()=>`項目の最低点は${DEFMIN}点${Object.keys(IMIN).length?'（項目ごとに決めたものはその点）':''}。これより低い点の項目がある分類は、会社基準を下回ったとみなします`;
 const RATE_LABEL={newJob:'求人の獲得率（新規企業）',oldJob:'求人の獲得率（既存企業）',newDec:'決定の獲得率（新規企業）',oldDec:'決定の獲得率（既存企業）'};
+/* 点にする率：決定の獲得率を1本にするときは newDec・oldDec のかわりに dec（新規＋既存） */
+const bandText=b=>{const q=x=>Math.round(x*100);return `${q(b[0])}%以上＝5／${q(b[1])}%〜＝4／${q(b[2])}%〜＝3／${q(b[3])}%〜＝2／${q(b[3])}%未満＝1`};
+const rateKeys=()=>SK.merge?['newJob','oldJob','dec']:['newJob','oldJob','newDec','oldDec'];
 /* [説明, 5点, 4点, 3点, 2点, 1点] */
 const DESC={
  '報連相・引継ぎ':['決まったこと・問題・進み具合を、必要な人に早めに伝える。できない仕事は早めに報告し、引継ぎや振り分けをする',
@@ -7608,8 +7619,8 @@ function mk(name,grade,dept,title,lead,mix,kind){
     mix:{tanto:mix[0],eigyo:mix[1],kanri:mix[2]},companies:0,workers:0,moved:{a:0,t:0},
     rates:{newJob:[0,0],oldJob:[0,0],newDec:[0,0],oldDec:[0,0]},decided:0,kaizen:0,
     self:sc([],grade),boss:sc([],grade),peer:{},peerBy:'',loc:newLoc(),
-    cap:false,fb:'',ceo:'',ep:{},memo:{},memoPub:{},gyomu:null,kmin:{}}}
-const SHEET_KEYS=['submitted','published','seikaIn','mix','companies','workers','moved','rates','decided','kaizen','self','boss','peer','peerBy','loc','cap','fb','ceo','ep','memo','memoPub','gyomu','kmin'];
+    cap:false,fb:'',ceo:'',ep:{},memo:{},memoPub:{},gyomu:null,kmin:{},mf:{}}}
+const SHEET_KEYS=['submitted','published','seikaIn','mix','companies','workers','moved','rates','decided','kaizen','self','boss','peer','peerBy','loc','cap','fb','ceo','ep','memo','memoPub','gyomu','kmin','mf'];
 
 /* 業務管理システムの数字を読む。数え方は業務管理のデータベースの eval_stats 関数1か所にまとめてある（マイページ「8. 評価制度」と同じ数字）。
    人は従業員のメールアドレスで結びつける。評価の結果は業務管理には書かない（業務管理はログインなしで読めるため） */
@@ -7768,26 +7779,30 @@ function bindFlow(mode){
 
 /* ---------- 点の計算 ---------- */
 const band=(x,c)=>{for(let i=0;i<c.length;i++)if(x>=c[i])return 5-i;return 1};
-const f1=x=>(Math.round(x*10)/10).toFixed(1);
+const f1=x=>x==null||isNaN(x)?'—':(Math.round(x*10)/10).toFixed(1);
 const fx=x=>x==null?'—':f1(x);
 const pct=x=>(x*100).toFixed(0)+'%';
 function tantoP(m){const q=m.companies/20+m.workers/100;return{q,p:band(q,[2.4,1.8,1.2,.6])}}
-function movedP(m){if(!m.moved.t)return{p:3,note:'目標なし→3点'};const r=m.moved.a/m.moved.t;return{r,p:band(r,[1.2,1.0,.8,.5])}}
-function rateP(k,m){const[n,d]=m.rates[k];if(d<5)return{p:3,note:'分母5未満→3点',n,d};const r=n/d;return{r,vs:r/STD[k],p:band(r/STD[k],[1.5,1.2,.8,.5]),n,d}}
-function ratesAvg(m){const ks=Object.keys(RATE_LABEL);return ks.reduce((s,k)=>s+rateP(k,m).p,0)/ks.length}
-function decidedP(m){return{p:band(m.decided/STD.decided,[1.5,1.2,.8,.5])}}
-function eigyoP(m){return .4*movedP(m).p+.3*ratesAvg(m)+.3*decidedP(m).p}
+function movedP(m){if(!m.moved.t)return SK.notgt==='skip'?{p:null,note:'目標なし→計算から外す（目標を入れてください）'}:{p:3,note:'目標なし→3点'};const r=m.moved.a/m.moved.t;return{r,p:band(r,SK.bt)}}
+function rateP(k,m){const[n,d]=k==='dec'?[m.rates.newDec[0]+m.rates.oldDec[0],m.rates.newDec[1]+m.rates.oldDec[1]]:m.rates[k];
+  if(d<5)return SK.small==='skip'?{p:null,note:'分母5未満→計算から外す',n,d}:{p:3,note:'分母5未満→3点',n,d};const r=n/d;return{r,vs:r/STD[k],p:band(r/STD[k],SK.bs),n,d}}
+function ratesAvg(m){const v=rateKeys().map(k=>rateP(k,m).p).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null}
+function decidedP(m){return{p:band(m.decided/STD.decided,SK.bs)}}
+/* 営業点：動いた数・確率・決まった数を SK.w で合わせる。外したもの（null）は配分を残りで振り直す */
+function eigyoP(m){const g=[movedP(m).p,ratesAvg(m),decidedP(m).p];let ws=0,ss=0;g.forEach((x,i)=>{if(x!=null){ws+=SK.w[i];ss+=x*SK.w[i]}});
+  if(SK.notgt==='skip'&&!m.moved.t)return null;return ws?ss/ws:null}
 function kanriP(m){return m.kaizen>=4?5:m.kaizen+1}
-const B1=[1.2,1,.8,.5],B2=[1.5,1.2,.8,.5];
+/* 現地スタッフも同じ区切り（SK.bt・SK.bs）と配分（SK.w）を使う */
 function locCalc(m){const L=m.loc;
-  const mv=[L.list,L.hakkutsu,L.mainv].map(([a,t])=>t?band(a/t,B1):null);
-  const pr=['own','all'].map(k=>{const[n,d,st]=L.prop[k];if(d<5)return 3;return st?band(n/d/(st/100),B2):null});
-  const dc=Object.keys(LOC_DEC).map(k=>{const[n,st]=L.dec[k];return st?band(n/st,B2):null});
+  const mv=[L.list,L.hakkutsu,L.mainv].map(([a,t])=>t?band(a/t,SK.bt):null);
+  const pr=['own','all'].map(k=>{const[n,d,st]=L.prop[k];if(d<5)return SK.small==='skip'?null:3;return st?band(n/d/(st/100),SK.bs):null});
+  const dc=Object.keys(LOC_DEC).map(k=>{const[n,st]=L.dec[k];return st?band(n/st,SK.bs):null});
   const av=a=>{const v=a.filter(x=>x!=null);return v.length?v.reduce((x,y)=>x+y,0)/v.length:null};
-  const g=[av(mv),av(pr),av(dc)],w=[.4,.3,.3];let ws=0,ss=0;g.forEach((x,i)=>{if(x!=null){ws+=w[i];ss+=x*w[i]}});
+  const g=[av(mv),av(pr),av(dc)],w=SK.w.map(x=>x/100);let ws=0,ss=0;g.forEach((x,i)=>{if(x!=null){ws+=w[i];ss+=x*w[i]}});
   return{mv,pr,dc,g,total:ws?ss/ws:null}}
 function seika(m){if(!m.seikaIn)return null;if(m.kind==='local')return locCalc(m).total;
-  return(tantoP(m).p*m.mix.tanto+eigyoP(m)*m.mix.eigyo+kanriP(m)*m.mix.kanri)/100}
+  const ep=eigyoP(m);if(ep==null&&m.mix.eigyo)return null;
+  return(tantoP(m).p*m.mix.tanto+(ep||0)*m.mix.eigyo+kanriP(m)*m.mix.kanri)/100}
 function avg(o){const v=Object.values(o).filter(x=>x!=null&&x!=='');return v.length?{a:v.reduce((s,x)=>s+ +x,0)/v.length,n:v.length,miss:Object.keys(o).length-v.length}:{a:null,n:0,miss:Object.keys(o).length}}
 function groupsOf(grade){const gs=BEHAVIOR.map(g=>({l:g.g,items:g.items})),ex=EXTRA[grade]||[];if(ex.length)gs.push({l:'等級で増える項目',items:ex});return gs}
 /* 行動の平均：分類ごとに平均してから、分類の平均を合わせる（項目の多い分類が重くならないように）。対象外は外す */
@@ -7802,6 +7817,11 @@ function koudou(m){const k=bavg(m,m.boss),low=MUST.map(i=>[i,numv(m.boss[i])]).f
     k.why=low.map(x=>x[0]+'：'+x[1]+'点').join('、');if(k.a!=null&&k.lim!=null&&k.a>k.lim)k.a=k.lim}
   return k}
 /* 必須項目に付けると上限がかかる点か（メモを先に書いてもらう） */
+/* 対策D：メモが足りないときの理由（足りていれば ''）。MEMO.pts の点＝内容を MEMO.min 文字以上。必須項目に上限がかかる点＝日付も */
+function memoWhy(m,it,v){const x=numv(v);if(x==null)return '';const t=String(m.memo[it]||'').trim(),f=(m.mf&&m.mf[it])||{},need=[];
+  if(MEMO.pts.includes(x)&&t.length<MEMO.min)need.push('内容を'+MEMO.min+'文字以上（いま'+t.length+'文字）');
+  if(penHit(it,v)&&!f.d)need.push('日付');
+  return need.length?'「'+it+'」に'+x+'点を付けるときは、先に管理者メモに '+need.join('と')+' を書いてください（何が良かったか・足りなかったかの事実）。':''}
 const penHit=(it,v)=>{const x=numv(v);return MUST.includes(it)&&x!=null&&!!PEN[String(x)]&&(PEN[String(x)].lim!=null||!!PEN[String(x)].cap)};
 /* 分類ごとに会社基準と比べる。low＝分類の平均が会社基準より低い。weak＝基準点数より低い項目（赤点。数え方は redOf） */
 function below(m,src){src=src||{};return groupsOf(m.grade).map(g=>{const v=g.items.map(i=>numv(src[i])).filter(x=>x!=null),a=v.length?v.reduce((x,y)=>x+y,0)/v.length:null,weak=g.items.filter(i=>isWeak(i,numv(src[i]),m)),b=baseOf(g.l);return{l:g.l,a,b,weak,low:a!=null&&a<b}})}
@@ -7968,6 +7988,7 @@ function seikaStdHTML(){
       <li><b>比べる相手（標準）</b>：確率と決まった数は、前の期の全社平均と比べます。2026下期は試しの期として、その期の全社平均を使います。いまの標準：求人の獲得率 新規${Math.round(STD.newJob*100)}%・既存${Math.round(STD.oldJob*100)}%／決定の獲得率 新規${Math.round(STD.newDec*100)}%・既存${Math.round(STD.oldDec*100)}%／決まった数 ${STD.decided}件。</li>
       <li><b>取り込みと手直し</b>：成果タブの「業務管理から取り込む」で、いま数えられる数字が入ります。それ以外は、業務管理の入力が整うまで管理者が入力します。手で直したときは、管理者メモに理由を書きます。</li></ul>
       <p class="note">いまの状態：<span class="pill p-ok">いま数えられる</span> 今の記録で数えられる　<span class="pill p-warn">入力を直せば数えられる</span> 欄はあるが空欄が多い　<span class="pill p-bad">記録する場所を作る</span> 業務管理に欄を足す</p></div>
+    <div class="formula" style="white-space:normal;margin:12px 0 0">いまの点の付け方：動いた数は目標に対して ${bandText(SK.bt)}。確率と決まった数は全社の標準に対して ${bandText(SK.bs)}。営業点の配分は 動いた数${SK.w[0]}%・確率${SK.w[1]}%・決まった数${SK.w[2]}%。分母5未満は${SK.small==='skip'?'計算から外す':'3点'}、目標なしは${SK.notgt==='skip'?'成果点を出さない':'3点'}、決定の獲得率は${SK.merge?'新規＋既存を1本':'新規と既存を別々'}。（下の説明の数字は前の形です）</div>
     ${SEIKA_STD.map(g=>`<h3 style="font-size:14.5px;color:var(--fg);margin-top:20px">${g.h}</h3><p class="note" style="margin-top:0">${g.d}</p><div class="formula" style="white-space:normal;margin:8px 0">${g.f}</div>${tbl(g)}`).join('')}
     <h3 style="font-size:14.5px;color:var(--fg);margin-top:20px">アルバイト</h3><p class="note" style="margin-top:0">成果の数字はありません。行動だけで評価します。</p>
   </section>
@@ -7984,6 +8005,30 @@ function seikaStdHTML(){
     </section>
   </div>`}
 
+/* ---------- チームの意見への対策（2026-12 テストページの意見）。いまの設定を見て「対応済み／選べる／準備中」を出す ---------- */
+function teamHTML(){
+  const ok=t=>`<span class="pill p-ok">${t||'対応済み'}</span>`,sel=on=>on?ok('対応済み（設定で採用）'):'<span class="pill p-acc">設定で選べる（いまは前の形）</span>',wip='<span class="pill p-warn">準備中・代表の判断待ち</span>';
+  const teamBt=JSON.stringify(SK.bt)===JSON.stringify([1.5,1.2,1.0,.7]);
+  const R=[
+   ['A','必須項目に2点がいくつあっても、成果が高いとAが取れる','必須項目が2点＝ランクの上限'+(PEN['2'].cap||'なし')+'、1点＝上限'+(PEN['1'].cap||'なし')+'。赤点（基準点数より低い項目）は1項目ずつ数え、赤点率が高いほどランクの上限が下がる（必須は重さ×'+RED.w+'）',ok(),'rank'],
+   ['B','4.48が「4.5 A」と出て、説明がつかない','総合点を小数'+DIG+'けたで表示',DIG===2?ok():sel(false),'sougou'],
+   ['C','13/10や、募集10人に決定85件が入る','分子が分母より大きい数、募集人数の合計より多い決まった数は、保存しない',ok(),''],
+   ['D','メモが「1」の一文字でも通る。高い点にも根拠を','管理者メモを「日付・回数・内容」に分け、'+MEMO.pts.join('・')+'点は内容'+MEMO.min+'文字以上が必要。必須項目の2点・1点は日付も必要',ok(),'items'],
+   ['E','目標達成を3点にそろえる','動いた数の点の区切り（いま：'+bandText(SK.bt)+'）',sel(teamBt),'seika'],
+   ['F','全社平均ではなく、期初の目標と比べる','個人ごとの目標（決まった数など）を入れる欄と、代表の承認が要る',wip,''],
+   ['G','目標がないのに3点になる','目標がなければ成果点を出さない',sel(SK.notgt==='skip'),'seika'],
+   ['H','配分が動いた数に寄りすぎ','営業点の配分（いま：動いた数'+SK.w[0]+'・確率'+SK.w[1]+'・決まった数'+SK.w[2]+'）',sel(SK.w[0]!==40),'seika'],
+   ['I','求人の獲得は、率ではなく数で見る','個人ごとの目標の欄が要る（Fと一緒に作る）',wip,''],
+   ['J','決定率は新規と既存を1本に。分母5未満は3点にしない','1本にする：'+(SK.merge?'する':'しない')+'／分母5未満：'+(SK.small==='skip'?'計算から外す':'3点'),sel(SK.merge&&SK.small==='skip'),'seika'],
+   ['K','決まった数に、案件区分ごとの重みを付ける','区分ごとの係数は代表が売上の単価から決める。業務管理の区分の記録も要る',wip,'']];
+  const done=R.filter(r=>r[3].indexOf('p-ok')>=0).length;
+  return `<div class="box" style="margin:10px 0 14px;border-left:4px solid var(--ok)">
+    <div class="box-h"><b>チームの意見への対策（テストページの意見・2026年12月）</b><span class="pill p-ok">${done} / ${R.length} 対応済み</span></div>
+    <div class="tw" style="margin-top:8px"><table><thead><tr><th></th><th>意見</th><th>対策</th><th>状態</th><th></th></tr></thead><tbody>
+    ${R.map(r=>`<tr><td><b>${r[0]}</b></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${r[3]}</td><td>${r[4]&&evAdm()?`<button class="btn small ghost" type="button" data-rsec="${r[4]}">設定を見る</button>`:''}</td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="note">「設定で選べる」は、前の形のまま残してあります。各見出しの「基準を変える」（成果の数え方の「チーム案を入れる」）で採用できます。テスト用で試してから、本番で保存してください。</p></div>`}
+
 /* ---------- 評価制度の概要 ---------- */
 function renderOverview(){
   const gname={'5':'等級5','4M':'等級4M','4S':'等級4S','3':'等級3','2':'等級2','1':'等級1','L':'現地スタッフ','P':'アルバイト'};
@@ -7993,6 +8038,7 @@ function renderOverview(){
     <h1>評価制度の概要</h1>
     <div class="addrow" style="margin:4px 0 8px"><button class="btn small ghost" type="button" id="ov-openall">全部ひらく</button><button class="btn small ghost" type="button" id="ov-closeall">全部たたむ</button><span class="muted">見出しをクリックすると、畳んだり開いたりできます。</span></div>
     <p class="note">評価は年2回です。<b>前半＝上期（1月〜6月）</b>、<b>後半＝下期（7月〜12月）</b>。期の名前は「2026上期」「2026下期」のように書きます。</p>
+    ${teamHTML()}
     <h2>半期の流れ</h2>
     ${flowHTML(V().role==='self'?'self':'admin')}
   </section>
@@ -8057,9 +8103,9 @@ function foldHeads(heads,store,num){
 /* ---------- 基準を変える（見出しごと。全体管理。テスト用では保存せず、テストを終わると元に戻る） ----------
    見出しの「基準を変える」で、その見出しの中に編集の枠が出る。保存するのはその見出しの分だけ（RSEC の f）。 */
 let rlSec='',rulesDirty=false,rlItem='';
-const RSEC={flow:{h:'半期の流れ',f:['flow'],calc:false},sougou:{h:'総合点の出し方',f:['ratio','dig','bmode'],calc:true},seika:{h:'成果の数え方',f:['std'],calc:true},
+const RSEC={flow:{h:'半期の流れ',f:['flow'],calc:false},sougou:{h:'総合点の出し方',f:['ratio','dig','bmode'],calc:true},seika:{h:'成果の数え方',f:['std','sk'],calc:true},
   mix:{h:'仕事の割合',f:['mix'],calc:false},rec:{h:'記録を付けるとき',f:['rec'],calc:false},pts:{h:'点の意味',f:['pts'],calc:false},
-  rank:{h:'ランク',f:['th','gcap','red'],calc:true},base:{h:'会社基準の最低限',f:['defMin'],calc:true},items:{h:'行動の項目',f:['must','pen','desc','imin'],calc:true}};
+  rank:{h:'ランク',f:['th','gcap','red'],calc:true},base:{h:'会社基準の最低限',f:['defMin'],calc:true},items:{h:'行動の項目',f:['must','pen','desc','imin','memo'],calc:true}};
 const secOf=t=>Object.keys(RSEC).find(k=>String(t||'').indexOf(RSEC[k].h)>=0)||'';
 function openSec(k,item){
   if(rulesDirty&&rlSec&&rlSec!==k&&!confirm('保存していない変更があります。ほかの見出しを開くと消えます。よろしいですか？'))return;
@@ -8088,10 +8134,18 @@ function rulesSecHTML(k){
       <label class="muted" for="rl-bmode">行動点の出し方</label><select class="sc" id="rl-bmode"><option value="group" ${BMODE==='group'?'selected':''}>分類ごとに平均してから合わせる（いまの形）</option><option value="item" ${BMODE==='item'?'selected':''}>全部の項目をそのまま平均する</option></select></div>
     <p class="note">必須項目と、その点での上限は「行動の項目」の「基準を変える」で変えます。</p>`;
   } else if(k==='seika'){
-    body=`${h3('比べる相手（全社の標準）')}<div class="tw"><table><thead><tr><th>数字</th><th class="n">標準</th></tr></thead><tbody>
-    ${Object.keys(RATE_LABEL).map(x=>`<tr><td>${esc(RATE_LABEL[x])}</td><td class="n"><input type="number" class="sc" style="width:80px" min="1" max="100" step="1" id="rl-std-${x}" value="${Math.round(STD[x]*100)}"> %</td></tr>`).join('')}
-    <tr><td>決まった数（1人あたり、半期）</td><td class="n"><input type="number" class="sc" style="width:80px" min="1" step="1" id="rl-std-decided" value="${STD.decided}"> 件</td></tr></tbody></table></div>
-    <p class="note">確率と決まった数の点は、この標準に対して 150％以上＝5／120％以上＝4／80％以上＝3／50％以上＝2／それ未満＝1 です。</p>`;
+    const bIn=(id,arr)=>[5,4,3,2].map((pt,x)=>`<label class="muted" for="${id}-${x}">${pt}点</label><input type="number" class="sc" style="width:70px" min="1" max="500" step="5" id="${id}-${x}" value="${Math.round(arr[x]*100)}">%以上`).join(' ');
+    body=`<div class="addrow" style="margin-top:8px"><button class="btn small" type="button" id="rl-sk-team">チーム案を入れる</button><button class="btn small ghost" type="button" id="rl-sk-old">前の形を入れる</button><span class="muted">押すと下の欄に入ります。保存するまで変わりません。</span></div>
+    ${h3('点の区切り：目標と比べる（動いた数）　対策E')}<div class="addrow">${bIn('rl-bt',SK.bt)}</div><p class="note" style="margin-top:0">前の形は 100%で4点。チーム案は「目標達成＝3点」（150%＝5・120%＝4・100%＝3・70%＝2）。</p>
+    ${h3('点の区切り：全社の標準と比べる（確率・決まった数）')}<div class="addrow">${bIn('rl-bs',SK.bs)}</div>
+    ${h3('営業点の配分　対策H')}<div class="addrow">${['動いた数','確率','決まった数'].map((l,x)=>`<label class="muted" for="rl-w-${x}">${l}</label><input type="number" class="sc" style="width:70px" min="0" max="100" step="5" id="rl-w-${x}" value="${SK.w[x]}">%`).join(' ')}<span class="muted">合計100%（現地スタッフも同じ配分）</span></div>
+    ${h3('数が少ないとき・目標がないとき　対策G・J')}
+    <div class="addrow"><label class="muted" for="rl-small">率の分母が5未満</label><select class="sc" id="rl-small"><option value="3" ${SK.small==='3'?'selected':''}>3点にする（前の形）</option><option value="skip" ${SK.small==='skip'?'selected':''}>計算から外し、配分を振り直す</option></select></div>
+    <div class="addrow"><label class="muted" for="rl-notgt">動いた数の目標がない</label><select class="sc" id="rl-notgt"><option value="3" ${SK.notgt==='3'?'selected':''}>3点にする（前の形）</option><option value="skip" ${SK.notgt==='skip'?'selected':''}>成果点を出さない（目標を入れるまで確定できない）</option></select></div>
+    <div class="addrow"><label class="muted" for="rl-merge">決定の獲得率</label><select class="sc" id="rl-merge"><option value="0" ${!SK.merge?'selected':''}>新規と既存を別々に見る（前の形）</option><option value="1" ${SK.merge?'selected':''}>新規＋既存を1本にする</option></select></div>
+    ${h3('比べる相手（全社の標準）')}<div class="tw"><table><thead><tr><th>数字</th><th class="n">標準</th></tr></thead><tbody>
+    ${Object.keys(RATE_LABEL).concat(['dec']).map(x=>`<tr><td>${x==='dec'?'決定の獲得率（新規＋既存を1本にするとき）':esc(RATE_LABEL[x])}</td><td class="n"><input type="number" class="sc" style="width:80px" min="1" max="100" step="1" id="rl-std-${x}" value="${Math.round(STD[x]*100)}"> %</td></tr>`).join('')}
+    <tr><td>決まった数（1人あたり、半期）</td><td class="n"><input type="number" class="sc" style="width:80px" min="1" step="1" id="rl-std-decided" value="${STD.decided}"> 件</td></tr></tbody></table></div>`;
   } else if(k==='mix'){
     const rows=SEIKA_MIX.concat([['',0,0,0],['',0,0,0]]);
     body=`<p class="note" style="margin-top:8px">名前を空にした行は消えます。下の空の2行に書くと、行が増えます。担当・営業・管理の合計は100%にしてください。</p>
@@ -8131,9 +8185,12 @@ function rulesSecHTML(k){
     <div class="tw"><table><thead><tr><th>項目</th><th class="n">基準点数</th><th class="n">必須</th></tr></thead><tbody>
       ${allItems.map(g=>`<tr><th colspan="3">${esc(g.l)}</th></tr>`+g.items.map(row).join('')).join('')}
     </tbody></table></div>
-    ${h3('必須項目に付いた点での上限')}<div class="tw"><table><thead><tr><th>必須項目の点</th><th>行動点の上限</th><th>総合ランクの上限</th></tr></thead><tbody>
+    ${h3('必須項目に付いた点での上限　対策A')}<div class="tw"><table><thead><tr><th>必須項目の点</th><th>行動点の上限</th><th>総合ランクの上限</th></tr></thead><tbody>
       ${['2','1'].map(x=>`<tr><td>1つでも ${x}点</td><td>${limSel('rl-pl-'+x,PEN[x].lim)}</td><td>${capSel('rl-pc-'+x,PEN[x].cap)}</td></tr>`).join('')}
-    </tbody></table></div>`;
+    </tbody></table></div>
+    ${h3('管理者メモが必要な点　対策D')}<div class="addrow">${[1,2,3,4,5].map(x=>`<label class="chk" style="display:inline-flex"><input type="checkbox" class="rl-mpt" value="${x}" ${MEMO.pts.includes(x)?'checked':''}><span>${x}点</span></label>`).join('')}
+      <label class="muted" for="rl-mmin">内容の文字数</label><input type="number" class="sc" style="width:70px" min="1" max="200" id="rl-mmin" value="${MEMO.min}">文字以上</div>
+    <p class="note" style="margin-top:0">チェックした点を付けるときは、管理者メモの「内容」を書かないと点を付けられません。必須項目に上限がかかる点（2点・1点）は、日付も必要です。</p>`;
   }
   const btn=`<button class="btn rl-save" type="button">${TEST?'この基準でためす（保存しません）':'保存'}</button>`;
   return `<div class="box" id="rl-box" data-sec="${k}" style="margin:6px 0 14px;border:2px solid var(--accent)">
@@ -8150,8 +8207,13 @@ function readSec(k){
   if(k==='flow'){const f=FLOW.map(x=>({t:x.t,d:x.d,admin:x.admin,self:x.self}));box.querySelectorAll('.rl-flow').forEach(e=>f[+e.dataset.i][e.dataset.f]=e.value.trim());
     if(f.some(x=>!x.t))return{err:'段階の名前を空にはできません'};return{flow:f}}
   if(k==='sougou'){const ratio={};GORDER.forEach(g=>{ratio[g]=g==='P'?0:Math.max(0,Math.min(100,+v('rl-r-'+g)||0))/100});return{ratio,dig:+v('rl-dig')===2?2:1,bmode:v('rl-bmode')==='item'?'item':'group'}}
-  if(k==='seika'){const std={};Object.keys(RATE_LABEL).forEach(x=>std[x]=(+v('rl-std-'+x)||0)/100);std.decided=+v('rl-std-decided')||0;
-    if(Object.values(std).some(x=>!(x>0)))return{err:'標準は0より大きい数にしてください'};return{std}}
+  if(k==='seika'){const std={};Object.keys(RATE_LABEL).concat(['dec']).forEach(x=>std[x]=(+v('rl-std-'+x)||0)/100);std.decided=+v('rl-std-decided')||0;
+    if(Object.values(std).some(x=>!(x>0)))return{err:'標準は0より大きい数にしてください'};
+    const bt=[0,1,2,3].map(x=>(+v('rl-bt-'+x)||0)/100),bs=[0,1,2,3].map(x=>(+v('rl-bs-'+x)||0)/100),w=[0,1,2].map(x=>+v('rl-w-'+x)||0);
+    const dec=a=>a[0]>a[1]&&a[1]>a[2]&&a[2]>a[3]&&a[3]>0;
+    if(!dec(bt)||!dec(bs))return{err:'点の区切りは 5点 ＞ 4点 ＞ 3点 ＞ 2点 ＞ 0 の順にしてください'};
+    if(w[0]+w[1]+w[2]!==100)return{err:'営業点の配分の合計を100%にしてください（いま'+(w[0]+w[1]+w[2])+'%）'};
+    return{std,sk:{bt,bs,w,small:v('rl-small')==='skip'?'skip':'3',notgt:v('rl-notgt')==='skip'?'skip':'3',merge:v('rl-merge')==='1'}}}
   if(k==='mix'){const mix=[...box.querySelectorAll('.rl-mix')].map(tr=>{const c=[...tr.querySelectorAll('[data-c]')].map(e=>e.value);return[c[0].trim(),+c[1]||0,+c[2]||0,+c[3]||0]}).filter(r=>r[0]);
     const bad=mix.find(r=>r[1]+r[2]+r[3]!==100);if(bad)return{err:'「'+bad[0]+'」の合計が'+(bad[1]+bad[2]+bad[3])+'%です。100%にしてください'};return{mix}}
   if(k==='rec')return{rec:v('rl-rec').split(/\n/).map(x=>x.trim()).filter(Boolean)};
@@ -8167,7 +8229,8 @@ function readSec(k){
     const dw={};box.querySelectorAll('.rl-desc').forEach(e=>{const i=e.dataset.item;(dw[i]=dw[i]||['','','','','',''])[+e.dataset.j]=e.value.trim()});
     const desc={};Object.keys(dw).forEach(i=>{const d=(DEF_DESC||{})[i];if(d?JSON.stringify(dw[i])!==JSON.stringify(d):dw[i].some(x=>x))desc[i]=dw[i]});
     const imin={};box.querySelectorAll('select[data-item]').forEach(e=>{if(e.value!=='')imin[e.dataset.item]=+e.value});
-    return{must,pen,desc,imin}}
+    const mpts=[...box.querySelectorAll('.rl-mpt:checked')].map(c=>+c.value);
+    return{must,pen,desc,imin,memo:{pts:mpts,min:Math.max(1,+v('rl-mmin')||10)}}}
   return{}}
 /* part＝その見出しの新しい値。null なら、その見出しの分を決まりの値に戻す */
 async function saveSec(k,part){
@@ -8186,6 +8249,10 @@ function bindRules(){
   box.querySelectorAll('.rl-close').forEach(c=>c.addEventListener('click',()=>{if(rulesDirty&&!confirm('保存していない変更があります。閉じると消えます。よろしいですか？'))return;rulesDirty=false;rlSec='';render()}));
   const mark=()=>{rulesDirty=true;box.querySelectorAll('.rl-dirty').forEach(x=>{x.textContent='保存していない変更があります';x.style.color='var(--bad)'})};
   box.addEventListener('input',mark);box.addEventListener('change',mark);
+  const fillSk=o=>{['bt','bs'].forEach(k=>o[k].forEach((x,i)=>{const e=box.querySelector('#rl-'+k+'-'+i);if(e)e.value=Math.round(x*100)}));o.w.forEach((x,i)=>{const e=box.querySelector('#rl-w-'+i);if(e)e.value=x});
+    [['rl-small',o.small],['rl-notgt',o.notgt],['rl-merge',o.merge?'1':'0']].forEach(([id,x])=>{const e=box.querySelector('#'+id);if(e)e.value=x});mark()};
+  const tm=box.querySelector('#rl-sk-team');if(tm)tm.addEventListener('click',()=>fillSk({bt:[1.5,1.2,1.0,.7],bs:[1.5,1.2,1.0,.7],w:[15,35,50],small:'skip',notgt:'skip',merge:true}));
+  const ol=box.querySelector('#rl-sk-old');if(ol)ol.addEventListener('click',()=>fillSk(DEF_RULES.sk));
   ['t1','t2'].forEach(x=>{const e=box.querySelector('#rl-'+x),o=box.querySelector('#rl-'+x+'v');if(e&&o)e.addEventListener('input',()=>o.textContent=e.value)});
   GORDER.forEach(g=>{const e=box.querySelector('#rl-r-'+g),o=box.querySelector('#rl-k-'+g);if(e&&o)e.addEventListener('input',()=>{o.textContent=100-Math.max(0,Math.min(100,+e.value||0))})});
   box.querySelectorAll('.rl-dreset').forEach(b=>b.addEventListener('click',()=>{const d=(DEF_DESC||{})[b.dataset.item];if(!d)return;box.querySelectorAll('.rl-desc').forEach(e=>{if(e.dataset.item===b.dataset.item)e.value=d[+e.dataset.j]||''});mark()}));
@@ -8278,7 +8345,7 @@ function renderDetail(){
   if(S.tab==='legacy'&&!legacyOf(m.id).length)S.tab='graph';
   el.innerHTML=`<div class="head"><div><h2 style="margin:0">${esc(m.name)}　<span class="muted">${gl(m)}／${esc(m.dept)}${m.title?'　'+esc(m.title):''}／評価：${leadName(m)}</span></h2></div>
     ${ed?'<span class="pill p-acc">編集できます</span>':'<span class="pill p-soft">閲覧のみ</span>'}</div>
-    <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button class="tab" role="tab" type="button" data-tab="${k}" aria-selected="${S.tab===k}">${l}</button>`).join('')}</div>
+    <div class="tabs" role="tablist">${tabs.map(([k,l],n)=>`<button class="tab" role="tab" type="button" data-tab="${k}" aria-selected="${S.tab===k}">${'①②③④⑤⑥'[n]} ${l}</button>`).join('')}</div>
     <div id="tabbody"></div>`;
   el.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{S.tab=b.dataset.tab;save();renderDetail()}));
   const body=el.querySelector('#tabbody');
@@ -8317,32 +8384,38 @@ function tabSeika(m,b,ed){
 
   <div class="box" style="margin-top:14px"><div class="box-h"><b>② 営業：動いた数・確率・決まった数の3つで見る</b>
     <span class="score">${E&&m.mix.eigyo?f1(eigyoP(m)):'—'}<small> 点${m.mix.eigyo?'':'（割合0%）'}</small></span></div>
-    <div class="formula" style="margin-top:8px">営業点 ＝ 動いた数 ${mv.p} × 40% ＋ 確率 ${f1(ratesAvg(m))} × 30% ＋ 決まった数 ${dc.p} × 30%</div>
+    <div class="formula" style="margin-top:8px">営業点 ＝ 動いた数 ${mv.p==null?'—':mv.p} × ${SK.w[0]}% ＋ 確率 ${f1(ratesAvg(m))} × ${SK.w[1]}% ＋ 決まった数 ${dc.p} × ${SK.w[2]}%${mv.p==null||ratesAvg(m)==null?'（外したものは配分を振り直し）':''}</div>
+    ${SK.notgt==='skip'&&!m.moved.t?'<div class="warnline">動いた数の目標が入っていないので、成果点を出せません。期初に目標を入れてください（対策G）。</div>':''}
     <div class="tw" style="margin-top:8px"><table><thead><tr><th>見るもの</th><th class="n">実績</th><th class="n">比べる数字</th><th class="n">比</th><th class="n">点</th></tr></thead><tbody>
-      <tr><td>動いた数（営業・連絡した企業数）</td><td class="n">${num('in-moved-a',m.moved.a,!ed)}</td><td class="n">目標 ${num('in-moved-t',m.moved.t,!ed)}</td><td class="n">${mv.r==null?'—':pct(mv.r)}</td><td class="n">${mv.p}</td></tr>
+      <tr><td>動いた数（営業・連絡した企業数）</td><td class="n">${num('in-moved-a',m.moved.a,!ed)}</td><td class="n">目標 ${num('in-moved-t',m.moved.t,!ed)}</td><td class="n">${mv.r==null?'<span class="muted">'+(mv.note||'—')+'</span>':pct(mv.r)}</td><td class="n">${mv.p==null?'—':mv.p}</td></tr>
       ${Object.keys(RATE_LABEL).map(k=>{const r=rateP(k,m);return `<tr><td>${RATE_LABEL[k]}</td>
         <td class="n">${num('rt-'+k+'-0',r.n,!ed)} / ${num('rt-'+k+'-1',r.d,!ed)}</td><td class="n">全社 ${pct(STD[k])}</td>
-        <td class="n">${r.vs==null?'<span class="muted">'+r.note+'</span>':pct(r.r)+'（'+pct(r.vs)+'）'}</td><td class="n">${r.p}</td></tr>`}).join('')}
-      <tr><td>確率の平均（4つ）</td><td></td><td></td><td></td><td class="n"><b>${f1(ratesAvg(m))}</b></td></tr>
+        <td class="n">${SK.merge&&(k==='newDec'||k==='oldDec')?'<span class="muted">下の1本で見る</span>':r.vs==null?'<span class="muted">'+r.note+'</span>':pct(r.r)+'（'+pct(r.vs)+'）'}</td><td class="n">${SK.merge&&(k==='newDec'||k==='oldDec')?'—':r.p==null?'—':r.p}</td></tr>`}).join('')}
+      ${SK.merge?(()=>{const r=rateP('dec',m);return `<tr><td>決定の獲得率（新規＋既存を1本）</td><td class="n">${r.n} / ${r.d}</td><td class="n">全社 ${pct(STD.dec)}</td><td class="n">${r.vs==null?'<span class="muted">'+r.note+'</span>':pct(r.r)+'（'+pct(r.vs)+'）'}</td><td class="n">${r.p==null?'—':r.p}</td></tr>`})():''}
+      <tr><td>確率の平均（${rateKeys().length}つ）</td><td></td><td></td><td></td><td class="n"><b>${f1(ratesAvg(m))}</b></td></tr>
       <tr><td>決まった数（決定した件数）</td><td class="n">${num('in-decided',m.decided,!ed)}</td><td class="n">全社 ${STD.decided}件</td><td class="n">${pct(m.decided/STD.decided)}</td><td class="n">${dc.p}</td></tr>
     </tbody></table></div>
-    <p class="note">動いた数は目標に対して：120%以上＝5／100〜＝4／80〜＝3／50〜＝2／50%未満＝1。確率と決まった数は全社の標準に対して：150%以上＝5／120〜＝4／80〜＝3／50〜＝2／50%未満＝1。半期の合計で見る。</p>
+    <p class="note">動いた数は目標に対して：${bandText(SK.bt)}。確率と決まった数は全社の標準に対して：${bandText(SK.bs)}。分母が5未満の率は${SK.small==='skip'?'計算から外します':'3点'}。半期の合計で見る。分子は分母より大きくできません。決まった数は、決定の獲得率の分母（募集人数）の合計より大きくできません。</p>
   </div>`;
-  const on=(id,fn)=>{const e=b.querySelector('#'+id);if(e)e.addEventListener('change',()=>{fn(e.value);if(id.indexOf('mx-')!==0)m.seikaIn=true;save();render()})};
+  /* 対策C：ありえない数字は保存しない（fn が文字を返したら、その理由を出して元に戻す） */
+  const on=(id,fn)=>{const e=b.querySelector('#'+id);if(e)e.addEventListener('change',()=>{const bk=JSON.stringify({r:m.rates,d:m.decided});const er=fn(e.value);
+    if(typeof er==='string'){const o=JSON.parse(bk);m.rates=o.r;m.decided=o.d;alert(er);render();return}if(id.indexOf('mx-')!==0)m.seikaIn=true;save();render()})};
+  const chk=()=>{for(const k of Object.keys(RATE_LABEL)){const[n,d]=m.rates[k];if(n>d)return RATE_LABEL[k]+'：分子（'+n+'）が分母（'+d+'）より大きくなっています。入力をたしかめてください。'}
+    const cap=m.rates.newDec[1]+m.rates.oldDec[1];if(cap>0&&m.decided>cap)return '決まった数（'+m.decided+'件）が、募集人数の合計（'+cap+'人）より大きくなっています。入力をたしかめてください。';return true};
   ['tanto','eigyo','kanri'].forEach(k=>on('mx-'+k,v=>m.mix[k]=+v));
   on('in-companies',v=>m.companies=Math.max(0,+v||0));on('in-workers',v=>m.workers=Math.max(0,+v||0));
-  on('in-kaizen',v=>m.kaizen=Math.max(0,+v||0));on('in-decided',v=>m.decided=Math.max(0,+v||0));
+  on('in-kaizen',v=>m.kaizen=Math.max(0,+v||0));on('in-decided',v=>{m.decided=Math.max(0,+v||0);return chk()});
   on('in-moved-a',v=>m.moved.a=Math.max(0,+v||0));on('in-moved-t',v=>m.moved.t=Math.max(0,+v||0));
-  Object.keys(RATE_LABEL).forEach(k=>[0,1].forEach(i=>on('rt-'+k+'-'+i,v=>m.rates[k][i]=Math.max(0,+v||0))));
+  Object.keys(RATE_LABEL).forEach(k=>[0,1].forEach(i=>on('rt-'+k+'-'+i,v=>{m.rates[k][i]=Math.max(0,+v||0);if(m.rates[k][0]>m.rates[k][1]&&m.rates[k][1]>0||i===0&&m.rates[k][1]>0)return chk();return true})));
   bindGyomu(b,m);
 }
 function tabSeikaLocal(m,b,ed){
   const L=m.loc,c=locCalc(m),E=m.seikaIn,P=x=>x==null?'—':x,dis=!ed,isSns=L.main==='sns';
   const mvRows=[['1. 元技能実習生のリスト追加','list',L.list,'件'],['2. 新規企業の発掘','hak',L.hakkutsu,'件'],['3. '+(isSns?'フォロワー数の追加':'提携先数の追加'),'mainv',L.mainv,isSns?'人':'件']];
   b.innerHTML=`${gyomuBox(m,ed)}
-  ${E?`<div class="formula" style="margin-top:12px">成果点 ＝ 動いた数 ${fx(c.g[0])} × 40% ＋ 確率 ${fx(c.g[1])} × 30% ＋ 決まった数 ${fx(c.g[2])} × 30% ＝ <b>${fx(c.total)}</b></div>`:'<div class="warnline">成果の数字はまだ入っていません。下の欄に数字を入れると、点が出ます。</div>'}
+  ${E?`<div class="formula" style="margin-top:12px">成果点 ＝ 動いた数 ${fx(c.g[0])} × ${SK.w[0]}% ＋ 確率 ${fx(c.g[1])} × ${SK.w[1]}% ＋ 決まった数 ${fx(c.g[2])} × ${SK.w[2]}% ＝ <b>${fx(c.total)}</b></div>`:'<div class="warnline">成果の数字はまだ入っていません。下の欄に数字を入れると、点が出ます。</div>'}
   <p class="note">現地スタッフの成果は、動いた数・確率・決まった数の3つで見ます。目標や標準が入っていないグループは、計算から外します。</p>
-  <div class="box" style="margin-top:12px"><div class="box-h"><b>① 動いた数（40%）</b><span class="score">${E?fx(c.g[0]):'—'}<small> 点</small></span></div>
+  <div class="box" style="margin-top:12px"><div class="box-h"><b>① 動いた数（${SK.w[0]}%）</b><span class="score">${E?fx(c.g[0]):'—'}<small> 点</small></span></div>
     <div class="addrow"><label for="lc-main" class="muted">メインの集客方法（どちらか1つ）</label><select class="sc" id="lc-main" ${dis?'disabled':''}><option value="sns" ${isSns?'selected':''}>SNS（フォロワー数）</option><option value="teikei" ${isSns?'':'selected'}>送り出し機関・提携先（提携先数）</option></select></div>
     <div class="tw" style="margin-top:8px"><table><thead><tr><th>項目</th><th class="n">実績</th><th class="n">目標</th><th class="n">達成率</th><th class="n">点</th></tr></thead><tbody>
     ${mvRows.map(([l,k,v,u],i)=>`<tr><td>${l}</td><td class="n">${num('lc-'+k+'-0',v[0],dis)} ${u}</td><td class="n">${num('lc-'+k+'-1',v[1],dis)} ${u}</td><td class="n">${v[1]?pct(v[0]/v[1]):'—'}</td><td class="n">${P(c.mv[i])}</td></tr>`).join('')}
@@ -8358,7 +8431,9 @@ function tabSeikaLocal(m,b,ed){
     ${Object.keys(LOC_DEC).map((k,i)=>{const v=L.dec[k];return `<tr><td>${6+i}. ${LOC_DEC[k]}</td><td class="n">${num('lc-dec-'+k+'-0',v[0],dis)}</td><td class="n">${num('lc-dec-'+k+'-1',v[1],dis)}</td><td class="n">${v[1]?P(c.dc[i]):'<span class="muted">標準なし（除く）</span>'}</td></tr>`}).join('')}
     </tbody></table></div>
     <p class="note">自分が提案した候補者が決定した件数。標準を入れた区分だけを平均します。</p></div>`;
-  const on=(id,fn)=>{const e=b.querySelector('#'+id);if(e)e.addEventListener('change',()=>{fn(e.value);if(id!=='lc-main')m.seikaIn=true;save();render()})};
+  const on=(id,fn)=>{const e=b.querySelector('#'+id);if(e)e.addEventListener('change',()=>{const bk=JSON.stringify(L.prop);fn(e.value);
+    const bad=['own','all'].find(k=>L.prop[k][1]>0&&L.prop[k][0]>L.prop[k][1]);if(bad){L.prop=JSON.parse(bk);alert('提案した人数が、募集人数より大きくなっています。入力をたしかめてください。');render();return}
+    if(id!=='lc-main')m.seikaIn=true;save();render()})};
   const nv=v=>Math.max(0,+v||0);
   on('lc-main',v=>L.main=v);
   [['list',L.list],['hak',L.hakkutsu],['mainv',L.mainv]].forEach(([k,a])=>[0,1].forEach(i=>on('lc-'+k+'-'+i,v=>a[i]=nv(v))));
@@ -8383,7 +8458,8 @@ function tabKoudou(m,b){
     <td class="n"><select class="sc" id="km-${i}" aria-label="${esc(it)}の基準点数" ${ceA?'':'disabled'} title="この人だけ基準点数を変えるときに選ぶ">${[['',stdMin(it)+'（会社）']].concat([1,2,3,4,5].map(n=>[String(n),n+'（この人）'])).map(([v,l])=>`<option value="${v}" ${(own?String(m.kmin[it]):'')===v?'selected':''}>${l}</option>`).join('')}</select>${own?'<div><span class="pill p-acc">個人</span></div>':''}</td>
     <td class="n">${sv==null?'<span class="muted">未入力</span>':showv(sv)}</td>${PL?`<td class="n">${scoreSel('pr-'+i,m.peer[it],!ceA,na)}</td>`:''}
     <td class="ep"><div class="epread">${m.ep[it]?esc(m.ep[it]):'<span class="muted">記入なし</span>'}</div></td>
-    <td class="ep"><textarea class="sm" id="mm-${i}" aria-label="${esc(it)}の管理者メモ" placeholder="管理者メモ" ${ce?'':'disabled'}>${esc(m.memo[it]||'')}</textarea>
+    <td class="ep"><div class="addrow" style="margin:0 0 4px;gap:6px"><input type="date" class="sc" id="md-${i}" aria-label="${esc(it)}の日付" value="${esc((m.mf&&m.mf[it]||{}).d||'')}" ${ce?'':'disabled'} style="max-width:150px"><input type="number" min="0" class="sc" id="mn-${i}" aria-label="${esc(it)}の回数" placeholder="回数" value="${esc((m.mf&&m.mf[it]||{}).n||'')}" ${ce?'':'disabled'} style="width:70px"><span class="muted">回</span></div>
+      <textarea class="sm" id="mm-${i}" aria-label="${esc(it)}の管理者メモ（内容）" placeholder="${MEMO.pts.includes(numv(bv))?'内容（'+MEMO.min+'文字以上・必要）':'内容'}" ${ce?'':'disabled'}>${esc(m.memo[it]||'')}</textarea>
       <label class="pubchk" for="mp-${i}"><input type="checkbox" id="mp-${i}" ${m.memoPub[it]?'checked':''} ${ce?'':'disabled'}>本人に公表</label></td>
     <td class="n">${scoreSel('bs-'+i,bv,!ce,na)}${low?'<div><span class="pill p-warn">基準より下</span></div>':''}</td>
     <td class="n">${d==null?'':d>0?'<span class="diff-up">+'+d+'</span>':d<0?'<span class="diff-down">'+d+'</span>':'0'}</td></tr>`};
@@ -8402,9 +8478,10 @@ function tabKoudou(m,b){
   ${m.submitted&&canEditAny(m)?'<div class="addrow"><span class="pill p-acc">自己評価 提出済み</span><button class="btn" type="button" id="sendback">本人に差し戻す</button></div>':''}
   <p class="note">自己評価とエピソードは本人が「本人の画面」で入力します。管理者メモは、「本人に公表」にチェックした項目だけ、結果の公開後に本人に見えます（点数は全項目見えます）。差が大きい項目は、フィードバックで話し合う材料にします。休暇は回数や長さで点にせず、「勤怠の報連相・申請」で申請・報告と、連休のときの引継ぎ・調整を見ます。行動点は、${BMODE==='item'?'全部の項目をそのまま平均します':'分類ごとに平均してから合わせます'}。顧客対応の項目は、担当していない人は「対象外」を選ぶと平均から外れます。「必須」の項目に1点・2点を付けるときは、先に管理者メモに事実（日付・回数）を書いてください（2点＝${penText('2')}、1点＝${penText('1')}）。</p>`;
   items(m.grade).forEach((it,j)=>{const e=b.querySelector('#bs-'+j);if(e)e.addEventListener('change',()=>{const v=selv(e.value);
-      if(penHit(it,v)&&!String(m.memo[it]||'').trim()){alert('「'+it+'」は必須項目です。上限がかかる点（'+numv(v)+'点）を付けるときは、先に管理者メモに事実（日付・回数）を書いてください。');e.value=m.boss[it]==null?'':m.boss[it];return}
+      const mw=memoWhy(m,it,v);if(mw){alert(mw);e.value=m.boss[it]==null?'':m.boss[it];return}
       m.boss[it]=v;save();render()});
     const mm=b.querySelector('#mm-'+j);if(mm)mm.addEventListener('change',()=>{m.memo[it]=mm.value;save()});
+    ['d','n'].forEach(f=>{const x=b.querySelector('#m'+f+'-'+j);if(x)x.addEventListener('change',()=>{m.mf=Object.assign({},m.mf||{});m.mf[it]=Object.assign({},m.mf[it]||{},{[f]:x.value});save()})});
     const km=b.querySelector('#km-'+j);if(km)km.addEventListener('change',()=>{m.kmin=Object.assign({},m.kmin||{});if(km.value==='')delete m.kmin[it];else m.kmin[it]=+km.value;save();render()});
     const pr=b.querySelector('#pr-'+j);if(pr)pr.addEventListener('change',()=>{m.peer[it]=selv(pr.value);save();render()});
     const mp=b.querySelector('#mp-'+j);if(mp)mp.addEventListener('change',()=>{m.memoPub[it]=mp.checked;save()})});
@@ -8602,7 +8679,7 @@ function renderSelf(mid){
     <div class="head"><h1>わたしの評価　<span class="muted">${esc(m.name)}／${gl(m)}／${esc(m.dept)}</span></h1><span class="pill ${st[1]}">${st[0]}</span></div>
     ${flowHTML('self')}
     <p class="note">本人の画面では、自分の評価だけが見られます。${evAdm()?'管理者は、本人から聞いた自己評価とエピソードを、ここで代わりに入力できます。':''}</p>
-    <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button class="tab" role="tab" type="button" data-stab="${k}" aria-selected="${S.stab===k}">${l}</button>`).join('')}</div>
+    <div class="tabs" role="tablist">${tabs.map(([k,l],n)=>`<button class="tab" role="tab" type="button" data-stab="${k}" aria-selected="${S.stab===k}">${'①②③④⑤⑥'[n]} ${l}</button>`).join('')}</div>
     <div id="sbody"></div>
   </section>`;
   app.querySelectorAll('[data-stab]').forEach(t=>t.addEventListener('click',()=>{S.stab=t.dataset.stab;save();render()}));
@@ -8621,7 +8698,7 @@ function renderSelf(mid){
       <div class="box"><b>${leadName(m)}からのフィードバック</b><p style="margin:8px 0 0;white-space:pre-wrap">${esc(m.fb)||'<span class="muted">まだ記入されていません</span>'}</p></div></div>
       <div class="tw" style="margin-top:12px"><table><thead><tr><th>項目</th><th class="n">基準点数</th><th class="n">自己評価</th><th class="n">管理者の評価</th><th>管理者からのメモ</th></tr></thead><tbody>
       ${its.map((it,j)=>`<tr><td><span class="ino">${j+1}</span>${esc(it)}</td><td class="n">${itemMin(it,m)}</td><td class="n">${showv(m.self[it])??'—'}</td><td class="n">${showv(m.boss[it])??'—'}</td>
-        <td class="ep"><div class="epread">${m.memoPub[it]&&m.memo[it]?esc(m.memo[it]):'<span class="muted">—</span>'}</div></td></tr>`).join('')}</tbody></table></div>
+        <td class="ep"><div class="epread">${m.memoPub[it]&&m.memo[it]?(()=>{const f=(m.mf&&m.mf[it])||{};return (f.d||f.n?'<span class="muted">'+(f.d?esc(f.d):'')+(f.n?' '+esc(f.n)+'回':'')+'</span> ':'')+esc(m.memo[it])})():'<span class="muted">—</span>'}</div></td></tr>`).join('')}</tbody></table></div>
       <p class="note">管理者の評価の点数は、すべての項目で見られます。管理者からのメモは、管理者が公表を選んだ項目だけ表示されます。</p>`;
     return}
   b.innerHTML=`
@@ -8724,7 +8801,7 @@ function endTest(){
 /* ---------- 画面の枠（期・表示の切り替え） ---------- */
 function shell(){
   const adm=evAdm(),ps=[...new Set(data.evaluations.filter(v=>!isLegacy(v)).map(v=>v.period).filter(Boolean).concat(S.period))].sort();
-  root.innerHTML=`${TEST?'<div class="warnline" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 10px"><span><b>テスト用の画面です。</b>見本の社員（見本 一郎〜六花、部長・室長の見本 七海〜十和、赤点率の見本 十一）でためせます。<br>見本 十一は、規律・ルールの4項目がみな2点の人です。赤点は1項目ずつ数えるので4つ（必須3つは重さ2倍で、重さ7）になり、赤点率23%でランクの上限はCです（前の「分類の数」の数え方なら1つと数えて上限Aでした）。総合タブで内訳が見られます。ここで入れた点・メモ・会社基準は<b>保存されません</b>。本番のデータは変わりません。</span><button class="btn primary" type="button" id="hy-testend">テスト用を終わる</button></div>':''}<div class="hy-top">
+  root.innerHTML=`${TEST?'<div class="warnline" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 10px"><span><b>テスト用の画面です。</b>見本の社員（見本 一郎〜六花、部長・室長の見本 七海〜十和、赤点率の見本 十一）でためせます。<br>見本 十一は、規律・ルールの4項目がみな2点の人です。赤点は1項目ずつ数えるので4つ（必須3つは重さ2倍で、重さ7）になり、赤点率23%でランクの上限はCです（前の「分類の数」の数え方なら1つと数えて上限Aでした）。総合タブで内訳が見られます。<br><b>チームの意見への対策（A〜K）</b>は「① 評価制度の概要」の一番上の表で、対応済みかどうかが見られます。「設定で選べる」ものは、成果の数え方の「基準を変える」→「チーム案を入れる」でためせます。ここで入れた点・メモ・会社基準は<b>保存されません</b>。本番のデータは変わりません。</span><button class="btn primary" type="button" id="hy-testend">テスト用を終わる</button></div>':''}<div class="hy-top">
     <b class="hy-title">評価管理${TEST?'（テスト用）':''}</b>
     ${S.page==='org'?'':`<label class="muted" for="hy-period">期</label><select class="sc" id="hy-period" ${TEST?'disabled':''}>${ps.map(p=>`<option ${p===S.period?'selected':''}>${esc(p)}</option>`).join('')}</select>
     ${adm&&!TEST?'<button class="btn" type="button" id="hy-newp">＋ 期を追加</button>':''}`}
