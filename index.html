@@ -874,7 +874,9 @@ roleMaster:[], selfingReports:[], selfingRoles:[], roleSkillTargets:[], mandalaC
 jdItems:[], jdChecks:[], jdAssignments:[], jdMetrics:[],
 wfQuestions:[], wfResponses:[], wfTopics:[], wfTasks:[], wfIdeas:[], addrHistory:[]};
 let session = null;
-let view = 'dashboard';
+/* 最初に出す画面。評価の時期のあいだは、しばらく評価管理（ホーム）にする。戻すときは 'dashboard' に */
+const START_VIEW = 'evals';
+let view = START_VIEW;
 let empFilter = {q:'', status:'在籍', type:'', dept:'', fam:false, past:false};   /* fam＝家族も出す、past＝退職者（過去）も出す */
 let currentEmpId = null;
 let evalPeriodFilter = '';
@@ -1589,7 +1591,7 @@ function navAllowed(key){
   return key==='employees' && !!currentEmpId && currentEmpId===myEmpId();
 }
 /* 最初に出す画面：見られる画面のうち先頭のもの */
-function homeView(){ return ['dashboard','talent'].concat(NAV.map(n=>n[0])).find(k=>navAllowed(k)) || 'talent'; }
+function homeView(){ return [START_VIEW,'dashboard','talent'].concat(NAV.map(n=>n[0])).find(k=>navAllowed(k)) || 'talent'; }
 function goHome(){ go(homeView()); }
 /* 全体管理が、ユーザー管理からその人の画面に入る（見るだけ） */
 function startViewAs(em){
@@ -1834,7 +1836,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261204.122';
+const APP_VER = 'ver.20261204.123';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員一覧']]},
