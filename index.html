@@ -1834,7 +1834,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261204.120';
+const APP_VER = 'ver.20261204.121';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員一覧']]},
@@ -5765,7 +5765,7 @@ function viewEmpDetail(id){
     </div>
     <div class="panel">
       <h2>📈 評価履歴</h2>
-      ${myEvals.length? `<table>${myEvals.map(v=>`<tr class="clickable" onclick="openEvalForm('${v.id}')"><td>${esc(v.period)}</td><td><span class="badge ${v.finalGrade==='S'||v.finalGrade==='A'?'b-green':v.finalGrade==='B'?'b-blue':'b-yellow'}">${esc(v.finalGrade||'-')}</span></td><td class="muted">${esc(v.status)}</td></tr>`).join('')}</table>` : '<div class="muted">評価記録がありません。</div>'}
+      ${myEvals.length? `<table>${myEvals.map(v=>`<tr class="clickable" onclick="${v.sheet&&(v.sheet.v===2||v.sheet.v==='legacy')?`openEvalPerson('${e.id}')`:`openEvalForm('${v.id}')`}" title="評価管理でこの人の評価を開く"><td>${esc(v.period)}</td><td><span class="badge ${v.finalGrade==='S'||v.finalGrade==='A'?'b-green':v.finalGrade==='B'?'b-blue':'b-yellow'}">${esc(v.finalGrade||'-')}</span></td><td class="muted">${esc(v.status)}</td></tr>`).join('')}</table>` : '<div class="muted">評価記録がありません。</div>'}
     </div>
     <div class="panel">
       <h2>🎯 担当KPI</h2>
@@ -6023,6 +6023,8 @@ function newEvalObj(empId, period){
     sdReason:'', midReview:'', finalMeeting:'', empComment:'',
     goals:[], selfScore:'', mgrScore:'', finalGrade:'', comment:''};
 }
+/* 従業員の詳細から、評価管理のその人のページ（過去の評価シートも）を開く */
+function openEvalPerson(id){ window._hyOpen=id; go('evals'); }
 function viewEvals(){
   /* 新制度（等級×成果×行動）の画面は Hyoka が描く。この下の旧シート（A×B×C）は使っていない */
   setTimeout(()=>{ const el=document.getElementById('hyRoot'); if(el) Hyoka.mount(el); }, 0);
@@ -8011,7 +8013,7 @@ function render(){
   if(v.role==='self'){renderSelf(v.mid);return}
   if(S.page==='person'){renderPerson();return}
   const adm=evAdm(),me=myEmpId(),vis=visIds();
-  if(!vis.length){app.innerHTML=`<section class="hpanel"><div class="lock"><b>${adm?'評価の対象者がまだいません':'見られる評価がまだありません'}</b><p class="muted">${adm?'上の「対象者の設定」で、評価する人と等級・評価者を選んでください。':'評価シートがまだ作られていません。'}</p></div></section>${adm?pastLegacyHtml():''}`;if(adm)bindPast();return}
+  if(!vis.length){app.innerHTML=`<section class="hpanel"><div class="lock"><b>${adm?'評価の対象者がまだいません':'見られる評価がまだありません'}</b><p class="muted">${adm?'上の「対象者の設定」で、評価する人と等級・評価者を選んでください。':'評価シートがまだ作られていません。'}</p></div></section>`;return}
   const ph=FLOW[phaseNow()];
   app.innerHTML=`
   <section class="hpanel">
@@ -8029,14 +8031,13 @@ function render(){
       <td><span class="rank r-${r}">${r}</span>${capB(m)?' <span class="pill p-warn">上限'+capB(m)+'</span>':''}${k.lim!=null?' <span class="pill p-warn">行動の上限'+k.lim.toFixed(1)+'</span>':''}</td>`}
       ${(x=>`<td>${taskCell(x)}</td><td>${x.mine?'<b>'+esc(x.who)+'</b>':esc(x.who)}</td>`)(nextTask(m))}</tr>`}).join('')}</tbody></table></div>
   </section>
-  ${adm?pastLegacyHtml():''}`;
+  `;
   /* 見出しをクリック：昇順（A→Z・小さい順）→ 降順 → 元の並び */
   bindSort('#list','lsort');
   document.querySelectorAll('#list tbody tr').forEach(tr=>{
     /* 自分の行は「本人の画面」を開く */
     const go=()=>{const id=tr.dataset.id;if(!adm&&id===me){S.viewer='self-'+id;S.stab='self';render();window.scrollTo(0,0)}else openPerson(id)};
     tr.addEventListener('click',go);tr.addEventListener('keydown',e=>{if(e.target===tr&&(e.key==='Enter'||e.key===' ')){e.preventDefault();go()}})});
-  bindPast();
 }
 
 /* 項目ごとの点数の基準（5点〜1点の姿）。開くと出る */
@@ -9124,6 +9125,7 @@ function mount(el){
   flush();root=el;mxInit(el);
   if(!S.period){const ps=[...new Set(data.evaluations.filter(v=>!isLegacy(v)).map(v=>v.period).filter(Boolean))].sort();S.period=ps[ps.length-1]||'2026下期'}
   S.phase=phaseNow();build();shell();render();
+  if(window._hyOpen){const id=window._hyOpen;window._hyOpen=null;if(canOpen(id)){openPerson(id);window.scrollTo(0,0)}}
 }
 /* ほかの画面（タレントなど）から、新しい形のシートの点とランクを出す */
 function calc(v){applyRules();if(isLegacy(v))return null;const e=empById(v.empId);if(!e)return null;const m=memberFrom(e,v),t=total(m);return{seika:seika(m),koudou:koudou(m).a,total:t,rank:rank(t,capB(m))}}
