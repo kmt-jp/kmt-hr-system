@@ -875,7 +875,7 @@ jdItems:[], jdChecks:[], jdAssignments:[], jdMetrics:[],
 wfQuestions:[], wfResponses:[], wfTopics:[], wfTasks:[], wfIdeas:[], addrHistory:[]};
 let session = null;
 let view = 'dashboard';
-let empFilter = {q:'', status:'在籍', type:'', dept:''};
+let empFilter = {q:'', status:'在籍', type:'', dept:'', fam:false, past:false};   /* fam＝家族も出す、past＝退職者（過去）も出す */
 let currentEmpId = null;
 let evalPeriodFilter = '';
 let kpiPeriodFilter = '';
@@ -941,7 +941,7 @@ function canEdit(){ return myRank()>=3 || (myRank()>=2 && userMenus().some(k=>!V
 function canAdmin(){ return myRank()>=3; }  // 全体管理：ユーザー管理・データ削除
 /* 自分自身の従業員レコード（メールで紐付け） */
 function myEmpId(){ const em=myEmail(); const e=data.employees.find(x=>(x.email||'').toLowerCase()===em && em); return e? e.id : null; }
-/* 閲覧できる従業員に絞り込む（全体管理と「従業員・人事情報」を任された管理者は全員、ほかは自分のみ、ゲストは無し） */
+/* 閲覧できる従業員に絞り込む（全体管理と「従業員一覧」を任された管理者は全員、ほかは自分のみ、ゲストは無し） */
 function scopeEmps(list){
   const r = myRank();
   if(r>=3 || (r>=2 && userMenus().includes('employees'))) return list;
@@ -1565,8 +1565,7 @@ const NAV = [
   ['company','企業情報',1],
   ['dashboard','ダッシュボード',0],
   ['talent','社員情報',1],
-  ['employees','従業員・人事情報',1],
-  ['past','過去',1],
+  ['employees','従業員一覧',1],
   ['docs','労務・書類管理',1],
   ['licenses','許可証管理',1],
   ['selfing','SELFing',1],
@@ -1835,10 +1834,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261204.117';
+const APP_VER = 'ver.20261204.118';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
-  {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
+  {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員一覧']]},
   {key:'hyoka',  label:'評価制度',   tone:'pink',  icon:'star',   items:[['evals','評価管理'],['skills','スキル管理'],['selfing','SELFing'],['mental','セルフチェック']]},
   {key:'romu',   label:'労務・書類', tone:'lilac', icon:'doc',    items:[['docs','労務・書類管理'],['licenses','許可証管理'],['welfare','福利厚生'],['guide','手続きガイド']]},
   {key:'keiei',  label:'経営管理',   tone:'mint',  icon:'chart',  items:[['geppo','GLT月報'],['kpi','KPI管理'],['assets','資産管理']]},
@@ -2033,7 +2032,7 @@ function render(){
   else if(view==='selfing') m.innerHTML = viewSelfing();
   else if(view==='mental') m.innerHTML = viewMental();
   else if(view==='employees') m.innerHTML = currentEmpId? viewEmpDetail(currentEmpId) : viewEmployees();
-  else if(view==='past')      m.innerHTML = viewPastEmployees();
+  else if(view==='past'){ view='employees'; empFilter.past=true; m.innerHTML = viewEmployees(); }
   else if(view==='docs') m.innerHTML = viewDocs();
   else if(view==='evals') m.innerHTML = viewEvals();
   else if(view==='kpi') m.innerHTML = viewKpi();
@@ -3962,7 +3961,7 @@ function viewSelfing(){
 function selfingMyHtml(){
   const myId = myEmpId();
   if(!myId) return `<div class="muted">あなたのログインメール（${esc(myEmail())}）に対応する従業員データがありません。
-    管理者に「従業員・人事情報」のメール欄の設定を依頼してください。</div>`;
+    管理者に「従業員一覧」のメール欄の設定を依頼してください。</div>`;
   const rep = myReport(selfingPeriod);
   if(!rep){
     return `<div class="center" style="padding:30px">
@@ -5484,8 +5483,10 @@ function viewDashboard(){
 function viewEmployees(){
   const f = empFilter;
   let list = scopeEmps(data.employees).filter(e=>{
-    if(e.status==='退職') return false;          /* 退職者は「過去」メニューに分けている */
-    if(f.status && e.status!==f.status) return false;
+    /* メインは従業員だけ。家族は「家族情報」、退職者は「過去（退職者）」にチェックしたときだけ出す */
+    if(isFamilyRec(e) && !f.fam) return false;
+    if(e.status==='退職'){ if(!f.past) return false; }
+    else if(f.status && e.status!==f.status) return false;
     if(f.type && e.employmentType!==f.type) return false;
     if(f.dept && e.department!==f.dept) return false;
     if(f.q){
@@ -5513,10 +5514,13 @@ function viewEmployees(){
         <option value="">全部署</option>
         ${data.departments.map(s=>`<option ${f.dept===s?'selected':''}>${esc(s)}</option>`).join('')}
       </select>
+      <label style="display:inline-flex;align-items:center;gap:5px;font-size:13px;white-space:nowrap;cursor:pointer"><input type="checkbox" style="width:auto;margin:0" ${f.fam?'checked':''} onchange="empFilter.fam=this.checked;render()"> 家族情報</label>
+      <label style="display:inline-flex;align-items:center;gap:5px;font-size:13px;white-space:nowrap;cursor:pointer"><input type="checkbox" style="width:auto;margin:0" ${f.past?'checked':''} onchange="empFilter.past=this.checked;render()"> 過去（退職者）</label>
       <div class="spacer"></div>
       ${canEdit()? `<button class="btn secondary" onclick="exportEmpCsv()">CSV出力</button>
       <button class="btn" onclick="openEmpForm()">＋ 従業員登録</button>` : '<span class="muted">閲覧のみの権限です</span>'}
     </div>
+    ${f.past?'<p class="muted" style="margin:0 0 10px">退職者のデータは削除せずに残しています（労働者名簿などは退職後5年の保存義務があります）。在籍に戻すときは、詳細の「編集」でステータスを変更してください。</p>':''}
     <div class="tablewrap"><table>
       <tr><th>社員番号</th><th>氏名</th><th>ローマ字</th><th>国籍</th><th>雇用区分</th><th>所属 / 勤務</th><th>部署</th><th>入社日</th><th>在留資格</th><th>在留期限</th><th>書類</th><th>状態</th></tr>
       ${list.map(e=>{
@@ -5524,7 +5528,7 @@ function viewEmployees(){
         const zd = e.isForeign&&e.zairyuExpiry? daysUntil(e.zairyuExpiry):null;
         return `<tr class="clickable" onclick="openEmp('${e.id}')">
           <td>${esc(e.empNo)}</td>
-          <td><b>${esc(e.nameKanji||e.nameRoma)}</b><br><span class="muted">${esc(e.nameKana||'')}</span></td>
+          <td><b>${esc(e.nameKanji||e.nameRoma)}</b>${isFamilyRec(e)?' <span class="badge b-gray">家族</span>':''}<br><span class="muted">${esc(e.nameKana||'')}</span></td>
           <td>${esc(e.nameRoma||'')}</td>
           <td>${esc(e.nationality||'')}</td>
           <td><span class="badge ${e.employmentType==='正社員'?'b-blue':e.employmentType==='海外リモート'?'b-yellow':'b-gray'}">${esc(e.employmentType)}</span></td>
@@ -5534,7 +5538,7 @@ function viewEmployees(){
           <td>${e.isForeign?esc(e.zairyuStatus||'未設定'):'—'}</td>
           <td>${e.isForeign? (e.zairyuExpiry? `${e.zairyuExpiry} ${zd!==null&&zd<=90?`<span class="badge ${zd<=30?'b-red':'b-yellow'}">あと${zd}日</span>`:''}`:'<span class="badge b-red">未登録</span>') : '—'}</td>
           <td>${p.done}/${p.total}</td>
-          <td><span class="badge ${e.status==='在籍'?'b-green':e.status==='内定'?'b-blue':e.status==='退職'?'b-gray':'b-yellow'}">${e.status}</span></td>
+          <td><span class="badge ${e.status==='在籍'?'b-green':e.status==='内定'?'b-blue':e.status==='退職'?'b-gray':'b-yellow'}">${e.status}</span>${e.status==='退職'&&e.resignDate?`<br><span class="muted small">${fmtDate(e.resignDate)}</span>`:''}</td>
         </tr>`;
       }).join('')||'<tr><td colspan="12" class="muted">該当する従業員がいません。右上の「＋従業員登録」から追加するか、「データ管理」からサンプルデータを投入できます。</td></tr>'}
     </table></div>
@@ -6609,7 +6613,7 @@ function viewUsers(){
     <ul class="muted" style="margin:8px 0 0 18px;font-size:13px;line-height:1.9">
       <li><b>調整中のルール：</b>全体管理はすべて見られます。ほかの人は、左のメニューに大きな見出し（社員管理・評価制度など）だけが出て、中身は「準備中」です。</li>
       <li>だれでも「社員情報」で<b>自分のカードと自分の情報だけ</b>は見られます（ほかの人の情報は出ません）。</li>
-      <li>「変える」でメニューを足すと、その人はそのメニューを開けます。管理者で、メニューを1つ以上もらった人は内容を<b>編集</b>もできます。「従業員・人事情報」をもらった管理者は全員の社員情報を見られます。</li>
+      <li>「変える」でメニューを足すと、その人はそのメニューを開けます。管理者で、メニューを1つ以上もらった人は内容を<b>編集</b>もできます。「従業員一覧」をもらった管理者は全員の社員情報を見られます。</li>
       <li>「👁 画面を見る」で、その人がログインしたときの画面をそのまま確かめられます（見ている間は保存できません）。</li>
     </ul>
   </div>
@@ -8530,7 +8534,7 @@ function renderPerson(){
       <div class="card"><span>${retired?'在籍期間':'入社年数'}</span><b style="font-size:17px">${tenure(e.hireDate,retired?e.resignDate:null)}</b></div>
       <div class="card"><span>評価者</span><b style="font-size:15px">${esc(lead)}</b></div>
     </div>
-    ${typeof openEmp==='function'&&menuOn('employees')&&canSeeEmp(id)?'<div class="addrow"><button type="button" class="btn" id="pemp">従業員・人事情報のページを開く</button></div>':''}
+    ${typeof openEmp==='function'&&menuOn('employees')&&canSeeEmp(id)?'<div class="addrow"><button type="button" class="btn" id="pemp">従業員一覧のページを開く</button></div>':''}
   </section>
   <section class="hpanel">
     <h2>毎年の評価</h2>
@@ -8980,7 +8984,7 @@ function renderSettings(){
       <td><select class="sc" data-g="${e.id}" aria-label="等級" ${e.evalTarget?'':'disabled'}>${GRADE_OPTS.map(g=>`<option value="${g}" ${(e.grade||'')===g?'selected':''}>${g||'未設定'}</option>`).join('')}</select></td>
       <td><select class="sc" data-l="${e.id}" aria-label="評価者" ${e.evalTarget?'':'disabled'}><option value="">未設定</option><option value="代表" ${e.evalLead==='代表'?'selected':''}>代表</option>${leads.filter(x=>x.id!==e.id).map(x=>`<option value="${x.id}" ${e.evalLead===x.id?'selected':''}>${esc(empName(x.id))}</option>`).join('')}</select></td></tr>`).join('')}
     </tbody></table></div>
-    <p class="note">等級「現地」＝現地スタッフ（成果は動いた数・確率・決まった数、同僚の評価あり）。「アルバイト」＝行動だけで評価。現地スタッフが一覧にいないときは、先に「従業員・人事情報」で登録してください。</p></section>`;
+    <p class="note">等級「現地」＝現地スタッフ（成果は動いた数・確率・決まった数、同僚の評価あり）。「アルバイト」＝行動だけで評価。現地スタッフが一覧にいないときは、先に「従業員一覧」で登録してください。</p></section>`;
   const upd=async(id,patch,dbp)=>{const e=empById(id);if(!e)return;Object.assign(e,patch);try{await q(sb.from('employees').update(dbp).eq('id',id))}catch(x){}flush();build();shell();render()};
   app.querySelectorAll('[data-t]').forEach(c=>c.addEventListener('change',()=>upd(c.dataset.t,{evalTarget:c.checked},{eval_target:c.checked})));
   app.querySelectorAll('[data-g]').forEach(c=>c.addEventListener('change',()=>upd(c.dataset.g,{grade:c.value},{grade:c.value})));
