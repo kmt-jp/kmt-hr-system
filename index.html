@@ -323,10 +323,30 @@ button.btn.ghost{background:#fff;color:var(--sub);border:1px solid var(--border)
 .hy-top{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
 .hy-title{font-size:18px;margin-right:6px}
 .hy-main{display:grid;gap:18px;min-width:0}
-.hy-menu{display:flex;gap:4px;flex-wrap:wrap;border-bottom:2px solid var(--line);margin:-2px 0 16px}
-.hy-menu button{font:inherit;font-size:14px;font-weight:700;padding:9px 16px;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;background:none;color:var(--sub);cursor:pointer}
-.hy-menu button:hover{color:var(--fg)}
-.hy-menu button[aria-current="page"]{color:var(--accent);border-bottom-color:var(--accent)}
+.hy-wrap{display:grid;grid-template-columns:176px minmax(0,1fr);gap:16px;align-items:start}
+.hy-side{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 6px;position:sticky;top:8px}
+.hy-side .gh{font-size:11.5px;color:var(--sub);font-weight:700;margin:12px 10px 3px}
+.hy-side button{display:flex;gap:8px;align-items:center;width:100%;font:inherit;font-size:14px;text-align:left;padding:7px 10px;border:0;border-radius:7px;background:none;color:var(--fg);cursor:pointer}
+.hy-side button:hover{background:var(--soft)}
+.hy-side button[aria-current="page"]{background:var(--accent-soft);color:var(--accent);font-weight:700}
+.hy-side .no{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--soft);color:var(--sub);font-size:12px;font-weight:700;flex:none}
+.hy-side button[aria-current="page"] .no{background:var(--accent);color:var(--accent-ink)}
+.hy-side .foot{border-top:1px solid var(--line);margin:12px 4px 0;padding-top:8px}
+.hy-side .foot button{font-size:13px;color:var(--sub)}
+.hy-steps{display:flex;flex-wrap:wrap;gap:3px;align-items:center}
+.hy-steps span{font-size:12px;padding:2px 8px;border-radius:6px;background:var(--soft);color:var(--sub);white-space:nowrap}
+.hy-steps span.done{background:var(--ok-soft);color:var(--ok)}
+.hy-steps span.now{background:var(--accent);color:var(--accent-ink);font-weight:700}
+.hy-steps i{font-style:normal;color:var(--sub);font-size:11px}
+.hy .vseg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.hy .vseg button{font:inherit;font-size:13px;padding:5px 12px;border:0;background:var(--panel);color:var(--sub);cursor:pointer}
+.hy .vseg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:700}
+.hy .late{display:inline-block;font-size:11.5px;font-weight:700;padding:0 7px;border-radius:6px;background:var(--bad-soft);color:var(--bad);margin-right:4px}
+.hy .sbox{display:inline-block;min-width:30px;padding:1px 6px;border:1px solid var(--line);border-radius:6px;text-align:center;font-variant-numeric:tabular-nums}
+.hy .sbox.low{border-color:var(--bad);color:var(--bad);font-weight:700}
+.hy .dbar{display:grid;grid-template-columns:54px 1fr;gap:5px 8px;align-items:center;font-size:13px}
+.hy .dbar i{display:inline-block;height:14px;background:var(--accent);border-radius:3px;vertical-align:middle;margin-right:6px}
+@media (max-width:860px){.hy-wrap{grid-template-columns:1fr}.hy-side{position:static;display:flex;flex-wrap:wrap;gap:2px}.hy-side .gh{display:none}.hy-side button{width:auto}.hy-side .foot{border:0;margin:0;padding:0}}
 .hy .ycell{display:block;width:100%;text-align:left;font:inherit;font-size:13px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer;color:inherit;min-height:54px}
 .hy .ycell:hover{border-color:var(--accent)}
 .hy .ycell.on{background:var(--accent-soft);border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
@@ -1784,7 +1804,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261204.102';
+const APP_VER = 'ver.20261204.103';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -7378,8 +7398,8 @@ function applyRules(){
   Object.assign(SK,JSON.parse(JSON.stringify(d.sk)),r.sk||{});Object.assign(MEMO,JSON.parse(JSON.stringify(d.memo)),r.memo||{});
   /* 項目ごとの点数の基準：変えた項目だけ r.desc に入っている */
   if(!DEF_DESC)DEF_DESC=JSON.parse(JSON.stringify(DESC));
-  if(!DEF2)DEF2=JSON.parse(JSON.stringify({flow:FLOW.map(f=>({t:f.t,d:f.d,admin:f.admin,self:f.self})),std:STD,mix:SEIKA_MIX,rec:REC,pts:PTS}));
-  FLOW.forEach((f,i)=>{const o=(Array.isArray(r.flow)&&r.flow[i])||DEF2.flow[i];['t','d','admin','self'].forEach(x=>f[x]=o[x]!=null?o[x]:DEF2.flow[i][x])});
+  if(!DEF2)DEF2=JSON.parse(JSON.stringify({flow:FLOW.map(f=>({t:f.t,d:f.d,admin:f.admin,self:f.self,due:f.due})),std:STD,mix:SEIKA_MIX,rec:REC,pts:PTS}));
+  FLOW.forEach((f,i)=>{const o=(Array.isArray(r.flow)&&r.flow[i])||DEF2.flow[i];['t','d','admin','self','due'].forEach(x=>f[x]=o[x]!=null?o[x]:DEF2.flow[i][x])});
   Object.assign(STD,DEF2.std,r.std||{});
   SEIKA_MIX.splice(0,SEIKA_MIX.length,...JSON.parse(JSON.stringify(Array.isArray(r.mix)?r.mix:DEF2.mix)));
   REC.splice(0,REC.length,...(Array.isArray(r.rec)?r.rec:DEF2.rec));
@@ -7626,8 +7646,8 @@ function mk(name,grade,dept,title,lead,mix,kind){
     mix:{tanto:mix[0],eigyo:mix[1],kanri:mix[2]},companies:0,workers:0,moved:{a:0,t:0},
     rates:{newJob:[0,0],oldJob:[0,0],newDec:[0,0],oldDec:[0,0]},decided:0,kaizen:0,
     self:sc([],grade),boss:sc([],grade),peer:{},peerBy:'',loc:newLoc(),
-    cap:false,fb:'',ceo:'',ep:{},memo:{},memoPub:{},gyomu:null,kmin:{},mf:{}}}
-const SHEET_KEYS=['submitted','published','seikaIn','mix','companies','workers','moved','rates','decided','kaizen','self','boss','peer','peerBy','loc','cap','fb','ceo','ep','memo','memoPub','gyomu','kmin','mf'];
+    cap:false,fb:'',ceo:'',ep:{},memo:{},memoPub:{},gyomu:null,kmin:{},mf:{},goal:''}}
+const SHEET_KEYS=['submitted','published','seikaIn','mix','companies','workers','moved','rates','decided','kaizen','self','boss','peer','peerBy','loc','cap','fb','ceo','ep','memo','memoPub','gyomu','kmin','mf','goal'];
 
 /* 業務管理システムの数字を読む。数え方は業務管理のデータベースの eval_stats 関数1か所にまとめてある（マイページ「8. 評価制度」と同じ数字）。
    人は従業員のメールアドレスで結びつける。評価の結果は業務管理には書かない（業務管理はログインなしで読めるため） */
@@ -7710,7 +7730,7 @@ function bindGyomu(b,m){
 const GRADE_OPTS=['','1','2','3','4M','4S','5','現地','アルバイト'];
 const GCODE=g=>g==='現地'?'L':g==='アルバイト'?'P':(g||'2');
 const GORDER=['5','4M','4S','3','2','1','L','P'];
-let S={m:{},viewer:'admin',sel:null,tab:'seika',stab:'self',rmode:'group',page:'list',phase:1,period:'',pid:null,pleg:null,ltab:'sum',lcat:'all'};
+let S={m:{},viewer:'admin',sel:null,tab:'sheet',stab:'self',rmode:'group',page:'home',phase:1,period:'',pid:null,pleg:null,ltab:'sum',lcat:'all'};
 let VIEWERS=[];const snap={};
 const leadName=m=>!m.lead?'未設定':m.lead==='代表'?'代表':empName(m.lead);
 const STAFF=()=>Object.values(S.m).filter(x=>x.kind==='staff'&&['1','2','3'].includes(x.grade)).map(x=>x.name);
@@ -7761,14 +7781,33 @@ async function persist(mm,period){
 
 /* ---------- 半期の流れ（クリックで段階を切り替える） ---------- */
 const FLOW=[
- {t:'期初：個人目標',d:'7/1〜7/15',admin:'所属部の部長が、仕事の割合（担当・営業・管理）と目標の案を作り、本人と話して決める。インセンティブの目標の選び方（アップ・現状維持・下げる）もここで決める。',self:'評価者と話して、今期の仕事の割合と目標を決めます。',go:{admin:['seika','成果タブ（仕事の割合）を開く'],self:['seika','成果を見る']}},
- {t:'期中',d:'7月〜11月',admin:'成果の数字は業務管理システムの記録から数える。成果タブの「業務管理から取り込む」で入れ、取り込めない数字は管理者が入力する（数え方は概要の「成果の数え方」）。',self:'成果の数字は、業務管理システムの記録から数えます。記録の担当の欄を正しく入れてください。',go:{admin:['seika','成果タブを開く'],self:['seika','成果を見る']}},
- {t:'自己評価の入力',d:'11/15〜',admin:'本人が、行動の各項目を1〜5点で入力する。評価者はこの段階では見るだけ。',self:'行動の各項目を、1〜5点で選びます。',go:{admin:['selfview','本人の画面で試す'],self:['self','自己評価を入力する']}},
- {t:'本人の提出',d:'12/15まで',admin:'本人が提出すると評価者に通知される。評価者は行動の評価を付ける。必要なら本人に差し戻す。',self:'すべての項目を選んだら提出します。提出後は自分では直せません。',go:{admin:['koudou','行動タブ（管理者の評価）を開く'],self:['self','提出する']}},
- {t:'代表の査定・確定',d:'12月末まで',admin:'総合点とランクを材料に、代表が昇給などを判断し、査定メモを書く。',self:'代表が査定します。この段階では、本人がすることはありません。',go:{admin:['sougou','総合タブを開く'],self:['fb','結果を見る']}},
- {t:'フィードバック',d:'1/15ごろ',admin:'評価者がフィードバックを書き、「本人に公開する」にチェックすると、本人の画面に結果が出る。',self:'総合点・ランク・評価者からのフィードバックが見られます。',go:{admin:['sougou','総合タブ（フィードバック）を開く'],self:['fb','結果とフィードバックを見る']}},
- {t:'昇給の反映',d:'1月から',admin:'代表が決めた昇給を、1月の給与から反映する（経営管理室）。',self:'昇給がある場合、1月の給与から反映されます。',go:{admin:null,self:null}}
+ {t:'期初：個人目標',d:'7/1〜7/15',due:{m:0,d:15},admin:'所属部の部長が、仕事の割合（担当・営業・管理）と目標の案を作り、本人と話して決める。インセンティブの目標の選び方（アップ・現状維持・下げる）もここで決める。',self:'評価者と話して、今期の仕事の割合と目標を決めます。',go:{admin:['seika','成果タブ（仕事の割合）を開く'],self:['seika','成果を見る']}},
+ {t:'期中',d:'7月〜11月',due:{m:4,d:30},admin:'成果の数字は業務管理システムの記録から数える。成果タブの「業務管理から取り込む」で入れ、取り込めない数字は管理者が入力する（数え方は概要の「成果の数え方」）。',self:'成果の数字は、業務管理システムの記録から数えます。記録の担当の欄を正しく入れてください。',go:{admin:['seika','成果タブを開く'],self:['seika','成果を見る']}},
+ {t:'自己評価の入力',d:'11/15〜',due:{m:5,d:10},admin:'本人が、行動の各項目を1〜5点で入力する。評価者はこの段階では見るだけ。',self:'行動の各項目を、1〜5点で選びます。',go:{admin:['selfview','本人の画面で試す'],self:['self','自己評価を入力する']}},
+ {t:'本人の提出',d:'12/15まで',due:{m:5,d:15},admin:'本人が提出すると評価者に通知される。評価者は行動の評価を付ける。必要なら本人に差し戻す。',self:'すべての項目を選んだら提出します。提出後は自分では直せません。',go:{admin:['koudou','行動タブ（管理者の評価）を開く'],self:['self','提出する']}},
+ {t:'代表の査定・確定',d:'12月末まで',due:{m:5,d:31},admin:'総合点とランクを材料に、代表が昇給などを判断し、査定メモを書く。',self:'代表が査定します。この段階では、本人がすることはありません。',go:{admin:['sougou','総合タブを開く'],self:['fb','結果を見る']}},
+ {t:'フィードバック',d:'1/15ごろ',due:{m:6,d:15},admin:'評価者がフィードバックを書き、「本人に公開する」にチェックすると、本人の画面に結果が出る。',self:'総合点・ランク・評価者からのフィードバックが見られます。',go:{admin:['sougou','総合タブ（フィードバック）を開く'],self:['fb','結果とフィードバックを見る']}},
+ {t:'昇給の反映',d:'1月から',due:{m:6,d:31},admin:'代表が決めた昇給を、1月の給与から反映する（経営管理室）。',self:'昇給がある場合、1月の給与から反映されます。',go:{admin:null,self:null}}
 ];
+/* 締め切りの日：期の始まり（上期＝1月、下期＝7月）から due.m か月目の due.d 日。月末を超えるときは月末 */
+function dueDate(i,period){const f=FLOW[i],x=/^(\d{4})(上期|下期)$/.exec(period||S.period||'');if(!f||!f.due||!x)return null;
+  const y=+x[1],m0=(x[2]==='上期'?0:6)+(+f.due.m||0),last=new Date(y,m0+1,0).getDate();return new Date(y,m0,Math.min(+f.due.d||1,last))}
+const mdS=d=>d?(d.getMonth()+1)+'/'+d.getDate():'';
+const isoD=d=>d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'):'';
+const today0=()=>{const t=new Date();return new Date(t.getFullYear(),t.getMonth(),t.getDate())};
+/* いまの段階：締め切りがまだ来ていない最初の段階（全部過ぎていれば最後） */
+function phaseNow(){const t=today0();for(let i=0;i<FLOW.length;i++){const d=dueDate(i);if(d&&t<=d)return i}return dueDate(0)?FLOW.length-1:(S.phase??1)}
+const daysTo=d=>d?Math.round((d-today0())/86400000):null;
+/* 1人ずつの「次にやること」。ph＝締め切りに使う段階 */
+function nextTask(m){const me=myEmpId(),lead=m.lead&&me&&m.lead===me?'あなた':leadName(m)+'（評価者）',self=m.id===me?'あなた':'本人';
+  let t;
+  if(!m.submitted)t={t:'自己評価の提出',who:self,ph:3};
+  else if(m.kind!=='part'&&!m.seikaIn)t={t:'成果の数字を入れる',who:'全体管理',ph:1,tab:'seika'};
+  else if(bavg(m,m.boss).miss>0)t={t:'管理者の評価をつける',who:lead,ph:4,tab:'koudou'};
+  else if(!m.published)t={t:'フィードバックを書いて公開する',who:lead,ph:5,tab:'sougou'};
+  else return{t:'公開済み',done:true,who:'—'};
+  t.due=dueDate(t.ph);t.late=t.due?today0()>t.due:false;t.mine=t.who==='あなた'||(t.who==='全体管理'&&evAdm());return t}
+const taskCell=x=>x.done?'<span class="pill p-ok">公開済み</span>':`${x.late?'<span class="late">遅れ</span>':''}${esc(x.t)}${x.due?'<span class="muted">（'+mdS(x.due)+'まで）</span>':''}`;
 function flowHTML(mode){const ph=S.phase??1,f=FLOW[ph],g=f.go[mode];
   return `<div class="flow">${FLOW.map((s,i)=>`<button type="button" class="step ${i<ph?'done':i===ph?'now':''}" data-ph="${i}" aria-pressed="${i===ph}"><b>${s.t}</b><span>${s.d}</span></button>`).join('')}</div>
   <div class="flowdetail"><div><b>${f.t}（${f.d}）</b><p>${mode==='self'?f.self:f.admin}</p></div>${g?`<button class="btn primary" type="button" id="flowgo">${g[1]}</button>`:''}</div>
@@ -7920,25 +7959,31 @@ function render(){
   if(S.page==='settings'){renderSettings();return}
   if(S.page==='overview'){renderOverview();return}
   if(S.page==='org'){ORG.render(app);return}
+  if(S.page==='rules'&&!evAdm())S.page='home';
+  if(S.page==='analysis'&&v.role==='self')S.page='home';
+  if(S.page==='home'){renderHome();return}
+  if(S.page==='rules'){renderRules();return}
+  if(S.page==='analysis'){renderAnalysis();return}
   if(v.role==='self'){renderSelf(v.mid);return}
   if(S.page==='person'){renderPerson();return}
   const adm=evAdm(),me=myEmpId(),vis=visIds();
   if(!vis.length){app.innerHTML=`<section class="hpanel"><div class="lock"><b>${adm?'評価の対象者がまだいません':'見られる評価がまだありません'}</b><p class="muted">${adm?'上の「対象者の設定」で、評価する人と等級・評価者を選んでください。':'評価シートがまだ作られていません。'}</p></div></section>${adm?pastLegacyHtml():''}`;if(adm)bindPast();return}
-  const ph=FLOW[S.phase??1];
+  const ph=FLOW[phaseNow()];
   app.innerHTML=`
   <section class="hpanel">
-    <div class="head"><h1>社員の一覧　<span class="muted">${esc(S.period)}・${vis.length}名</span></h1>
-      <span class="pill p-soft">いまの段階：${esc(ph.t)}（${esc(ph.d)}）</span></div>
+    <div class="head"><h1>評価シート　<span class="muted">${esc(S.period)}・${vis.length}名</span></h1>
+      <span class="pill p-soft">いまの段階：${esc(ph.t)}${mdS(dueDate(phaseNow()))?'（'+mdS(dueDate(phaseNow()))+'まで）':''}</span></div>
+    ${countCards(vis)}
     <p class="note">${adm?'':'自分と、自分が評価者になっている人だけが出ます（見るだけ）。自分の点は、フィードバックが公開されると出ます。'}名前をクリックすると、その人のページ（社員情報・入社年数・毎年の前半と後半の評価）が開きます。点とランクは上で選んでいる期（${esc(S.period)}）のものです。</p>
     <div class="tw"><table id="list"><thead><tr>
-      <th>名前</th><th>等級</th><th>所属・肩書</th><th>評価者</th><th class="n">成果</th><th class="n">行動</th><th class="n">総合</th><th>ランク</th><th>状況</th>
+      <th>名前</th><th>等級</th><th>所属・肩書</th><th>評価者</th><th class="n">成果</th><th class="n">行動</th><th class="n">総合</th><th>ランク</th><th>次にやること（期限）</th><th>やる人</th>
     </tr></thead><tbody>${vis.map(id=>{const m=S.m[id],t=total(m),k=koudou(m),r=rank(t,capB(m));
       /* 自分の行は、公開されるまで点を出さない（全体管理を除く） */
       const hide=!adm&&id===me&&!m.published;
       return `<tr data-id="${id}" tabindex="0"><td><button type="button" class="linkname" data-open="${id}">${esc(m.name)}</button>${!adm&&id===me?' <span class="muted">（自分）</span>':''}</td><td>${m.grade==='L'?'現地':m.grade==='P'?'アルバイト':m.grade}</td><td>${esc(m.dept)}${m.title?'　'+esc(m.title):''}</td><td>${leadName(m)}</td>
       ${hide?'<td class="n">—</td><td class="n">—</td><td class="n">—</td><td><span class="muted">公開前</span></td>':`<td class="n">${fx(seika(m))}</td><td class="n">${k.a==null?'—':f1(k.a)}</td><td class="n">${ftot(t)}</td>
       <td><span class="rank r-${r}">${r}</span>${capB(m)?' <span class="pill p-warn">上限'+capB(m)+'</span>':''}${k.lim!=null?' <span class="pill p-warn">行動の上限'+k.lim.toFixed(1)+'</span>':''}</td>`}
-      <td><span class="pill ${statusOf(m)[1]}">${statusOf(m)[0]}</span></td></tr>`}).join('')}</tbody></table></div>
+      ${(x=>`<td>${taskCell(x)}</td><td>${x.mine?'<b>'+esc(x.who)+'</b>':esc(x.who)}</td>`)(nextTask(m))}</tr>`}).join('')}</tbody></table></div>
   </section>
   ${adm?pastLegacyHtml():''}`;
   document.querySelectorAll('#list tbody tr').forEach(tr=>{
@@ -7946,6 +7991,105 @@ function render(){
     const go=()=>{const id=tr.dataset.id;if(!adm&&id===me){S.viewer='self-'+id;S.stab='self';render();window.scrollTo(0,0)}else openPerson(id)};
     tr.addEventListener('click',go);tr.addEventListener('keydown',e=>{if(e.target===tr&&(e.key==='Enter'||e.key===' ')){e.preventDefault();go()}})});
   bindPast();
+}
+
+/* ---------- 進み具合の数（ホームと評価シートの一覧） ---------- */
+function countCards(ids){const ms=ids.map(id=>S.m[id]),n=ms.length,ts=ms.map(nextTask);
+  const c=(l,v,bad)=>`<div class="card" ${bad?'style="background:var(--bad-soft)"':''}><span ${bad?'style="color:var(--bad)"':''}>${l}</span><b ${bad?'style="color:var(--bad)"':''}>${v}</b></div>`;
+  return `<div class="cards" style="margin:8px 0 12px">${c('自己評価の提出',ms.filter(m=>m.submitted).length+' / '+n)}${c('管理者の評価',ms.filter(m=>bavg(m,m.boss).miss===0).length+' / '+n)}${c('公開',ms.filter(m=>m.published).length+' / '+n)}${c('期限を過ぎた',ts.filter(t=>t.late).length+'名',ts.some(t=>t.late))}</div>`}
+/* ---------- 1. ホーム（いまやること） ---------- */
+function renderHome(){
+  const v=V(),i=phaseNow(),f=FLOW[i],d=dueDate(i),left=daysTo(d);
+  const phLine=`<p class="note" style="margin-top:2px">いまの段階：<b>${esc(f.t)}</b>${d?'（'+mdS(d)+'まで・'+(left>=0?'あと'+left+'日':(-left)+'日過ぎています')+'）':''}。${esc(v.role==='self'?f.self:f.admin)}</p>`;
+  if(v.role==='self'){const m=S.m[v.mid];
+    if(!m){app.innerHTML=`<section class="hpanel"><h1>ホーム</h1><p class="note">今期の評価シートはまだありません。</p></section>`;return}
+    const k=bavg(m,m.self),its=items(m.grade).length,d3=dueDate(3),st=[
+      ['自己評価を入れて提出する',m.submitted?'提出しました':'あと '+(its-k.n)+' 項目'+(d3?'（'+mdS(d3)+'まで）':''),m.submitted,!m.submitted&&d3&&today0()>d3],
+      ['評価者が評価をつける',m.published||bavg(m,m.boss).miss===0?'つけ終わりました':'評価者がつけます',m.published,false],
+      ['結果とフィードバックを見る',m.published?'公開されました':'公開されると見られます'+(dueDate(5)?'（'+mdS(dueDate(5))+'ごろ）':''),m.published,false]];
+    app.innerHTML=`<section class="hpanel"><h1>ホーム　<span class="muted">${esc(m.name)}・${esc(S.period)}</span></h1>${phLine}
+      <h2 style="margin-top:12px">わたしのやること</h2>
+      <div class="tw"><table><tbody>${st.map((x,n)=>`<tr><td style="width:36px"><span class="sbox">${n+1}</span></td><td><b>${esc(x[0])}</b><div class="muted">${x[3]?'<span class="late">遅れ</span>':''}${esc(x[1])}</div></td><td>${x[2]?'<span class="pill p-ok">済み</span>':''}</td></tr>`).join('')}</tbody></table></div>
+      <div class="addrow">${m.submitted?'':'<button class="btn primary" type="button" data-go="self">自己評価を入力する</button>'}${m.published?'<button class="btn primary" type="button" data-go="fb">結果を見る</button>':''}<button class="btn" type="button" data-go="graph">グラフを見る</button></div></section>`;
+    app.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>{S.page='list';S.stab=b.dataset.go;shell();render();window.scrollTo(0,0)}));return}
+  const vis=visIds();
+  const rows=vis.map(id=>({id,m:S.m[id],x:nextTask(S.m[id])})).filter(r=>!r.x.done).sort((a,b)=>(b.x.late-a.x.late)||(b.x.mine-a.x.mine)||((a.x.due||0)-(b.x.due||0)));
+  const me=myEmpId(),own=S.m[me];
+  app.innerHTML=`<section class="hpanel"><h1>ホーム　<span class="muted">${esc(S.period)}・${vis.length}名</span></h1>${phLine}
+    ${countCards(vis)}
+    <h2>いまやること（${rows.length}件）</h2>
+    ${rows.length?`<div class="tw"><table><thead><tr><th>名前</th><th>次にやること（期限）</th><th>やる人</th><th></th></tr></thead><tbody>
+      ${rows.map(r=>`<tr><td>${esc(r.m.name)}</td><td>${taskCell(r.x)}</td><td>${r.x.mine?'<b>'+esc(r.x.who)+'</b>':esc(r.x.who)}</td><td><button class="btn small" type="button" data-hopen="${r.id}" data-htab="${r.x.tab||'sheet'}">開く</button></td></tr>`).join('')}
+    </tbody></table></div>`:'<p class="note">いまやることはありません。全員の結果が公開されています。</p>'}
+    ${own&&!TEST?`<p class="note" style="margin-top:12px">自分の評価：${esc(statusOf(own)[0])}。「自分の評価」に切り替えると、自分のシートが見られます。</p>`:''}</section>`;
+  app.querySelectorAll('[data-hopen]').forEach(b=>b.addEventListener('click',()=>{if(!canOpen(b.dataset.hopen))return;S.tab=b.dataset.htab;openPerson(b.dataset.hopen)}));
+}
+/* ---------- 3. 分析（ランクの分布・等級×ランク・評価者×ランク） ---------- */
+function renderAnalysis(){
+  const vis=visIds(),R=['S','A','B','C','D'],rk={};vis.forEach(id=>{const m=S.m[id],t=total(m);rk[id]=t==null?'未入力':rank(t,capB(m))});
+  const n=vis.length||1,cnt=r=>vis.filter(id=>rk[id]===r).length,mx=Math.max(1,...R.concat(['未入力']).map(cnt));
+  const gname={'5':'等級5','4M':'等級4M','4S':'等級4S','3':'等級3','2':'等級2','1':'等級1','L':'現地','P':'アルバイト'};
+  const gs=GORDER.filter(g=>vis.some(id=>S.m[id].grade===g));
+  const leads=[...new Set(vis.map(id=>S.m[id].lead||''))];
+  app.innerHTML=`<section class="hpanel"><h1>分析　<span class="muted">${esc(S.period)}・${vis.length}名（管理者の評価）</span></h1>
+    <p class="note">総合点が出ている人だけ数えます。等級や評価者ごとに、ランクがかたよっていないか（甘い・辛い）を見ます。</p>
+    <div class="grid2" style="margin-top:10px">
+      <div class="box"><b>1. ランクの分布</b><div class="dbar" style="margin-top:8px">${R.concat(['未入力']).map(r=>{const c=cnt(r);return `<span>${r==='未入力'?'<span class="muted">未入力</span>':'<span class="rank r-'+r+'">'+r+'</span>'}</span><span><i style="width:${c/mx*70}%;${r==='未入力'?'background:var(--line)':''}"></i>${c}名（${Math.round(c/n*100)}%）</span>`}).join('')}</div></div>
+      <div class="box"><b>2. 評価者ごと</b><div class="tw" style="margin-top:8px"><table><thead><tr><th>評価者</th>${R.map(r=>`<th class="n">${r}</th>`).join('')}<th class="n">平均</th></tr></thead><tbody>
+        ${leads.map(l=>{const ids=vis.filter(id=>(S.m[id].lead||'')===l),ts=ids.map(id=>total(S.m[id])).filter(x=>x!=null);
+          return `<tr><td>${esc(l?leadName(S.m[ids[0]]):'未設定')}</td>${R.map(r=>`<td class="n">${ids.filter(id=>rk[id]===r).length||''}</td>`).join('')}<td class="n">${ts.length?ftot(ts.reduce((a,b)=>a+b,0)/ts.length):'—'}</td></tr>`}).join('')}
+      </tbody></table></div></div>
+    </div>
+    <div class="box" style="margin-top:14px"><b>3. 等級 × ランク</b><div class="tw" style="margin-top:8px"><table><thead><tr><th>等級</th>${R.map(r=>`<th><span class="rank r-${r}">${r}</span></th>`).join('')}<th class="muted">未入力</th></tr></thead><tbody>
+      ${gs.map(g=>`<tr><td>${gname[g]||g}</td>${R.concat(['未入力']).map(r=>`<td>${vis.filter(id=>S.m[id].grade===g&&rk[id]===r).map(id=>`<button type="button" class="linkname" data-aopen="${id}" style="font-weight:400;margin-right:6px">${esc(S.m[id].name)}</button>`).join('')}</td>`).join('')}</tr>`).join('')}
+    </tbody></table></div></div></section>`;
+  app.querySelectorAll('[data-aopen]').forEach(b=>b.addEventListener('click',()=>{if(canOpen(b.dataset.aopen)){S.tab='sheet';openPerson(b.dataset.aopen)}}));
+}
+/* ---------- 7. 基準（見出しごとの「基準を変える」を1か所に） ---------- */
+function renderRules(){
+  app.innerHTML=`<section class="hpanel"><h1>基準</h1>
+    <p class="note">評価の決まりを変える画面です。${TEST?'テスト用では保存しません（テストを終わると元に戻ります）。':'変えられるのは全体管理だけです。'}「評価制度」の各見出しにある「基準を変える」と同じものです。</p>
+    ${Object.keys(RSEC).map((k,i)=>`<div style="border-top:1px solid var(--line);padding:10px 0"><div class="head"><h2 style="margin:0">${i+1}. ${esc(RSEC[k].h)}${RSEC[k].calc?' <span class="pill p-warn" style="font-size:11px">点が変わる</span>':''}</h2>
+      <button class="btn small ${rlSec===k?'':'ghost'}" type="button" data-rsec="${k}">${rlSec===k?'編集中':'基準を変える'}</button></div>${rlSec===k?rulesSecHTML(k):''}</div>`).join('')}
+  </section>${rlSec==='base'?baseHTML():''}`;
+  app.querySelectorAll('[data-rsec]').forEach(b=>b.addEventListener('click',()=>openSec(b.dataset.rsec,'')));
+  bindRules();if(rlSec==='base')bindBase();
+}
+/* ---------- 社員のページ ①：評価シート（成果と行動を1枚で） ---------- */
+function tabSheet(m,b,ed){
+  const r=RATIO[m.grade],sk=seika(m),k=koudou(m),tt=total(m),raw=rank(tt),rk=rank(tt,capB(m));
+  const steps=[['自己評価の提出',m.submitted],['成果の数字',m.kind==='part'||m.seikaIn],['管理者の評価',bavg(m,m.boss).miss===0],['公開',m.published]];
+  const ev=data.evaluations.find(v=>v.empId===m.id&&v.period===S.period&&!isLegacy(v)),x=nextTask(m);
+  const f2=v=>v==null||isNaN(v)?'—':(Math.round(v*100)/100).toFixed(2);
+  let sRows='';
+  if(m.kind==='part')sRows='<tr><td colspan="6" class="muted">アルバイトは、行動だけで評価します（成果の数字はありません）。</td></tr>';
+  else if(m.kind==='local'){const L=locCalc(m),nm=['動いた数','確率（提案率）','決まった数'],hw=['リスト追加・新規企業の発掘・集客を目標と比べる','提案した数 ÷ 募集人数を標準と比べる','内定の数を標準と比べる'];
+    sRows=nm.map((l,i)=>`<tr><td>${l}</td><td class="muted">${hw[i]}</td><td class="n">${SK.w[i]}%</td><td class="n">—</td><td class="n"><span class="sbox">${fx(L.g[i])}</span></td><td class="n">${L.g[i]==null?'—':f2(L.g[i]*SK.w[i]/100)}</td></tr>`).join('')}
+  else{const t=tantoP(m),ep=eigyoP(m),kp=kanriP(m),z=!m.seikaIn;
+    sRows=[['担当の量','企業 ÷ 20 ＋ 人材 ÷ 100',m.mix.tanto,z?'—':t.q.toFixed(2),z?null:t.p],['営業','動いた数・確率・決まった数',m.mix.eigyo,z||!m.mix.eigyo?'—':m.decided+'件決定',z||!m.mix.eigyo?null:ep],['管理（改善）','完了して部長が確認した改善',m.mix.kanri,z?'—':m.kaizen+'件',z?null:kp]]
+      .map(([l,h,w,num,p])=>`<tr><td>${l}</td><td class="muted">${h}</td><td class="n">${w}%</td><td class="n">${num}</td><td class="n"><span class="sbox">${p==null?'—':fx(p)}</span></td><td class="n">${p==null||!w?'—':f2(p*w/100)}</td></tr>`).join('')}
+  let no=0;
+  const kRows=groupsOf(m.grade).map(g=>`<tr><th colspan="6" style="background:var(--soft)">${esc(g.l)}</th></tr>`+g.items.map(i=>{const sv=numv(m.self[i]),bv=numv(m.boss[i]),na=m.boss[i]!=null&&bv==null;
+    return `<tr><td><span class="muted">${++no}</span> ${esc(i)}${MUST.includes(i)?' <span class="pill p-warn">必須</span>':''}</td><td class="muted">${esc((DESC[i]||[''])[0])}</td><td class="n">${itemMin(i,m)}</td>
+      <td class="n"><span class="sbox">${sv==null?(m.self[i]!=null?'外':'—'):sv}</span></td><td class="n"><span class="sbox ${isWeak(i,bv,m)?'low':''}">${bv==null?(na?'外':'—'):bv}</span></td><td class="n">${m.memo[i]?'あり':''}</td></tr>`}).join('')).join('');
+  b.innerHTML=`<div class="addrow" style="margin-top:12px">${steps.map((s,i)=>`<span class="pill ${s[1]?'p-ok':'p-soft'}">${i+1} ${s[0]}${s[1]?'　済み':''}</span>`).join('')}
+      <span style="flex:1"></span><span class="muted">${ev&&ev.updatedAt?'最後に変えた日 '+esc(new Date(ev.updatedAt).toLocaleString('ja-JP')):''}</span></div>
+    <p class="note">次にやること：${taskCell(x)}${x.done?'':'　やる人：'+esc(x.who)}</p>
+    <h3>今期の目標</h3>
+    ${ed?`<textarea class="sm" id="sh-goal" rows="3" style="width:100%" placeholder="期初に評価者と本人で決めた目標を書きます（数字と期限があると、期末に見比べやすい）">${esc(m.goal||'')}</textarea>`:`<div class="box">${m.goal?esc(m.goal).replace(/\n/g,'<br>'):'<span class="muted">まだ書いていません。</span>'}</div>`}
+    <h3>成果（${Math.round(r*100)}%）</h3>
+    <div class="tw"><table><thead><tr><th style="width:18%">項目</th><th>数え方</th><th class="n">ウェイト</th><th class="n">数字</th><th class="n">点</th><th class="n">評点</th></tr></thead><tbody>${sRows}
+      ${m.kind==='part'?'':`<tr class="total"><td colspan="5" class="n">成果の点${m.seikaIn?'':'（数字がまだ入っていません）'}</td><td class="n">${f2(sk)}</td></tr>`}</tbody></table></div>
+    <p class="note">評点＝点 × ウェイト。数字を入れたり直したりするのは「② 成果」です。</p>
+    <h3>行動（${Math.round((1-r)*100)}%）</h3>
+    <div class="tw"><table><thead><tr><th style="width:26%">項目</th><th>見るところ</th><th class="n">基準</th><th class="n">自己</th><th class="n">管理者</th><th class="n">メモ</th></tr></thead><tbody>${kRows}
+      <tr class="total"><td colspan="3" class="n">行動の点（平均）</td><td class="n">${f2(bavg(m,m.self).a)}</td><td class="n">${f2(k.a)}</td><td></td></tr></tbody></table></div>
+    <p class="note">赤い枠＝基準より低い点。「外」＝対象外。点を付けたりメモを書いたりするのは「③ 行動」です。</p>
+    ${limLine(m,k)}
+    <div class="box" style="margin-top:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span>${m.kind==='part'?'行動 '+f2(k.a)+' × 100%':'成果 '+f2(sk)+' × '+Math.round(r*100)+'% ＋ 行動 '+f2(k.a)+' × '+Math.round((1-r)*100)+'%'}</span><span style="flex:1"></span>
+      <span class="score">${ftot(tt)}</span> <span class="rank r-${rk}">${rk}</span></div>
+    ${capWhy(m,raw,rk)}`;
+  const g=b.querySelector('#sh-goal');if(g)g.addEventListener('input',()=>{m.goal=g.value;save()});
 }
 
 /* ---------- 成果の数え方（業務管理システムから） ---------- */
@@ -8131,6 +8275,7 @@ function rulesSecHTML(k){
     body=FLOW.map((f,i)=>`<div class="box" style="margin-top:8px"><b>${i+1}</b><div class="formgrid">
       <div><label>段階の名前</label><input class="sc rl-flow" data-i="${i}" data-f="t" value="${esc(f.t)}" ${W}></div>
       <div><label>時期</label><input class="sc rl-flow" data-i="${i}" data-f="d" value="${esc(f.d)}" ${W}></div>
+      <div><label>締め切りの日（${esc(S.period)}の場合）</label><input type="date" class="sc rl-due" data-i="${i}" value="${isoD(dueDate(i))}"></div>
       <div style="grid-column:1/-1"><label>管理者の画面の説明</label><textarea class="sm rl-flow" data-i="${i}" data-f="admin" rows="2" ${W}>${esc(f.admin)}</textarea></div>
       <div style="grid-column:1/-1"><label>本人の画面の説明</label><textarea class="sm rl-flow" data-i="${i}" data-f="self" rows="2" ${W}>${esc(f.self)}</textarea></div></div></div>`).join('');
   } else if(k==='sougou'){
@@ -8211,7 +8356,10 @@ function rulesSecHTML(k){
 /* 編集の枠から、その見出しの分だけ読む。おかしいときは {err} */
 function readSec(k){
   const box=app.querySelector('#rl-box'),v=id=>{const e=box.querySelector('#'+id);return e?e.value:''};
-  if(k==='flow'){const f=FLOW.map(x=>({t:x.t,d:x.d,admin:x.admin,self:x.self}));box.querySelectorAll('.rl-flow').forEach(e=>f[+e.dataset.i][e.dataset.f]=e.value.trim());
+  if(k==='flow'){const f=FLOW.map(x=>({t:x.t,d:x.d,admin:x.admin,self:x.self,due:x.due}));box.querySelectorAll('.rl-flow').forEach(e=>f[+e.dataset.i][e.dataset.f]=e.value.trim());
+    /* 日付は、期の始まりから何か月目の何日かにして持つ（ほかの期にもそのまま使える） */
+    const px=/^(\d{4})(上期|下期)$/.exec(S.period||'');box.querySelectorAll('.rl-due').forEach(e=>{const v=/^(\d{4})-(\d{2})-(\d{2})$/.exec(e.value);if(!v||!px)return;
+      f[+e.dataset.i].due={m:(+v[1]*12+(+v[2]-1))-(+px[1]*12+(px[2]==='上期'?0:6)),d:+v[3]}});
     if(f.some(x=>!x.t))return{err:'段階の名前を空にはできません'};return{flow:f}}
   if(k==='sougou'){const ratio={};GORDER.forEach(g=>{ratio[g]=g==='P'?0:Math.max(0,Math.min(100,+v('rl-r-'+g)||0))/100});return{ratio,dig:+v('rl-dig')===2?2:1,bmode:v('rl-bmode')==='item'?'item':'group'}}
   if(k==='seika'){const std={};Object.keys(RATE_LABEL).concat(['dec']).forEach(x=>std[x]=(+v('rl-std-'+x)||0)/100);std.decided=+v('rl-std-decided')||0;
@@ -8247,9 +8395,9 @@ async function saveSec(k,part){
   if(part)Object.assign(r,part);else RSEC[k].f.forEach(x=>delete r[x]);
   r._at=new Date().toISOString();r._by=myEmail();
   data.evalRules=r;
-  if(TEST){rulesDirty=false;rlSec='';render();toast('テスト用：この基準でためしています（保存しません）');return}
+  if(TEST){rulesDirty=false;rlSec='';applyRules();shell();render();toast('テスト用：この基準でためしています（保存しません）');return}
   if(msg)msg.textContent='保存中…';
-  try{await q(sb.from('org_chart').upsert({id:'eval_rules',doc:{rules:r},updated_at:new Date().toISOString(),updated_by:myEmail()}));rulesDirty=false;rlSec='';render();toast(part?'「'+RSEC[k].h+'」の基準を保存しました':'「'+RSEC[k].h+'」を決まりの値に戻しました')}
+  try{await q(sb.from('org_chart').upsert({id:'eval_rules',doc:{rules:r},updated_at:new Date().toISOString(),updated_by:myEmail()}));rulesDirty=false;rlSec='';applyRules();shell();render();toast(part?'「'+RSEC[k].h+'」の基準を保存しました':'「'+RSEC[k].h+'」を決まりの値に戻しました')}
   catch(e){data.evalRules=prev;if(msg)msg.textContent='保存できませんでした：'+(e.message||e)}}
 function bindRules(){
   const box=app.querySelector('#rl-box');if(!box)return;const k=box.dataset.sec;
@@ -8348,15 +8496,15 @@ function bindPast(){
 }
 function renderDetail(){
   const m=S.m[S.sel],el=document.getElementById('detail'),ed=canEditAny(m);
-  const tabs=[['graph','グラフで見る'],['seika','成果'],['koudou','行動'],['sougou','総合・フィードバック']].concat(legacyOf(m.id).length?[['legacy','前の評価（参考）']]:[]);
-  if(S.tab==='legacy'&&!legacyOf(m.id).length)S.tab='graph';
+  const tabs=[['sheet','評価シート'],['seika','成果'],['koudou','行動'],['sougou','総合・フィードバック'],['graph','グラフで見る']].concat(legacyOf(m.id).length?[['legacy','前の評価（参考）']]:[]);
+  if(!tabs.some(t=>t[0]===S.tab))S.tab='sheet';
   el.innerHTML=`<div class="head"><div><h2 style="margin:0">${esc(m.name)}　<span class="muted">${gl(m)}／${esc(m.dept)}${m.title?'　'+esc(m.title):''}／評価：${leadName(m)}</span></h2></div>
     ${ed?'<span class="pill p-acc">編集できます</span>':'<span class="pill p-soft">閲覧のみ</span>'}</div>
     <div class="tabs" role="tablist">${tabs.map(([k,l],n)=>`<button class="tab" role="tab" type="button" data-tab="${k}" aria-selected="${S.tab===k}">${'①②③④⑤⑥'[n]} ${l}</button>`).join('')}</div>
     <div id="tabbody"></div>`;
   el.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{S.tab=b.dataset.tab;save();renderDetail()}));
   const body=el.querySelector('#tabbody');
-  ({graph:(mm,bb)=>tabGraph(mm,bb,'admin'),seika:tabSeika,koudou:tabKoudou,sougou:tabSougou,legacy:(mm,bb)=>tabLegacy(mm.id,bb,mm)})[S.tab](m,body,ed);
+  ({sheet:tabSheet,graph:(mm,bb)=>tabGraph(mm,bb,'admin'),seika:tabSeika,koudou:tabKoudou,sougou:tabSougou,legacy:(mm,bb)=>tabLegacy(mm.id,bb,mm)})[S.tab](m,body,ed);
 }
 
 function num(id,val,dis){return `<input type="number" id="${id}" value="${val}" min="0" step="1" ${dis?'disabled':''}>`}
@@ -8797,42 +8945,58 @@ function startTest(){
     Object.assign(m,{published:!!x.published,fb:x.fb||'',memo:x.memo||{}});
     return{id:'testv-'+(i+1),empId:e.id,period:P,status:'',sheet:sheetOf(m)}});
   TEST=true;data.employees=emps;data.evaluations=evs;data.evalBase=REAL.base?Object.assign({},REAL.base):null;
-  S.period=P;S.page='list';S.viewer='admin';S.pid=null;S.sel=null;S.pleg=null;ovSel=null;
+  S.period=P;S.page='home';S.viewer='admin';S.pid=null;S.sel=null;S.pleg=null;ovSel=null;
   build();shell();render();window.scrollTo(0,0);
 }
 function endTest(){
   if(!TEST)return false;clearTimeout(saveT);saveT=null;TEST=false;
   data.employees=REAL.emp;data.evaluations=REAL.ev;data.evalBase=REAL.base;data.evalRules=REAL.rules;S.period=REAL.period;REAL=null;rlSec='';rulesDirty=false;
-  S.page='list';S.viewer='admin';S.pid=null;S.sel=null;S.pleg=null;ovSel=null;return true}
+  S.page='home';S.viewer='admin';S.pid=null;S.sel=null;S.pleg=null;ovSel=null;return true}
 
 /* ---------- 画面の枠（期・表示の切り替え） ---------- */
 function shell(){
   const adm=evAdm(),ps=[...new Set(data.evaluations.filter(v=>!isLegacy(v)).map(v=>v.period).filter(Boolean).concat(S.period))].sort();
-  root.innerHTML=`${TEST?'<div class="warnline" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 10px"><span><b>テスト用の画面です。</b>見本の社員（見本 一郎〜六花、部長・室長の見本 七海〜十和、赤点率の見本 十一）でためせます。<br>見本 十一は、規律・ルールの4項目がみな2点の人です。赤点は1項目ずつ数えるので4つ（必須3つは重さ2倍で、重さ7）になり、赤点率23%でランクの上限はCです（前の「分類の数」の数え方なら1つと数えて上限Aでした）。総合タブで内訳が見られます。<br><b>改善（A〜K）</b>は「① 評価制度の概要」の一番上の表で、対応済みかどうかが見られます。「設定で選べる」ものは、成果の数え方の「基準を変える」→「チーム案を入れる」でためせます。ここで入れた点・メモ・会社基準は<b>保存されません</b>。本番のデータは変わりません。</span><button class="btn primary" type="button" id="hy-testend">テスト用を終わる</button></div>':''}<div class="hy-top">
+  root.innerHTML=`${TEST?'<div class="warnline" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 10px"><span><b>テスト用の画面です。</b>見本の社員（見本 一郎〜六花、部長・室長の見本 七海〜十和、赤点率の見本 十一）でためせます。<br>見本 十一は、規律・ルールの4項目がみな2点の人です。赤点は1項目ずつ数えるので4つ（必須3つは重さ2倍で、重さ7）になり、赤点率23%でランクの上限はCです（前の「分類の数」の数え方なら1つと数えて上限Aでした）。総合タブで内訳が見られます。<br><b>改善（A〜K）</b>は「評価制度」の一番上の表で、対応済みかどうかが見られます。「設定で選べる」ものは、成果の数え方の「基準を変える」→「チーム案を入れる」でためせます。ここで入れた点・メモ・会社基準は<b>保存されません</b>。本番のデータは変わりません。</span><button class="btn primary" type="button" id="hy-testend">テスト用を終わる</button></div>':''}<div class="hy-top">
     <b class="hy-title">評価管理${TEST?'（テスト用）':''}</b>
     ${S.page==='org'?'':`<label class="muted" for="hy-period">期</label><select class="sc" id="hy-period" ${TEST?'disabled':''}>${ps.map(p=>`<option ${p===S.period?'selected':''}>${esc(p)}</option>`).join('')}</select>
     ${adm&&!TEST?'<button class="btn" type="button" id="hy-newp">＋ 期を追加</button>':''}`}
-    ${evTestOk()&&!TEST?'<button class="btn" type="button" id="hy-test" title="見本の社員で、点の付け方やグラフをためします。何も保存しません">テスト用でためす</button>':''}
-    ${S.page==='settings'||S.page==='overview'||S.page==='org'?'':'<label class="muted" for="hy-viewer">表示</label><select class="sc" id="hy-viewer"></select>'}
-    <span style="flex:1"></span><span class="muted" id="hy-saved"></span>
+    <div class="hy-steps" aria-label="半期の流れ">${FLOW.map((f,i)=>{const pn=phaseNow(),d=dueDate(i);return `${i?'<i>›</i>':''}<span class="${i<pn?'done':i===pn?'now':''}" title="${esc(f.t+'（'+f.d+'）')}">${i+1} ${esc(f.t.replace(/^期初：/,''))}${d?' '+mdS(d):''}</span>`}).join('')}</div>
+    <span style="flex:1"></span>${viewHTML()}<span class="muted" id="hy-saved"></span>
   </div>
-  <nav class="hy-menu" aria-label="評価管理のメニュー">${[['overview','① 評価制度の概要'],['org','② 組織図'],['list',adm||evLead()?'③ 社員の一覧':'③ わたしの評価']].concat(adm?[['settings','④ 対象者の設定']]:[]).filter(x=>!TEST||(x[0]!=='org'&&x[0]!=='settings')).map(([k,l])=>`<button type="button" data-menu="${k}" ${S.page===k||(k==='list'&&S.page==='person')?'aria-current="page"':''}>${l}</button>`).join('')}</nav>
-  <div id="hy-app" class="hy-main"></div>`;
+  <div class="hy-wrap"><nav class="hy-side" aria-label="評価管理のメニュー">${navHTML()}</nav>
+  <div id="hy-app" class="hy-main"></div></div>`;
   app=root.querySelector('#hy-app');
   const vs=root.querySelector('#hy-viewer');
-  if(vs){vs.innerHTML=['管理する人','本人の画面'].map(g=>{const l=VIEWERS.filter(v=>v.grp===g);return l.length?`<optgroup label="${g}">${l.map(v=>`<option value="${v.id}">${esc(v.name)}</option>`).join('')}</optgroup>`:''}).join('');
-    vs.value=S.viewer;vs.addEventListener('change',()=>{S.viewer=vs.value;render()})}
+  if(vs){vs.innerHTML='<option value="">—</option>'+VIEWERS.filter(v=>v.role==='self').map(v=>`<option value="${v.id}">${esc(v.name)}</option>`).join('');
+    vs.value=V().role==='self'?S.viewer:'';vs.addEventListener('change',()=>{if(!vs.value)return;flush();S.viewer=vs.value;if(S.page==='analysis'||S.page==='rules'||S.page==='settings')S.page='home';shell();render()})}
+  root.querySelectorAll('[data-vw]').forEach(b=>b.addEventListener('click',()=>{flush();S.viewer=b.dataset.vw;if(V().role==='self'&&(S.page==='analysis'||S.page==='rules'||S.page==='settings'||S.page==='person'))S.page='home';shell();render()}));
+  const st=root.querySelector('#hy-side-test');if(st)st.addEventListener('click',()=>{if(TEST){endTest();build();shell();render()}else startTest()});
   const hp=root.querySelector('#hy-period');if(hp)hp.addEventListener('change',e=>{flush();S.period=e.target.value;S.pleg=null;build();if(S.page==='person'&&S.m[S.pid])S.sel=S.pid;shell();render()});
-  root.querySelectorAll('[data-menu]').forEach(b=>b.addEventListener('click',()=>{flush();S.page=b.dataset.menu;S.pleg=null;if(S.page==='list'&&evLead())S.viewer='lead';build();shell();render();window.scrollTo(0,0)}));
-  const tb=root.querySelector('#hy-test');if(tb)tb.addEventListener('click',startTest);
+  root.querySelectorAll('[data-menu]').forEach(b=>b.addEventListener('click',()=>{flush();S.page=b.dataset.menu;S.pleg=null;build();shell();render();window.scrollTo(0,0)}));
   const te=root.querySelector('#hy-testend');if(te)te.addEventListener('click',()=>{endTest();build();shell();render();window.scrollTo(0,0)});
   const np=root.querySelector('#hy-newp');if(np)np.addEventListener('click',()=>{const p=(prompt('新しい期の名前を入力してください（例：2027上期）')||'').trim();if(!p)return;flush();S.period=p;build();shell();render()});
 }
-function syncTop(){const vs=root&&root.querySelector('#hy-viewer');if(vs)vs.value=S.viewer}
+/* 左のメニュー。番号は見えている順に 1 から付ける */
+function navHTML(){
+  const adm=evAdm(),self=V().role==='self';
+  const groups=self?[['',[['home','ホーム'],['list','わたしの評価']]],['知る',[['overview','評価制度'],['org','組織図']]]]
+    :[['',[['home','ホーム']]],['評価する',[['list','評価シート'],['analysis','分析']]],['知る',[['overview','評価制度'],['org','組織図']]]].concat(adm?[['全体管理だけ',[['settings','対象者'],['rules','基準']]]]:[]);
+  let n=0;
+  const body=groups.map(([h,its])=>{const l=its.filter(([k])=>!TEST||(k!=='org'&&k!=='settings'));if(!l.length)return '';
+    return (h?`<div class="gh">${h}</div>`:'')+l.map(([k,lb])=>`<button type="button" data-menu="${k}" ${S.page===k||(k==='list'&&S.page==='person')?'aria-current="page"':''}><span class="no">${++n}</span>${lb}</button>`).join('')}).join('');
+  return body+(evTestOk()?`<div class="foot"><button type="button" id="hy-side-test" title="見本の社員で、点の付け方やグラフをためします。何も保存しません">${TEST?'テスト用を終わる':'テスト用でためす'}</button></div>`:'')}
+/* 見る立場：管理者として／自分の評価。全体管理は、ほかの人の本人の画面も選べる */
+function viewHTML(){
+  const mg=VIEWERS.find(v=>v.role!=='self'),me=VIEWERS.find(v=>v.id==='self-'+myEmpId()),cur=V();
+  const seg=mg&&me?`<div class="vseg" role="group" aria-label="見る立場"><button type="button" data-vw="${mg.id}" aria-pressed="${cur.role!=='self'}">管理者として</button><button type="button" data-vw="${me.id}" aria-pressed="${cur.id===me.id}">自分の評価</button></div>`
+    :mg&&cur.role==='self'?`<button class="btn small" type="button" data-vw="${mg.id}">管理者の画面に戻る</button>`:'';
+  const others=evAdm()&&VIEWERS.some(v=>v.role==='self'&&(!me||v.id!==me.id))?`<label class="muted" for="hy-viewer">本人の画面</label><select class="sc" id="hy-viewer" style="max-width:170px"></select>`:'';
+  return seg+others}
+function syncTop(){const vs=root&&root.querySelector('#hy-viewer');if(vs)vs.value=V().role==='self'?S.viewer:''}
 function mount(el){
   flush();root=el;
   if(!S.period){const ps=[...new Set(data.evaluations.filter(v=>!isLegacy(v)).map(v=>v.period).filter(Boolean))].sort();S.period=ps[ps.length-1]||'2026下期'}
-  build();shell();render();
+  S.phase=phaseNow();build();shell();render();
 }
 /* ほかの画面（タレントなど）から、新しい形のシートの点とランクを出す */
 function calc(v){applyRules();if(isLegacy(v))return null;const e=empById(v.empId);if(!e)return null;const m=memberFrom(e,v),t=total(m);return{seika:seika(m),koudou:koudou(m).a,total:t,rank:rank(t,capB(m))}}
