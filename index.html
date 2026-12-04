@@ -1809,7 +1809,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261204.105';
+const APP_VER = 'ver.20261204.106';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -8985,10 +8985,10 @@ function shell(){
 function navHTML(){
   const adm=evAdm(),self=V().role==='self';
   const groups=self?[['',[['home','ホーム'],['list','わたしの評価']]],['知る',[['overview','評価制度'],['org','組織図']]]]
-    :[['',[['home','ホーム']]],['評価する',[['list','評価シート'],['analysis','分析']]],['知る',[['overview','評価制度'],['org','組織図']]]].concat(adm?[['全体管理だけ',[['settings','対象者'],['rules','基準']]]]:[]);
+    :[['',[['home','ホーム']]],['評価する',[['list','評価シート'],['analysis','分析']]],['知る',[['overview','評価制度'],['org','組織図']]]].concat(adm?[['管理',[['settings','対象者'],['rules','基準']]]]:[]);
   let n=0;
   const body=groups.map(([h,its])=>{const l=its.filter(([k])=>!TEST||(k!=='org'&&k!=='settings'));if(!l.length)return '';
-    return (h?`<div class="gh">${ic({'評価する':'pen','知る':'book','全体管理だけ':'gear'}[h]||'')}${h}</div>`:'')+l.map(([k,lb])=>`<button type="button" data-menu="${k}" ${S.page===k||(k==='list'&&S.page==='person')?'aria-current="page"':''}><span class="no">${++n}</span>${lb}</button>`).join('')}).join('');
+    return (h?`<div class="gh">${ic({'評価する':'pen','知る':'book','管理':'gear'}[h]||'')}${h}</div>`:'')+l.map(([k,lb])=>`<button type="button" data-menu="${k}" ${S.page===k||(k==='list'&&S.page==='person')?'aria-current="page"':''}><span class="no">${++n}</span>${lb}</button>`).join('')}).join('');
   return body+(evTestOk()?`<div class="foot"><button type="button" id="hy-side-test" title="見本の社員で、点の付け方やグラフをためします。何も保存しません">${TEST?'テスト用を終わる':'テスト用でためす'}</button></div>`:'')}
 /* 見る立場：管理者として／自分の評価。全体管理は、ほかの人の本人の画面も選べる */
 function viewHTML(){
