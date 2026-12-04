@@ -378,6 +378,17 @@ button.btn.ghost{background:#fff;color:var(--sub);border:1px solid var(--border)
 .hy .pubbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 0;padding:10px 14px;border:1px solid var(--edge);border-radius:10px;background:var(--panel)}
 .hy .pubbar.on{background:var(--ok-soft,#e8f6ee);border-color:var(--ok)}
 .hy .savebar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 0}
+.hy .kpinote{margin:4px 0 10px;padding:10px 12px;border-radius:8px;background:var(--soft);font-size:13.5px;line-height:1.7}
+.hy .kpic{border:1px solid var(--edge);border-radius:10px;margin:10px 0;background:var(--panel)}
+.hy .kpih{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;background:var(--soft);border-bottom:1px solid var(--edge);border-radius:10px 10px 0 0}
+.hy .kpib{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 14px;padding:10px 12px}
+.hy .kpib label{display:block;font-size:12px;margin-bottom:2px}
+.hy .kpib .kl input{width:100%;margin-bottom:6px}
+.hy .kpic input.sc{border:1px solid var(--edge);border-radius:6px;padding:6px 9px;font:inherit;font-size:14px;background:#fff;min-height:34px}
+.hy .kpic input.sc:disabled{background:var(--soft)}
+.hy .kpih input.sc{font-weight:700}
+.hy .kres{padding:6px 0;font-size:14px}
+.hy .kpif{padding:0 12px 8px;text-align:right;font-size:12.5px}
 .hy .sheeth{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0 4px;padding:10px 14px;border:1px solid var(--edge);border-radius:10px;background:var(--accent-soft)}
 .hy .sheett{font-size:16px;font-weight:800;color:var(--accent);margin-right:6px}
 .hy .sec{border:1px solid var(--edge);border-radius:10px;padding:12px 14px;margin-top:14px;background:var(--panel)}
@@ -1841,7 +1852,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261205.131';
+const APP_VER = 'ver.20261205.132';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -7705,8 +7716,8 @@ function mk(name,grade,dept,title,lead,mix,kind){
     mix:{tanto:mix[0],eigyo:mix[1],kanri:mix[2]},companies:0,workers:0,moved:{a:0,t:0},
     rates:{newJob:[0,0],oldJob:[0,0],newDec:[0,0],oldDec:[0,0]},decided:0,kaizen:0,
     self:sc([],grade),boss:sc([],grade),peer:{},peerBy:'',loc:newLoc(),
-    cap:false,fb:'',ceo:'',ep:{},memo:{},memoPub:{},gyomu:null,kmin:{},mf:{},goal:'',review:'',raiseAmt:'',raiseWhy:'',ceoPub:false,mendan:'',bossPub:false}}
-const SHEET_KEYS=['submitted','published','seikaIn','mix','companies','workers','moved','rates','decided','kaizen','self','boss','peer','peerBy','loc','cap','fb','ceo','ep','memo','memoPub','gyomu','kmin','mf','goal','review','raiseAmt','raiseWhy','ceoPub','mendan','bossPub'];
+    cap:false,fb:'',ceo:'',ep:{},memo:{},memoPub:{},gyomu:null,kmin:{},mf:{},goal:'',review:'',raiseAmt:'',raiseWhy:'',ceoPub:false,mendan:'',bossPub:false,kpi:[],kpiP:{}}}
+const SHEET_KEYS=['submitted','published','seikaIn','mix','companies','workers','moved','rates','decided','kaizen','self','boss','peer','peerBy','loc','cap','fb','ceo','ep','memo','memoPub','gyomu','kmin','mf','goal','review','raiseAmt','raiseWhy','ceoPub','mendan','bossPub','kpi','kpiP'];
 
 /* 業務管理システムの数字を読む。数え方は業務管理のデータベースの eval_stats 関数1か所にまとめてある（マイページ「8. 評価制度」と同じ数字）。
    人は従業員のメールアドレスで結びつける。評価の結果は業務管理には書かない（業務管理はログインなしで読めるため） */
@@ -7755,7 +7766,7 @@ function applyGyomu(m,row){
 async function importGyomu(ids,btn){
   const lbl=btn.textContent;btn.disabled=true;btn.textContent='読み込み中…';
   try{const rows=await gyomuStats(S.period),miss=[];let n=0;
-    ids.forEach(id=>{const m=S.m[id];if(!m||m.kind==='part')return;const row=gyomuRow(rows,id);if(!row){miss.push(m.name);return}applyGyomu(m,row);n++});
+    ids.forEach(id=>{const m=S.m[id];if(!m||m.kind==='part'||isKpi(m))return;const row=gyomuRow(rows,id);if(!row){miss.push(m.name);return}applyGyomu(m,row);n++});
     save();render();
     alert(n+'名分を取り込みました。'+(miss.length?'\n業務管理システムにメールアドレスが一致する人がいなかった人：'+miss.join('、'):''))}
   catch(err){alert(err.message);btn.disabled=false;btn.textContent=lbl}}
@@ -7863,7 +7874,8 @@ const daysTo=d=>d?Math.round((d-today0())/86400000):null;
 function nextTask(m){const me=myEmpId(),lead=m.lead&&me&&m.lead===me?'あなた':leadName(m)+'（評価者）',self=m.id===me?'あなた':'本人';
   let t;
   if(!m.submitted)t={t:'自己評価の提出',who:self,ph:3};
-  else if(m.kind!=='part'&&!m.seikaIn)t={t:'成果の数字を入れる',who:'全体管理',ph:1,tab:'seika'};
+  else if(isKpi(m)&&!kpiDone(m))t=(m.kpi||[]).length&&kpiCalc(m).ws===100?{t:'成果目標の点をつける',who:lead,ph:4,tab:'seika'}:{t:'成果目標と実績を書く',who:self,ph:3,tab:'seika'};
+  else if(!isKpi(m)&&m.kind!=='part'&&!m.seikaIn)t={t:'成果の数字を入れる',who:'全体管理',ph:1,tab:'seika'};
   else if(bavg(m,m.boss).miss>0)t={t:'管理者の評価をつける',who:lead,ph:4,tab:'koudou'};
   else if(!m.published)t={t:'フィードバックを書いて公開する',who:lead,ph:5,tab:'sougou'};
   else return{t:'公開済み',done:true,who:'—'};
@@ -7907,7 +7919,20 @@ function locCalc(m){const L=m.loc;
   const av=a=>{const v=a.filter(x=>x!=null);return v.length?v.reduce((x,y)=>x+y,0)/v.length:null};
   const g=[av(mv),av(pr),av(dc)],w=SK.w.map(x=>x/100);let ws=0,ss=0;g.forEach((x,i)=>{if(x!=null){ws+=w[i];ss+=x*w[i]}});
   return{mv,pr,dc,g,total:ws?ss/ws:null}}
-function seika(m){if(!m.seikaIn)return null;if(m.kind==='local')return locCalc(m).total;
+/* ---------- 等級4以上の成果：本人が決める「成果目標」 ----------
+   kpi＝[{id,n:項目名,how:測り方,type:'num'|'text',t:目標,a:実績,dir:'up'|'down',w:ウェイト%,ev:根拠,l5,l3,l1:文の型の基準}]
+   kpiP＝{id:点}（文の型の点。評価者が付ける）。数字の型は、目標と比べて 150%以上＝5／120%以上＝4／100%以上＝3／70%以上＝2／それ未満＝1 */
+const KPI_G=['4S','4M','5'],KPI_BAND=[1.5,1.2,1.0,.7];
+const isKpi=m=>m&&m.kind==='staff'&&KPI_G.includes(m.grade);
+function kpiRow(m,it){let r=null,pt=null;
+  if(it.type==='text'){const v=(m.kpiP||{})[it.id];pt=v==null||v===''?null:+v}
+  else{const t=parseFloat(it.t),a=parseFloat(it.a);if(t>0&&!isNaN(a)){r=it.dir==='down'?(a<=0?KPI_BAND[0]:t/a):a/t;pt=band(r,KPI_BAND)}}
+  return{r,pt}}
+function kpiCalc(m){const L=m.kpi||[],rows=L.map(it=>Object.assign({it},kpiRow(m,it))),ws=L.reduce((a,x)=>a+(+x.w||0),0);
+  const ok=L.length>0&&ws===100&&rows.every(x=>x.pt!=null);
+  return{rows,ws,ok,total:ok?rows.reduce((a,x)=>a+x.pt*(+x.it.w||0),0)/100:null}}
+const kpiDone=m=>kpiCalc(m).ok;
+function seika(m){if(isKpi(m))return kpiCalc(m).total;if(!m.seikaIn)return null;if(m.kind==='local')return locCalc(m).total;
   const ep=eigyoP(m);if(ep==null&&m.mix.eigyo)return null;
   return(tantoP(m).p*m.mix.tanto+(ep||0)*m.mix.eigyo+kanriP(m)*m.mix.kanri)/100}
 function avg(o){const v=Object.values(o).filter(x=>x!=null&&x!=='');return v.length?{a:v.reduce((s,x)=>s+ +x,0)/v.length,n:v.length,miss:Object.keys(o).length-v.length}:{a:null,n:0,miss:Object.keys(o).length}}
@@ -8155,7 +8180,7 @@ function renderRules(){
 /* ---------- 社員のページ ①：評価シート（成果と行動を1枚で） ---------- */
 /* 評価シートの見出し（進み具合と次にやること）。中身はタブ */
 function sheetHead(m){
-  const steps=[['自己評価の提出',m.submitted],['成果の数字',m.kind==='part'||m.seikaIn],['管理者の評価',bavg(m,m.boss).miss===0],['公開',m.published]];
+  const steps=[['自己評価の提出',m.submitted],[isKpi(m)?'成果目標':'成果の数字',m.kind==='part'||(isKpi(m)?kpiDone(m):m.seikaIn)],['管理者の評価',bavg(m,m.boss).miss===0],['公開',m.published]];
   const ev=data.evaluations.find(v=>v.empId===m.id&&v.period===S.period&&!isLegacy(v)),x=nextTask(m);
   return `<div class="sheeth"><span class="sheett">評価シート</span>${steps.map((s,i)=>`<span class="pill ${s[1]?'p-ok':'p-soft'}">${i+1} ${s[0]}${s[1]?'　済み':''}</span>`).join('')}
     <span style="flex:1"></span><span class="muted">次にやること：${taskCell(x)}${x.done?'':'（'+esc(x.who)+'）'}${ev&&ev.updatedAt?'　最後に変えた日 '+esc(new Date(ev.updatedAt).toLocaleString('ja-JP')):''}</span></div>`}
@@ -8172,7 +8197,7 @@ function tabSeikaTop(m,b,ed,skEd){if(skEd===undefined)skEd=ed;
     ${ed?`<textarea class="sm" id="sh-review" rows="3" style="width:100%" placeholder="前期の目標に対して、できたこと・できなかったこと・その理由を書きます">${esc(m.review||'')}</textarea>`:txtBox(m.review)}</div>
     ${secH('','今期の目標','')}
     ${ed?`<textarea class="sm" id="sh-goal" rows="3" style="width:100%" placeholder="期初に評価者と本人で決めた目標を書きます（数字と期限があると、期末に見比べやすい）">${esc(m.goal||'')}</textarea>`:txtBox(m.goal)}</div>
-    ${secH('','成果の数字','')}<div id="sk-main"></div></div>`;
+    ${secH('',isKpi(m)?'成果目標':'成果の数字',isKpi(m)?'等級4以上は本人が決める':'')}<div id="sk-main"></div></div>`;
   const rv=b.querySelector('#sh-review');if(rv)rv.addEventListener('input',()=>{m.review=rv.value;save()});
   const g=b.querySelector('#sh-goal');if(g)g.addEventListener('input',()=>{m.goal=g.value;save()});
   tabSeika(m,b.querySelector('#sk-main'),skEd);
@@ -8615,9 +8640,52 @@ function renderDetail(){
   ({seika:tabSeikaTop,koudou:tabKoudou,sougou:tabSougou,raise:tabRaise})[S.tab](m,body,ed);
 }
 
+/* 成果目標の表（等級4以上）。selfEd＝項目・実績を書ける、bossEd＝文の型の点を付けられる */
+function tabKpi(m,b,selfEd,bossEd){
+  if(!Array.isArray(m.kpi))m.kpi=[];if(!m.kpiP)m.kpiP={};
+  const c=kpiCalc(m),wOpt=v=>[...Array(10)].map((_,i)=>(i+1)*10).map(n=>`<option value="${n}" ${+v===n?'selected':''}>${n}%</option>`).join(''),dis=selfEd?'':'disabled';
+  const card=(x,i)=>{const it=x.it,num=it.type!=='text',pct=x.r==null?'—':Math.round(x.r*100)+'%';
+    return `<div class="kpic" data-k="${i}">
+      <div class="kpih"><span class="sno">${i+1}</span>
+        <input class="sc kf" data-f="n" placeholder="項目名（例：部の決定数）" value="${esc(it.n||'')}" ${dis} style="flex:1;min-width:200px" aria-label="${i+1}の項目名">
+        <label class="muted">型</label><select class="sc kf" data-f="type" ${dis} aria-label="${i+1}の型"><option value="num" ${num?'selected':''}>数字で測る</option><option value="text" ${num?'':'selected'}>文で決める</option></select>
+        <label class="muted">ウェイト</label><select class="sc kf" data-f="w" ${dis} aria-label="${i+1}のウェイト"><option value="">—</option>${wOpt(it.w)}</select>
+        ${selfEd?`<button class="btn small ghost" type="button" data-kdel="${i}" title="この項目を消す">消す</button>`:''}</div>
+      <div class="kpib">
+        <div style="grid-column:1/-1"><label class="muted">測り方（何を、どう数えるか・何を見るか）</label><input class="sc kf" data-f="how" value="${esc(it.how||'')}" ${dis} style="width:100%" placeholder="例：期の中に決定報告を送った件数（部の全員分）"></div>
+        ${num?`<div><label class="muted">目標</label><input type="number" class="sc kf" data-f="t" value="${esc(it.t??'')}" ${dis} style="width:120px"></div>
+          <div><label class="muted">実績</label><input type="number" class="sc kf" data-f="a" value="${esc(it.a??'')}" ${dis} style="width:120px"></div>
+          <div><label class="muted">向き</label><select class="sc kf" data-f="dir" ${dis}><option value="up" ${it.dir!=='down'?'selected':''}>多いほどよい</option><option value="down" ${it.dir==='down'?'selected':''}>少ないほどよい</option></select></div>
+          <div><label class="muted">達成率 → 点</label><div class="kres">${pct} → <b>${x.pt??'—'}</b>点</div></div>`
+        :`<div style="grid-column:1/-1" class="kl"><label class="muted">5点の状態</label><input class="sc kf" data-f="l5" value="${esc(it.l5||'')}" ${dis} placeholder="例：新しい制度を全社で使い始め、問い合わせが減った">
+          <label class="muted">3点の状態</label><input class="sc kf" data-f="l3" value="${esc(it.l3||'')}" ${dis} placeholder="例：制度の案を作り、代表の承認を得た">
+          <label class="muted">1点の状態</label><input class="sc kf" data-f="l1" value="${esc(it.l1||'')}" ${dis} placeholder="例：案ができていない"></div>
+          <div><label class="muted">点（評価者が選ぶ）</label><select class="sc" data-kp="${esc(it.id)}" ${bossEd?'':'disabled'}><option value="">—</option>${[5,4,3,2,1].map(n=>`<option ${x.pt===n?'selected':''}>${n}</option>`).join('')}</select></div>`}
+        <div style="grid-column:1/-1"><label class="muted">実績と根拠（何をして、どうなったか）</label><textarea class="sm kf" data-f="ev" rows="2" ${dis} style="width:100%" placeholder="例：決定報告 18件（7〜12月）。うち新規企業 6件">${esc(it.ev||'')}</textarea></div>
+      </div>
+      <div class="kpif muted">評点 ${x.pt==null||!it.w?'—':(x.pt*(+it.w)/100).toFixed(2)}（点 × ウェイト）</div></div>`};
+  b.innerHTML=`<div class="kpinote">等級4以上は、仕事の中身と責任が人によって違うので、成果は<b>本人が決める成果目標</b>で見ます。3〜5項目を書き、ウェイトの合計を100%にします。数字の項目は目標と比べて点が出ます（150%以上＝5／120%以上＝4／100%以上＝3／70%以上＝2／それ未満＝1）。文の項目は、5点・3点・1点の状態を書いておき、評価者が点を選びます。<br><span class="muted">今期（はじめての期）は、期末に本人が書いて、そのまま評価します（代表の承認はなし）。面談のあと、次の期の目標を直します。</span></div>
+    ${c.rows.map(card).join('')||'<p class="muted" style="margin:10px 0">まだ成果目標がありません。</p>'}
+    <div class="addrow">${selfEd&&m.kpi.length<5?'<button class="btn" type="button" id="kadd">＋ 項目を足す</button>':''}
+      <span class="${c.ws===100?'':'late'}" style="${c.ws===100?'':'padding:2px 8px'}">ウェイトの合計 ${c.ws}%${c.ws===100?'':'（100%にしてください）'}</span>
+      <span style="flex:1"></span><span>成果の点 <span class="score">${c.total==null?'—':c.total.toFixed(2)}</span></span></div>`;
+  const re=()=>{const y=window.scrollY;render();window.scrollTo(0,y)};
+  b.querySelectorAll('.kpic').forEach(cd=>{const it=m.kpi[+cd.dataset.k];
+    cd.querySelectorAll('.kf').forEach(e=>{const f=e.dataset.f,live=['n','how','ev','l5','l3','l1'].includes(f);
+      e.addEventListener(live?'input':'change',()=>{it[f]=f==='w'?(e.value===''?'':+e.value):e.value;save();if(!live)re()})})});
+  b.querySelectorAll('[data-kp]').forEach(e=>e.addEventListener('change',()=>{m.kpiP=Object.assign({},m.kpiP);if(e.value==='')delete m.kpiP[e.dataset.kp];else m.kpiP[e.dataset.kp]=+e.value;save();re()}));
+  b.querySelectorAll('[data-kdel]').forEach(e=>e.addEventListener('click',()=>{const i=+e.dataset.kdel;if(!confirm((i+1)+'番目の項目を消します。よろしいですか？'))return;m.kpi.splice(i,1);save();b.dispatchEvent(new Event('change',{bubbles:true}));re()}));
+  const ka=b.querySelector('#kadd');if(ka)ka.addEventListener('click',()=>{m.kpi.push({id:'k'+Date.now().toString(36),n:'',how:'',type:'num',t:'',a:'',dir:'up',w:'',ev:''});save();b.dispatchEvent(new Event('change',{bubbles:true}));re()});
+}
+/* グラフ：成果目標の棒 */
+function kpiBars(m){const c=kpiCalc(m);
+  return `<div class="box"><div class="box-h"><b>成果：成果目標ごとの点</b><span class="score">${c.total==null?'—':f1(c.total)}<small> / 5</small></span></div>
+    ${c.rows.length?`<div class="hbar">${c.rows.map((x,i)=>hbar((i+1)+' '+esc(x.it.n||'（名前なし）'),x.pt,5,'var(--accent)',(x.pt??'—')+'点 × '+(x.it.w||0)+'%',x.it.type==='text'?'文で決める':(x.r==null?'目標か実績がまだ':'達成率 '+Math.round(x.r*100)+'%'))).join('')}</div>`:'<p class="note">成果目標がまだありません。</p>'}
+    <p class="note">棒の長さ＝点（5点満点）。右は「点 × ウェイト」。</p></div>`}
 function num(id,val,dis){return `<input type="number" id="${id}" value="${val}" min="0" step="1" ${dis?'disabled':''}>`}
 
 function tabSeika(m,b,ed){
+  if(isKpi(m))return tabKpi(m,b,ed,ed);
   if(m.kind==='part'){b.innerHTML='<p class="note" style="margin-top:10px">アルバイトは、行動だけで評価します（成果の数字はありません）。</p>';return}
   if(m.kind==='local')return tabSeikaLocal(m,b,ed);
   const E=m.seikaIn,t=tantoP(m),mv=movedP(m),dc=decidedP(m),sum=m.mix.tanto+m.mix.eigyo+m.mix.kanri;
@@ -8912,7 +8980,7 @@ function tabGraph(m,b,mode){
   const mixTotal=m.mix.tanto+m.mix.eigyo+m.mix.kanri;
   b.innerHTML=`
   <div class="grid2" style="margin-top:12px">
-    ${!E?NOSEIKA:m.kind==='local'?localBars(m):`<div class="box"><div class="box-h"><b>成果：どの仕事で点を取ったか</b><span class="score">${f1(sk)}<small> / 5</small></span></div>
+    ${isKpi(m)?kpiBars(m):!E?NOSEIKA:m.kind==='local'?localBars(m):`<div class="box"><div class="box-h"><b>成果：どの仕事で点を取ったか</b><span class="score">${f1(sk)}<small> / 5</small></span></div>
       <div class="hbar">
         ${hbar('担当',t.p,5,'var(--accent)',t.p+'点 × '+m.mix.tanto+'%','担当の量 '+t.q.toFixed(2))}
         ${hbar('営業',m.mix.eigyo?ep:null,5,'var(--ok)',(m.mix.eigyo?f1(ep):'—')+'点 × '+m.mix.eigyo+'%',m.mix.eigyo?'':'割合0%')}
@@ -8966,7 +9034,7 @@ function renderSelf(mid){
   </section>`;
   /* 本人の変更は、一時保存を押すまでこの画面の中だけ */
   const markDirty=()=>{if(!remote||lockd)return;S.sdirty=true;const t=document.getElementById('selfsave-st');if(t)t.innerHTML='<span style="color:var(--bad)">保存していない変更があります</span>'};
-  const patchOf=()=>({self:m.self,ep:m.ep,review:m.review||'',goal:m.goal||'',raiseAmt:m.raiseAmt||'',raiseWhy:m.raiseWhy||''});
+  const patchOf=()=>({self:m.self,ep:m.ep,review:m.review||'',goal:m.goal||'',raiseAmt:m.raiseAmt||'',raiseWhy:m.raiseWhy||'',kpi:m.kpi||[]});
   const putSelf=async submit=>{
     if(TEST){S.sdirty=false;if(submit)m.submitted=true;toast('テスト用：保存しません');render();return true}
     try{const r=await q(sb.rpc('save_self_sheet',{p_emp:mid,p_period:S.period,p_patch:patchOf(),p_submit:!!submit}));
@@ -8980,6 +9048,7 @@ function renderSelf(mid){
   const b=document.getElementById('sbody');
   b.addEventListener('input',markDirty);b.addEventListener('change',markDirty);
   if(S.stab==='raise'){b.innerHTML=raiseHTML(m,!lockd,false,!!m.ceoPub,null);bindRaise(m,b);return}
+  if(S.stab==='seika'&&isKpi(m)){tabSeikaTop(m,b,!lockd,false);const sk=b.querySelector('#sk-main');if(sk)tabKpi(m,sk,!lockd,false);return}
   if(S.stab==='seika'){tabSeikaTop(m,b,!lockd,false);const sk=b.querySelector('#sk-main');if(sk)sk.insertAdjacentHTML('afterbegin','<p class="note" style="margin-top:0">成果の数字は管理者が入力します。違っていると思ったら、評価者に相談してください。</p>');return}
   if(S.stab==='sougou'){
     const pub=m.published,t=total(m),rk=rank(t,capB(m)),k=koudou(m);
@@ -9092,7 +9161,7 @@ function startTest(){
        mix:[20,10,70],seika:{companies:20,workers:150,moved:{a:5,t:5},rates:{newJob:[0,0],oldJob:[2,10],newDec:[0,0],oldDec:[2,6]},decided:2,kaizen:5}}],
     /* 九郎：経営管理室長。管理が中心。顧客対応は対象外 */
     [4,Object.assign({'法令・制度の順守':5,'コスト意識':5,'複数チーム管理、判断と評価':3},NAK),4,NAK,
-      {mix:[20,10,70],seika:{companies:5,workers:20,moved:{a:0,t:0},rates:{newJob:[0,0],oldJob:[0,0],newDec:[0,0],oldDec:[0,0]},decided:0,kaizen:3}}],
+      {submitted:false,mix:[20,10,70],seika:{companies:5,workers:20,moved:{a:0,t:0},rates:{newJob:[0,0],oldJob:[0,0],newDec:[0,0],oldDec:[0,0]},decided:0,kaizen:3}}],
     /* 十和：事業開発部長。営業が目標に届かず、2点の項目が3つの分類にある */
     [3,{'報連相・引継ぎ':2,'期限と自己完結（催促なし）':2,'チーム管理':2,'挑戦・学習':4},4,{},
       {memo:{'報連相・引継ぎ':'（見本）10月の案件2件で、代表への報告が決定の後になった','期限と自己完結（催促なし）':'（見本）月次の報告が3回、催促のあとに提出','チーム管理':'（見本）部の週1の打ち合わせが11月に2回開かれなかった'},
@@ -9105,7 +9174,10 @@ function startTest(){
     items(g).forEach((k,j)=>{m.boss[k]=bo[k]!=null?bo[k]:bd;m.self[k]=so[k]!=null?so[k]:(x.half&&j>14?null:sd)});
     m.submitted=x.submitted!==false;if(kind==='staff'&&bd!=null){m.seikaIn=true;m.companies=12+i*2;m.workers=55+i*10;m.moved={a:7+i,t:10};m.rates={newJob:[2,10],oldJob:[5,10],newDec:[3,10],oldDec:[4,10]};m.decided=4+i;m.kaizen=1+i%3;
       if(i===0){m.companies=26;m.workers=140;m.moved={a:13,t:10};m.rates={newJob:[4,10],oldJob:[7,10],newDec:[5,10],oldDec:[6,10]};m.decided=10;m.kaizen=4}
-      if(x.seika)Object.assign(m,x.seika)}
+      if(x.seika)Object.assign(m,x.seika);
+      if(KPI_G.includes(g)){m.kpi=[{id:'k1',n:'部の決定数',how:'期の中に決定報告を送った件数（部の全員分）',type:'num',t:20,a:18+i,dir:'up',w:50,ev:'（見本）決定報告 '+(18+i)+'件'},
+        {id:'k2',n:'定期面談の期限内実施率',how:'期限内に実施した定期面談 ÷ 対象の面談（%）',type:'num',t:95,a:92,dir:'up',w:30,ev:'（見本）期限内 92%'},
+        {id:'k3',n:'部下の育成',how:'リーダーが自分で判断できる範囲を広げる',type:'text',w:20,l5:'リーダーが代表への相談なしで判断し、結果も出している',l3:'任せる範囲を決めて、リーダーに伝えた',l1:'任せる範囲が決まっていない',ev:'（見本）11月から見積もりの判断をリーダーに任せた'}];m.kpiP={k3:3}}}
     Object.assign(m,{published:!!x.published,fb:x.fb||'',memo:x.memo||{}});
     return{id:'testv-'+(i+1),empId:e.id,period:P,status:'',sheet:sheetOf(m)}});
   TEST=true;data.employees=emps;data.evaluations=evs;data.evalBase=REAL.base?Object.assign({},REAL.base):null;
