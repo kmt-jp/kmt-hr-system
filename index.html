@@ -344,6 +344,9 @@ button.btn.ghost{background:#fff;color:var(--sub);border:1px solid var(--border)
 .hy .vseg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
 .hy .vseg button{font:inherit;font-size:13px;padding:5px 12px;border:0;background:var(--panel);color:var(--sub);cursor:pointer}
 .hy .vseg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:700}
+.hy .sorth{font:inherit;font-weight:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+.hy .sorth .ar{font-size:10px;color:var(--sub);opacity:.6}
+.hy .sorth.on,.hy .sorth.on .ar{color:var(--accent);opacity:1}
 .hy .late{display:inline-block;font-size:11.5px;font-weight:700;padding:0 7px;border-radius:6px;background:var(--bad-soft);color:var(--bad);margin-right:4px}
 .hy .sbox{display:inline-block;min-width:30px;padding:1px 6px;border:1px solid var(--line);border-radius:6px;text-align:center;font-variant-numeric:tabular-nums}
 .hy .sbox.low{border-color:var(--bad);color:var(--bad);font-weight:700}
@@ -1809,7 +1812,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261204.106';
+const APP_VER = 'ver.20261204.107';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -7981,16 +7984,19 @@ function render(){
     ${countCards(vis)}
     <p class="note">${adm?'':'自分と、自分が評価者になっている人だけが出ます（見るだけ）。自分の点は、フィードバックが公開されると出ます。'}名前をクリックすると、その人のページ（社員情報・入社年数・毎年の前半と後半の評価）が開きます。点とランクは上で選んでいる期（${esc(S.period)}）のものです。</p>
     <div class="tw"><table id="list"><thead><tr>
-      <th>名前</th><th>等級</th><th>所属・肩書</th><th>評価者</th><th class="n">成果</th><th class="n">行動</th><th class="n">総合</th><th>ランク</th><th>次にやること（期限）</th><th>やる人</th>
-    </tr></thead><tbody>${vis.map(id=>{const m=S.m[id],t=total(m),k=koudou(m),r=rank(t,capB(m));
+      ${LCOLS.map(([k,l,n])=>{const on=S.lsort&&S.lsort.k===k;return `<th class="${n?'n':''}" aria-sort="${on?(S.lsort.d>0?'ascending':'descending'):'none'}"><button type="button" class="sorth ${on?'on':''}" data-sort="${k}" title="クリックで並べ替え（A→Z／Z→A）">${l}<span class="ar">${on?(S.lsort.d>0?'▲':'▼'):'↕'}</span></button></th>`}).join('')}
+    </tr></thead><tbody>${sortVis(vis,adm,me).map(id=>{const m=S.m[id],t=total(m),k=koudou(m),r=rank(t,capB(m));
       /* 自分の行は、公開されるまで点を出さない（全体管理を除く） */
       const hide=!adm&&id===me&&!m.published;
-      return `<tr data-id="${id}" tabindex="0"><td><button type="button" class="linkname" data-open="${id}">${esc(m.name)}</button>${!adm&&id===me?' <span class="muted">（自分）</span>':''}</td><td>${m.grade==='L'?'現地':m.grade==='P'?'アルバイト':m.grade}</td><td>${esc(m.dept)}${m.title?'　'+esc(m.title):''}</td><td>${leadName(m)}</td>
+      return `<tr data-id="${id}" tabindex="0"><td class="muted" style="white-space:nowrap">${esc(m.empNo||'—')}</td><td><button type="button" class="linkname" data-open="${id}">${esc(m.name)}</button>${!adm&&id===me?' <span class="muted">（自分）</span>':''}</td><td>${m.grade==='L'?'現地':m.grade==='P'?'アルバイト':m.grade}</td><td>${esc(m.dept)}${m.title?'　'+esc(m.title):''}</td><td>${leadName(m)}</td>
       ${hide?'<td class="n">—</td><td class="n">—</td><td class="n">—</td><td><span class="muted">公開前</span></td>':`<td class="n">${fx(seika(m))}</td><td class="n">${k.a==null?'—':f1(k.a)}</td><td class="n">${ftot(t)}</td>
       <td><span class="rank r-${r}">${r}</span>${capB(m)?' <span class="pill p-warn">上限'+capB(m)+'</span>':''}${k.lim!=null?' <span class="pill p-warn">行動の上限'+k.lim.toFixed(1)+'</span>':''}</td>`}
       ${(x=>`<td>${taskCell(x)}</td><td>${x.mine?'<b>'+esc(x.who)+'</b>':esc(x.who)}</td>`)(nextTask(m))}</tr>`}).join('')}</tbody></table></div>
   </section>
   ${adm?pastLegacyHtml():''}`;
+  /* 見出しをクリック：昇順（A→Z・小さい順）→ 降順 → 元の並び */
+  document.querySelectorAll('#list [data-sort]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.sort,c=S.lsort;
+    S.lsort=!c||c.k!==k?{k,d:1}:c.d>0?{k,d:-1}:null;render()}));
   document.querySelectorAll('#list tbody tr').forEach(tr=>{
     /* 自分の行は「本人の画面」を開く */
     const go=()=>{const id=tr.dataset.id;if(!adm&&id===me){S.viewer='self-'+id;S.stab='self';render();window.scrollTo(0,0)}else openPerson(id)};
@@ -7998,6 +8004,17 @@ function render(){
   bindPast();
 }
 
+/* ---------- 評価シートの一覧：列と並べ替え ---------- */
+const LCOLS=[['no','社員番号'],['name','名前'],['grade','等級'],['dept','所属・肩書'],['lead','評価者'],['seika','成果',1],['koudou','行動',1],['total','総合',1],['rank','ランク'],['task','次にやること（期限）'],['who','やる人']];
+function sortVis(vis,adm,me){const c=S.lsort;if(!c)return vis;
+  const hid=id=>!adm&&id===me&&!S.m[id].published;   /* 公開前の自分の点では並べない */
+  const val=id=>{const m=S.m[id],x=nextTask(m);switch(c.k){
+    case 'no':return m.empNo||'';case 'name':return m.name||'';case 'grade':return GORDER.indexOf(m.grade);case 'dept':return (m.dept||'')+(m.title||'');case 'lead':return leadName(m);
+    case 'seika':return hid(id)?null:seika(m);case 'koudou':return hid(id)?null:koudou(m).a;case 'total':return hid(id)?null:total(m);
+    case 'rank':{const t=hid(id)?null:total(m);return t==null?null:'SABCD'.indexOf(rank(t,capB(m)))}
+    case 'task':return x.done?'~':(x.due?isoD(x.due):'')+x.t;case 'who':return x.who}};
+  return vis.slice().sort((a,b)=>{const x=val(a),y=val(b);if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;   /* 空は いつも下 */
+    return (typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),'ja',{numeric:true}))*c.d})}
 /* ---------- 進み具合の数（ホームと評価シートの一覧） ---------- */
 function countCards(ids){const ms=ids.map(id=>S.m[id]),n=ms.length,ts=ms.map(nextTask);
   const c=(l,v,bad)=>`<div class="card" ${bad?'style="background:var(--bad-soft)"':''}><span ${bad?'style="color:var(--bad)"':''}>${l}</span><b ${bad?'style="color:var(--bad)"':''}>${v}</b></div>`;
