@@ -327,7 +327,8 @@ button.btn.ghost{background:#fff;color:var(--sub);border:1px solid var(--border)
 .hy-main{display:grid;gap:18px;min-width:0}
 .hy-wrap{display:grid;grid-template-columns:176px minmax(0,1fr);gap:16px;align-items:start}
 .hy-side{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 6px;position:sticky;top:8px}
-.hy-side .gh{font-size:11.5px;color:var(--sub);font-weight:700;margin:12px 10px 3px}
+.hy-side .gh{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);font-weight:700;margin:12px 10px 3px}
+.hy-side .gh svg{width:16px;height:16px;flex:none;color:var(--accent)}
 .hy-side button{display:flex;gap:8px;align-items:center;width:100%;font:inherit;font-size:14px;font-weight:600;text-align:left;padding:7px 10px;border:0;border-radius:7px;background:none;color:var(--fg);cursor:pointer}
 .hy-side button:hover{background:var(--soft)}
 .hy-side button[aria-current="page"]{background:var(--accent-soft);color:var(--accent);font-weight:800}
@@ -1797,6 +1798,8 @@ const ICON = {
   star:'<path d="M12 4l2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 16.4l-4.8 2.5.9-5.4-3.9-3.8 5.4-.8z"/>',
   doc:'<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M10 12h5M10 15h5M10 18h3"/>',
   chart:'<path d="M4 20h16"/><path d="M7 16v-5M12 16V7M17 16v-8"/>',
+  pen:'<path d="M5 19l1-4L16 5l3 3L9 18z"/><path d="M14 7l3 3"/><path d="M5 19h14"/>',
+  book:'<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 0 4 20.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 1 1.5 1.5z"/>',
   gear:'<circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/>',
 };
 const ic = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]||''}</svg>`;
@@ -1806,7 +1809,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261204.104';
+const APP_VER = 'ver.20261204.105';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -8985,7 +8988,7 @@ function navHTML(){
     :[['',[['home','ホーム']]],['評価する',[['list','評価シート'],['analysis','分析']]],['知る',[['overview','評価制度'],['org','組織図']]]].concat(adm?[['全体管理だけ',[['settings','対象者'],['rules','基準']]]]:[]);
   let n=0;
   const body=groups.map(([h,its])=>{const l=its.filter(([k])=>!TEST||(k!=='org'&&k!=='settings'));if(!l.length)return '';
-    return (h?`<div class="gh">${h}</div>`:'')+l.map(([k,lb])=>`<button type="button" data-menu="${k}" ${S.page===k||(k==='list'&&S.page==='person')?'aria-current="page"':''}><span class="no">${++n}</span>${lb}</button>`).join('')}).join('');
+    return (h?`<div class="gh">${ic({'評価する':'pen','知る':'book','全体管理だけ':'gear'}[h]||'')}${h}</div>`:'')+l.map(([k,lb])=>`<button type="button" data-menu="${k}" ${S.page===k||(k==='list'&&S.page==='person')?'aria-current="page"':''}><span class="no">${++n}</span>${lb}</button>`).join('')}).join('');
   return body+(evTestOk()?`<div class="foot"><button type="button" id="hy-side-test" title="見本の社員で、点の付け方やグラフをためします。何も保存しません">${TEST?'テスト用を終わる':'テスト用でためす'}</button></div>`:'')}
 /* 見る立場：管理者として／自分の評価。全体管理は、ほかの人の本人の画面も選べる */
 function viewHTML(){
