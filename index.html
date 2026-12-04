@@ -1764,7 +1764,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261204.91';
+const APP_VER = 'ver.20261204.92';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -8434,7 +8434,9 @@ function startTest(){
   const P=perOf(S.period)?S.period:'2026下期';
   REAL={emp:data.employees,ev:data.evaluations,base:data.evalBase,period:S.period};
   const E=(n,name,g,dept,pos)=>({id:'test-'+n,nameKanji:name,nameRoma:name,status:'在籍',evalTarget:true,grade:g,department:dept,position:pos,evalLead:'代表',empNo:'T0'+n,hireDate:'2023-04-01'});
-  const emps=[E(1,'見本 一郎','2','グローバル人材課',''),E(2,'見本 二葉','2','営業部',''),E(3,'見本 三奈','3','グローバル人材課','リーダー'),E(4,'見本 四郎','1','支援管理部',''),E(5,'見本 五月','アルバイト','総務',''),E(6,'見本 六花','2','営業部','')];
+  const emps=[E(1,'見本 一郎','2','グローバル人材課',''),E(2,'見本 二葉','2','営業部',''),E(3,'見本 三奈','3','グローバル人材課','リーダー'),E(4,'見本 四郎','1','支援管理部',''),E(5,'見本 五月','アルバイト','総務',''),E(6,'見本 六花','2','営業部',''),
+    /* 等級4M：部署ごとの部長・室長（仕事の割合は概要の「仕事の割合の目安」どおり） */
+    E(7,'見本 七海','4M','営業部','部長'),E(8,'見本 八雲','4M','支援管理部','部長'),E(9,'見本 九郎','4M','経営管理室','室長'),E(10,'見本 十和','4M','事業開発部','部長')];
   /* [管理者の点の基本, 管理者の点の上書き, 自己評価の基本, 自己評価の上書き, 追加の設定] */
   const NAK={'企業：対応の早さ':NA,'企業：対応の丁寧さ':NA,'企業：要望・トラブルの解決':NA};
   const PLAN=[
@@ -8443,12 +8445,28 @@ function startTest(){
     [4,{'報連相・引継ぎ':2,'自分から動く':2,'自分で考える':3,'育成':3},4,{'報連相・引継ぎ':4},{}],
     [4,{'勤怠（遅刻・早退・打刻）':1,'勤怠の報連相・申請':2,'処理の早さ':3},4,{'勤怠（遅刻・早退・打刻）':3},{memo:{'勤怠（遅刻・早退・打刻）':'（見本）10/3・10/17・11/5 無断の遅刻','勤怠の報連相・申請':'（見本）事後の申請が2回'}}],
     [4,Object.assign({'挑戦・学習':3},NAK),4,NAK,{}],
-    [null,{},3,{'正確さ・丁寧さ':4,'協力の姿勢':4,'提案・発言':2},{submitted:false,half:true}]
+    [null,{},3,{'正確さ・丁寧さ':4,'協力の姿勢':4,'提案・発言':2},{submitted:false,half:true}],
+    /* 七海：営業部長。営業が強く、行動も安定 */
+    [4,{'提案の実行':5,'やり遂げる力':5,'チーム管理':4,'育成':3,'複数チーム管理、判断と評価':4},4,{'育成':4},
+      {published:true,fb:'（見本）新規の開拓と決定の数が部を引っぱっています。次は課のリーダーが自分で判断できるように、任せる範囲を広げてください。',
+       mix:[30,60,10],seika:{companies:40,workers:120,moved:{a:60,t:50},rates:{newJob:[8,30],oldJob:[15,30],newDec:[6,15],oldDec:[8,20]},decided:12,kaizen:2}}],
+    /* 八雲：支援管理部長。管理が中心。必須項目に2点がある */
+    [4,{'誠実さ・規律':2,'育成':3,'複数チーム管理、判断と評価':4,'改善・工夫':5},4,{'誠実さ・規律':4},
+      {memo:{'誠実さ・規律':'（見本）11/8 支援記録の日付を実施日と違う日で記入（1回）'},
+       mix:[20,10,70],seika:{companies:20,workers:150,moved:{a:5,t:5},rates:{newJob:[0,0],oldJob:[2,10],newDec:[0,0],oldDec:[2,6]},decided:2,kaizen:5}}],
+    /* 九郎：経営管理室長。管理が中心。顧客対応は対象外 */
+    [4,Object.assign({'法令・制度の順守':5,'コスト意識':5,'複数チーム管理、判断と評価':3},NAK),4,NAK,
+      {mix:[20,10,70],seika:{companies:5,workers:20,moved:{a:0,t:0},rates:{newJob:[0,0],oldJob:[0,0],newDec:[0,0],oldDec:[0,0]},decided:0,kaizen:3}}],
+    /* 十和：事業開発部長。営業が目標に届かず、2点の項目が3つの分類にある */
+    [3,{'報連相・引継ぎ':2,'期限と自己完結（催促なし）':2,'チーム管理':2,'挑戦・学習':4},4,{},
+      {memo:{'報連相・引継ぎ':'（見本）10月の案件2件で、代表への報告が決定の後になった','期限と自己完結（催促なし）':'（見本）月次の報告が3回、催促のあとに提出','チーム管理':'（見本）部の週1の打ち合わせが11月に2回開かれなかった'},
+       mix:[30,60,10],seika:{companies:15,workers:40,moved:{a:20,t:40},rates:{newJob:[2,20],oldJob:[3,15],newDec:[1,8],oldDec:[2,10]},decided:3,kaizen:0}}]
   ];
-  const evs=emps.map((e,i)=>{const g=GCODE(e.grade),kind=g==='P'?'part':'staff',m=mk(e.nameKanji,g,e.department,e.position,'代表',kind==='staff'?[60,30,10]:[0,0,0],kind),[bd,bo,sd,so,x]=PLAN[i];
+  const evs=emps.map((e,i)=>{const g=GCODE(e.grade),kind=g==='P'?'part':'staff',[bd,bo,sd,so,x]=PLAN[i],m=mk(e.nameKanji,g,e.department,e.position,'代表',kind==='staff'?(x.mix||[60,30,10]):[0,0,0],kind);
     items(g).forEach((k,j)=>{m.boss[k]=bo[k]!=null?bo[k]:bd;m.self[k]=so[k]!=null?so[k]:(x.half&&j>14?null:sd)});
     m.submitted=x.submitted!==false;if(kind==='staff'&&bd!=null){m.seikaIn=true;m.companies=12+i*2;m.workers=55+i*10;m.moved={a:7+i,t:10};m.rates={newJob:[2,10],oldJob:[5,10],newDec:[3,10],oldDec:[4,10]};m.decided=4+i;m.kaizen=1+i%3;
-      if(i===0){m.companies=26;m.workers=140;m.moved={a:13,t:10};m.rates={newJob:[4,10],oldJob:[7,10],newDec:[5,10],oldDec:[6,10]};m.decided=10;m.kaizen=4}}
+      if(i===0){m.companies=26;m.workers=140;m.moved={a:13,t:10};m.rates={newJob:[4,10],oldJob:[7,10],newDec:[5,10],oldDec:[6,10]};m.decided=10;m.kaizen=4}
+      if(x.seika)Object.assign(m,x.seika)}
     Object.assign(m,{published:!!x.published,fb:x.fb||'',memo:x.memo||{}});
     return{id:'testv-'+(i+1),empId:e.id,period:P,status:'',sheet:sheetOf(m)}});
   TEST=true;data.employees=emps;data.evaluations=evs;data.evalBase=REAL.base?Object.assign({},REAL.base):null;
@@ -8463,7 +8481,7 @@ function endTest(){
 /* ---------- 画面の枠（期・表示の切り替え） ---------- */
 function shell(){
   const adm=evAdm(),ps=[...new Set(data.evaluations.filter(v=>!isLegacy(v)).map(v=>v.period).filter(Boolean).concat(S.period))].sort();
-  root.innerHTML=`${TEST?'<div class="warnline" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 10px"><span><b>テスト用の画面です。</b>見本の社員（見本 一郎〜六花）でためせます。ここで入れた点・メモ・会社基準は<b>保存されません</b>。本番のデータは変わりません。</span><button class="btn primary" type="button" id="hy-testend">テスト用を終わる</button></div>':''}<div class="hy-top">
+  root.innerHTML=`${TEST?'<div class="warnline" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 10px"><span><b>テスト用の画面です。</b>見本の社員（見本 一郎〜六花、部長・室長の見本 七海〜十和）でためせます。ここで入れた点・メモ・会社基準は<b>保存されません</b>。本番のデータは変わりません。</span><button class="btn primary" type="button" id="hy-testend">テスト用を終わる</button></div>':''}<div class="hy-top">
     <b class="hy-title">評価管理${TEST?'（テスト用）':''}</b>
     ${S.page==='org'?'':`<label class="muted" for="hy-period">期</label><select class="sc" id="hy-period" ${TEST?'disabled':''}>${ps.map(p=>`<option ${p===S.period?'selected':''}>${esc(p)}</option>`).join('')}</select>
     ${adm&&!TEST?'<button class="btn" type="button" id="hy-newp">＋ 期を追加</button>':''}`}
