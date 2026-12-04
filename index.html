@@ -77,7 +77,8 @@ aside#sidebar{width:var(--sb-w);flex-shrink:0;background:#fff;border-right:1px s
   position:sticky;top:var(--tb-h);height:calc(100vh - var(--tb-h));overflow-y:auto;padding:0 0 20px;scrollbar-width:thin}
 .app.nologin aside#sidebar{display:none}
 .content{flex:1;min-width:0;display:flex;flex-direction:column}
-main{width:100%;max-width:1280px;margin:0 auto;padding:24px 28px;flex:1}
+/* 本文はPCの画面の幅いっぱいに使う（とても広いモニターだけ2400pxで止める） */
+main{width:100%;max-width:2400px;margin:0 auto;padding:24px 28px;flex:1;min-width:0}
 /* サイドバー上の自分のカード（ターコイズ→青のグラデーション、下を丸く） */
 .sb-profile{background:var(--brand-grad);color:#fff;text-align:center;padding:30px 16px 38px;border-radius:0 0 50% 50% / 0 0 34px 34px;margin-bottom:22px}
 .sb-profile .av{position:relative;width:84px;height:84px;margin:0 auto 12px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;
@@ -1812,7 +1813,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261204.107';
+const APP_VER = 'ver.20261204.108';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
