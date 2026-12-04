@@ -992,7 +992,7 @@ function dbToEmp(r){ return {
   employmentType:r.employment_type, department:r.department, position:r.position,
   affiliation:r.affiliation||'', workplace:r.workplace||'',
   hireDate:r.hire_date||'', probationEnd:r.probation_end||'', contractEnd:r.contract_end||'', resignDate:r.resign_date||'',
-  email:r.email, phone:r.phone, postalCode:r.postal_code||'', address:r.address, addressSince:r.address_since||'',
+  email:r.email, phone:r.phone, companyPhone:r.company_phone||'', postalCode:r.postal_code||'', address:r.address, addressSince:r.address_since||'',
   emergencyName:r.emergency_name, emergencyRelation:r.emergency_relation, emergencyPhone:r.emergency_phone,
   socialIns:r.social_ins, empInsNo:r.emp_ins_no, pensionNo:r.pension_no, myNumberCollected:r.my_number_collected,
   zairyuStatus:r.zairyu_status, zairyuCardNo:r.zairyu_card_no, zairyuExpiry:r.zairyu_expiry||'',
@@ -1006,7 +1006,7 @@ function empToDb(e){ return {
   employment_type:e.employmentType, department:e.department||'', position:e.position||'',
   affiliation:e.affiliation||'', workplace:e.workplace||'',
   hire_date:dOrNull(e.hireDate), probation_end:dOrNull(e.probationEnd), contract_end:dOrNull(e.contractEnd), resign_date:dOrNull(e.resignDate),
-  email:e.email||'', phone:e.phone||'', postal_code:e.postalCode||'', address:e.address||'', address_since:dOrNull(e.addressSince),
+  email:e.email||'', phone:e.phone||'', company_phone:e.companyPhone||'', postal_code:e.postalCode||'', address:e.address||'', address_since:dOrNull(e.addressSince),
   emergency_name:e.emergencyName||'', emergency_relation:e.emergencyRelation||'', emergency_phone:e.emergencyPhone||'',
   social_ins:!!e.socialIns, emp_ins_no:e.empInsNo||'', pension_no:e.pensionNo||'', my_number_collected:!!e.myNumberCollected,
   zairyu_status:e.zairyuStatus||'', zairyu_card_no:e.zairyuCardNo||'', zairyu_expiry:dOrNull(e.zairyuExpiry),
@@ -1834,7 +1834,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261204.118';
+const APP_VER = 'ver.20261204.119';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員一覧']]},
@@ -5491,7 +5491,7 @@ function viewEmployees(){
     if(f.dept && e.department!==f.dept) return false;
     if(f.q){
       const q=f.q.toLowerCase();
-      const hay=[e.empNo,e.nameKanji,e.nameKana,e.nameRoma,e.nationality,e.email].join(' ').toLowerCase();
+      const hay=[e.empNo,e.nameKanji,e.nameKana,e.nameRoma,e.nationality,e.email,e.phone,e.companyPhone].join(' ').toLowerCase();
       if(!hay.includes(q)) return false;
     }
     return true;
@@ -5501,7 +5501,7 @@ function viewEmployees(){
   <div class="panel">
     <h2>従業員一覧 <span class="en">Employee master（${list.length}名表示）</span></h2>
     <div class="toolbar">
-      <input placeholder="検索：氏名・社員番号・国籍…" value="${esc(f.q)}" oninput="empFilter.q=this.value;render()" style="width:220px">
+      <input placeholder="検索：氏名・社員番号・メール・電話…" value="${esc(f.q)}" oninput="empFilter.q=this.value;render()" style="width:220px">
       <select onchange="empFilter.status=this.value;render()">
         <option value="">全ステータス</option>
         ${EMP_STATUSES.filter(s=>s!=='退職').map(s=>`<option ${f.status===s?'selected':''}>${s}</option>`).join('')}
@@ -5522,14 +5522,15 @@ function viewEmployees(){
     </div>
     ${f.past?'<p class="muted" style="margin:0 0 10px">退職者のデータは削除せずに残しています（労働者名簿などは退職後5年の保存義務があります）。在籍に戻すときは、詳細の「編集」でステータスを変更してください。</p>':''}
     <div class="tablewrap"><table>
-      <tr><th>社員番号</th><th>氏名</th><th>ローマ字</th><th>国籍</th><th>雇用区分</th><th>所属 / 勤務</th><th>部署</th><th>入社日</th><th>在留資格</th><th>在留期限</th><th>書類</th><th>状態</th></tr>
+      <tr><th>社員番号</th><th>氏名</th><th>メール</th><th>電話</th><th>国籍</th><th>雇用区分</th><th>所属 / 勤務</th><th>部署</th><th>入社日</th><th>在留資格</th><th>在留期限</th><th>書類</th><th>状態</th></tr>
       ${list.map(e=>{
         const p=docProgress(e);
         const zd = e.isForeign&&e.zairyuExpiry? daysUntil(e.zairyuExpiry):null;
         return `<tr class="clickable" onclick="openEmp('${e.id}')">
           <td>${esc(e.empNo)}</td>
-          <td><b>${esc(e.nameKanji||e.nameRoma)}</b>${isFamilyRec(e)?' <span class="badge b-gray">家族</span>':''}<br><span class="muted">${esc(e.nameKana||'')}</span></td>
-          <td>${esc(e.nameRoma||'')}</td>
+          <td style="white-space:nowrap"><b>${esc(e.nameKanji||e.nameRoma)}</b>${isFamilyRec(e)?' <span class="badge b-gray">家族</span>':''}<br><span class="muted">${esc(e.nameKana||'')}</span></td>
+          <td class="small">${e.email?esc(e.email):'<span class="muted">—</span>'}</td>
+          <td class="small" style="white-space:nowrap">${e.phone||e.companyPhone?[[e.phone,'個人'],[e.companyPhone,'会社']].filter(x=>x[0]).map(([v,l])=>`<span class="badge ${l==='会社'?'b-blue':'b-gray'}">${l}</span> ${esc(v)}`).join('<br>'):'<span class="muted">—</span>'}</td>
           <td>${esc(e.nationality||'')}</td>
           <td><span class="badge ${e.employmentType==='正社員'?'b-blue':e.employmentType==='海外リモート'?'b-yellow':'b-gray'}">${esc(e.employmentType)}</span></td>
           <td class="small">${esc(e.affiliation||'—')}${e.workplace&&e.workplace!==e.affiliation?`<br><span class="muted">勤務：${esc(e.workplace)}</span>`:''}</td>
@@ -5540,7 +5541,7 @@ function viewEmployees(){
           <td>${p.done}/${p.total}</td>
           <td><span class="badge ${e.status==='在籍'?'b-green':e.status==='内定'?'b-blue':e.status==='退職'?'b-gray':'b-yellow'}">${e.status}</span>${e.status==='退職'&&e.resignDate?`<br><span class="muted small">${fmtDate(e.resignDate)}</span>`:''}</td>
         </tr>`;
-      }).join('')||'<tr><td colspan="12" class="muted">該当する従業員がいません。右上の「＋従業員登録」から追加するか、「データ管理」からサンプルデータを投入できます。</td></tr>'}
+      }).join('')||'<tr><td colspan="13" class="muted">該当する従業員がいません。右上の「＋従業員登録」から追加するか、「データ管理」からサンプルデータを投入できます。</td></tr>'}
     </table></div>
   </div>`;
 }
@@ -5670,7 +5671,8 @@ function viewEmpDetail(id){
         <div class="section-title">連絡先</div>
         <dl class="kv">
           <dt>メール</dt><dd>${esc(e.email||'—')}</dd>
-          <dt>電話</dt><dd>${esc(e.phone||'—')}</dd>
+          <dt>電話（個人）</dt><dd>${esc(e.phone||'—')}</dd>
+          <dt>電話（会社）</dt><dd>${esc(e.companyPhone||'—')}</dd>
           <dt>住所 / 居住国</dt><dd>${e.postalCode? `〒${esc(e.postalCode)}<br>`:''}${esc(e.address||'—')}
             ${e.addressSince? `<div class="muted small">${fmtDate(e.addressSince)} から</div>`:''}
             ${addrMoveNotice(e)}
@@ -5786,7 +5788,7 @@ function openEmpForm(id){
     nationality:'日本', isForeign:false, employmentType:'正社員', department:data.departments[0]||'', position:'',
     affiliation:'', workplace:'',
     hireDate:'', probationEnd:'', contractEnd:'', resignDate:'',
-    email:'', phone:'', postalCode:'', address:'', addressSince:'', emergencyName:'', emergencyRelation:'', emergencyPhone:'',
+    email:'', phone:'', companyPhone:'', postalCode:'', address:'', addressSince:'', emergencyName:'', emergencyRelation:'', emergencyPhone:'',
     socialIns:true, empInsNo:'', pensionNo:'', myNumberCollected:false,
     zairyuStatus:'', zairyuCardNo:'', zairyuExpiry:'', passportNo:'', passportExpiry:'', passportIssuer:'', toritsugiExpiry:'',
     personalDocsUrl:'', notes:'', docs:{}
@@ -5822,9 +5824,10 @@ function openEmpForm(id){
   </div></div>
   <div class="fieldset"><legend>4. 連絡先・住所</legend><div class="formgrid">
     <div><label>4-1 メール</label><input id="f_email" value="${esc(e.email)}"></div>
-    <div><label>4-2 電話</label><input id="f_phone" value="${esc(e.phone)}"></div>
-    <div><label>4-3 郵便番号</label><input id="f_zip" value="${esc(e.postalCode)}" placeholder="144-0051"></div>
-    <div style="grid-column:1/-1"><label>4-4 住所（海外リモートは居住国・都市）</label><input id="f_addr" value="${esc(e.address)}"></div>
+    <div><label>4-2 電話（個人）</label><input id="f_phone" value="${esc(e.phone)}"></div>
+    <div><label>4-3 電話（会社）</label><input id="f_cphone" value="${esc(e.companyPhone||'')}"></div>
+    <div><label>4-4 郵便番号</label><input id="f_zip" value="${esc(e.postalCode)}" placeholder="144-0051"></div>
+    <div style="grid-column:1/-1"><label>4-5 住所（海外リモートは居住国・都市）</label><input id="f_addr" value="${esc(e.address)}"></div>
     <div><label>4-5 住所の変更日（転居日）</label><input type="date" id="f_addrSince" value="${esc(e.addressSince)}"></div>
     <div style="grid-column:span 2;align-self:end">
       <label style="display:flex;gap:6px;align-items:center;font-weight:400">
@@ -5890,7 +5893,7 @@ async function saveEmp(id, isNew){
     isForeign:g('f_isForeign')==='1', department:document.getElementById('f_dept').value, position:g('f_pos'),
     affiliation:g('f_aff'), workplace:g('f_work'),
     hireDate:g('f_hire'), probationEnd:g('f_prob'), contractEnd:g('f_cend'), resignDate:g('f_resign'),
-    email:g('f_email'), phone:g('f_phone'), postalCode:g('f_zip'), address:g('f_addr'),
+    email:g('f_email'), phone:g('f_phone'), companyPhone:g('f_cphone'), postalCode:g('f_zip'), address:g('f_addr'),
     emergencyName:g('f_emName'), emergencyRelation:g('f_emRel'), emergencyPhone:g('f_emPhone'),
     socialIns:g('f_socIns')==='1', empInsNo:g('f_empIns'), pensionNo:g('f_pension'),
     myNumberCollected:g('f_myNum')==='1',
@@ -6964,10 +6967,10 @@ async function importJson(){
 }
 function csvCell(v){ v = String(v==null?'':v); return '"'+v.replace(/"/g,'""')+'"'; }
 function exportEmpCsv(){
-  const head = ['社員番号','ステータス','氏名','フリガナ','ローマ字','生年月日','性別','国籍','外国籍','雇用区分','部署','役職','所属','勤務','入社日','試用期間終了','契約終了日','退職日','メール','電話','郵便番号','住所','緊急連絡先','緊急電話','社会保険','雇用保険番号','基礎年金番号','マイナンバー提出','在留資格','在留カード番号','在留期限','パスポート番号','パスポート期限','書類完了率','メモ'];
+  const head = ['社員番号','ステータス','氏名','フリガナ','ローマ字','生年月日','性別','国籍','外国籍','雇用区分','部署','役職','所属','勤務','入社日','試用期間終了','契約終了日','退職日','メール','電話（個人）','電話（会社）','郵便番号','住所','緊急連絡先','緊急電話','社会保険','雇用保険番号','基礎年金番号','マイナンバー提出','在留資格','在留カード番号','在留期限','パスポート番号','パスポート期限','書類完了率','メモ'];
   const rows = data.employees.map(e=>{
     const p = docProgress(e);
-    return [e.empNo,e.status,e.nameKanji,e.nameKana,e.nameRoma,e.birthDate,e.gender,e.nationality,e.isForeign?'はい':'いいえ',e.employmentType,e.department,e.position,e.affiliation,e.workplace,e.hireDate,e.probationEnd,e.contractEnd,e.resignDate,e.email,e.phone,e.postalCode,e.address,e.emergencyName,e.emergencyPhone,e.socialIns?'加入':'未加入',e.empInsNo,e.pensionNo,e.myNumberCollected?'済':'未',e.zairyuStatus,e.zairyuCardNo,e.zairyuExpiry,e.passportNo,e.passportExpiry,p.pct+'%',e.notes].map(csvCell).join(',');
+    return [e.empNo,e.status,e.nameKanji,e.nameKana,e.nameRoma,e.birthDate,e.gender,e.nationality,e.isForeign?'はい':'いいえ',e.employmentType,e.department,e.position,e.affiliation,e.workplace,e.hireDate,e.probationEnd,e.contractEnd,e.resignDate,e.email,e.phone,e.companyPhone,e.postalCode,e.address,e.emergencyName,e.emergencyPhone,e.socialIns?'加入':'未加入',e.empInsNo,e.pensionNo,e.myNumberCollected?'済':'未',e.zairyuStatus,e.zairyuCardNo,e.zairyuExpiry,e.passportNo,e.passportExpiry,p.pct+'%',e.notes].map(csvCell).join(',');
   });
   download(`従業員一覧-${today()}.csv`, '﻿'+head.map(csvCell).join(',')+'\n'+rows.join('\n'), 'text/csv');
 }
