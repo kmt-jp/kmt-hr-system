@@ -1836,7 +1836,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261204.125';
+const APP_VER = 'ver.20261204.126';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員一覧']]},
@@ -7829,7 +7829,7 @@ const FLOW=[
  {t:'期中',d:'7月〜11月',due:{m:4,d:30},admin:'成果の数字は業務管理システムの記録から数える。成果タブの「業務管理から取り込む」で入れ、取り込めない数字は管理者が入力する（数え方は概要の「成果の数え方」）。',self:'成果の数字は、業務管理システムの記録から数えます。記録の担当の欄を正しく入れてください。',go:{admin:['seika','成果タブを開く'],self:['seika','成果を見る']}},
  {t:'自己評価の入力',d:'11/15〜',due:{m:5,d:10},admin:'本人が、行動の各項目を1〜5点で入力する。評価者はこの段階では見るだけ。',self:'行動の各項目を、1〜5点で選びます。',go:{admin:['selfview','本人の画面で試す'],self:['self','自己評価を入力する']}},
  {t:'本人の提出',d:'12/15まで',sub:'自己評価・昇給希望',due:{m:5,d:15},admin:'本人が提出すると評価者に通知される。評価者は行動の評価を付ける。必要なら本人に差し戻す。',self:'すべての項目を選んだら提出します。提出後は自分では直せません。',go:{admin:['koudou','行動タブ（管理者の評価）を開く'],self:['self','提出する']}},
- {t:'代表の査定・確定',d:'12月末まで',due:{m:5,d:31},admin:'総合点とランク、本人の昇給希望を材料に、代表が昇給などを判断し、フィードバックを書く。',self:'代表が査定します。この段階では、本人がすることはありません。',go:{admin:['raise','代表フィードバックのタブを開く'],self:['sougou','結果を見る']}},
+ {t:'代表の査定・確定',d:'12月末まで',due:{m:5,d:31},admin:'総合点とランク、本人の昇給希望を材料に、代表が昇給などを判断し、フィードバックを書く。',self:'代表が査定します。この段階では、本人がすることはありません。',go:{admin:['raise','昇給希望・代表フィードバックのタブを開く'],self:['sougou','結果を見る']}},
  {t:'フィードバック',d:'1/15ごろ',due:{m:6,d:15},admin:'評価者がフィードバックを書き、「本人に公開する」にチェックすると、本人の画面に結果が出る。',self:'総合点・ランク・評価者からのフィードバックが見られます。',go:{admin:['sougou','管理者フィードバックのタブを開く'],self:['sougou','結果とフィードバックを見る']}},
  {t:'昇給の反映',d:'1月から',due:{m:6,d:31},admin:'代表が決めた昇給を、1月の給与から反映する（経営管理室）。',self:'昇給がある場合、1月の給与から反映されます。',go:{admin:null,self:null}}
 ];
@@ -8588,7 +8588,7 @@ function bindPast(){
 }
 function renderDetail(){
   const m=S.m[S.sel],el=document.getElementById('detail'),ed=canEditAny(m);
-  const tabs=[['seika','成果'],['koudou','行動'],['sougou','総合・グラフ・管理者フィードバック'],['raise','代表フィードバック']];
+  const tabs=[['seika','成果'],['koudou','行動'],['sougou','総合・グラフ・管理者フィードバック'],['raise','昇給希望・代表フィードバック']];
   if(!tabs.some(t=>t[0]===S.tab))S.tab='seika';
   el.innerHTML=`<div class="head"><div><h2 style="margin:0">${esc(m.name)}　<span class="muted">${gl(m)}／${esc(m.dept)}${m.title?'　'+esc(m.title):''}／評価：${leadName(m)}</span></h2></div>
     ${ed?'<span class="pill p-acc">編集できます</span>':'<span class="pill p-soft">閲覧のみ</span>'}</div>
