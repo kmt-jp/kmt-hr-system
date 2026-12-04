@@ -1777,7 +1777,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261204.100';
+const APP_VER = 'ver.20261204.101';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -8023,7 +8023,7 @@ function teamHTML(){
    ['K','決まった数に、案件区分ごとの重みを付ける','区分ごとの係数は代表が売上の単価から決める。業務管理の区分の記録も要る',wip,'']];
   const done=R.filter(r=>r[3].indexOf('p-ok')>=0).length;
   return `<div class="box" style="margin:10px 0 14px;border-left:4px solid var(--ok)">
-    <div class="box-h"><b>チームの意見への対策（テストページの意見・2026年12月）</b><span class="pill p-ok">${done} / ${R.length} 対応済み</span></div>
+    <div class="box-h"><b>改善</b><span class="pill p-ok">${done} / ${R.length} 対応済み</span></div>
     <div class="tw" style="margin-top:8px"><table><thead><tr><th></th><th>意見</th><th>対策</th><th>状態</th><th></th></tr></thead><tbody>
     ${R.map(r=>`<tr><td><b>${r[0]}</b></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${r[3]}</td><td>${r[4]&&evAdm()?`<button class="btn small ghost" type="button" data-rsec="${r[4]}">設定を見る</button>`:''}</td></tr>`).join('')}
     </tbody></table></div>
@@ -8801,7 +8801,7 @@ function endTest(){
 /* ---------- 画面の枠（期・表示の切り替え） ---------- */
 function shell(){
   const adm=evAdm(),ps=[...new Set(data.evaluations.filter(v=>!isLegacy(v)).map(v=>v.period).filter(Boolean).concat(S.period))].sort();
-  root.innerHTML=`${TEST?'<div class="warnline" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 10px"><span><b>テスト用の画面です。</b>見本の社員（見本 一郎〜六花、部長・室長の見本 七海〜十和、赤点率の見本 十一）でためせます。<br>見本 十一は、規律・ルールの4項目がみな2点の人です。赤点は1項目ずつ数えるので4つ（必須3つは重さ2倍で、重さ7）になり、赤点率23%でランクの上限はCです（前の「分類の数」の数え方なら1つと数えて上限Aでした）。総合タブで内訳が見られます。<br><b>チームの意見への対策（A〜K）</b>は「① 評価制度の概要」の一番上の表で、対応済みかどうかが見られます。「設定で選べる」ものは、成果の数え方の「基準を変える」→「チーム案を入れる」でためせます。ここで入れた点・メモ・会社基準は<b>保存されません</b>。本番のデータは変わりません。</span><button class="btn primary" type="button" id="hy-testend">テスト用を終わる</button></div>':''}<div class="hy-top">
+  root.innerHTML=`${TEST?'<div class="warnline" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 10px"><span><b>テスト用の画面です。</b>見本の社員（見本 一郎〜六花、部長・室長の見本 七海〜十和、赤点率の見本 十一）でためせます。<br>見本 十一は、規律・ルールの4項目がみな2点の人です。赤点は1項目ずつ数えるので4つ（必須3つは重さ2倍で、重さ7）になり、赤点率23%でランクの上限はCです（前の「分類の数」の数え方なら1つと数えて上限Aでした）。総合タブで内訳が見られます。<br><b>改善（A〜K）</b>は「① 評価制度の概要」の一番上の表で、対応済みかどうかが見られます。「設定で選べる」ものは、成果の数え方の「基準を変える」→「チーム案を入れる」でためせます。ここで入れた点・メモ・会社基準は<b>保存されません</b>。本番のデータは変わりません。</span><button class="btn primary" type="button" id="hy-testend">テスト用を終わる</button></div>':''}<div class="hy-top">
     <b class="hy-title">評価管理${TEST?'（テスト用）':''}</b>
     ${S.page==='org'?'':`<label class="muted" for="hy-period">期</label><select class="sc" id="hy-period" ${TEST?'disabled':''}>${ps.map(p=>`<option ${p===S.period?'selected':''}>${esc(p)}</option>`).join('')}</select>
     ${adm&&!TEST?'<button class="btn" type="button" id="hy-newp">＋ 期を追加</button>':''}`}
