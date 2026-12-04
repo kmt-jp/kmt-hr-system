@@ -1836,7 +1836,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261204.124';
+const APP_VER = 'ver.20261204.125';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員一覧']]},
@@ -7774,7 +7774,7 @@ function bindGyomu(b,m){
 const GRADE_OPTS=['','1','2','3','4M','4S','5','現地','アルバイト'];
 const GCODE=g=>g==='現地'?'L':g==='アルバイト'?'P':(g||'2');
 const GORDER=['5','4M','4S','3','2','1','L','P'];
-let S={m:{},viewer:'admin',sel:null,tab:'seika',stab:'self',rmode:'group',page:'home',phase:1,period:'',pid:null,pleg:null,ltab:'sum',lcat:'all'};
+let S={m:{},viewer:'admin',sel:null,tab:'seika',stab:'self',rmode:'group',page:'list',phase:1,period:'',pid:null,pleg:null,ltab:'sum',lcat:'all'};
 let VIEWERS=[];const snap={};
 const leadName=m=>!m.lead?'未設定':m.lead==='代表'?'代表':empName(m.lead);
 const STAFF=()=>Object.values(S.m).filter(x=>x.kind==='staff'&&['1','2','3'].includes(x.grade)).map(x=>x.name);
@@ -8008,7 +8008,7 @@ function render(){
   if(S.page==='org'){ORG.render(app);return}
   if((S.page==='rules'||S.page==='deadline')&&!evAdm())S.page='home';
   if(S.page==='analysis'&&v.role==='self')S.page='home';
-  if(S.page==='home'){renderHome();return}
+  if(S.page==='home')S.page='list';   /* ホームはやめた（紛らわしいので）。最初は評価シートの一覧 */
   if(S.page==='rules'){renderRules();return}
   if(S.page==='deadline'){renderDeadline();return}
   if(S.page==='analysis'){renderAnalysis();return}
@@ -8928,6 +8928,7 @@ function tabGraph(m,b,mode){
 
 /* ---------- 本人の画面 ---------- */
 function renderSelf(mid){
+  if(!S.m[mid]){app.innerHTML=`<section class="hpanel"><h1>わたしの評価</h1><p class="muted">今期（${esc(S.period)}）の評価シートはまだありません。</p></section>`;return}
   const m=S.m[mid],its=items(m.grade),filled=its.filter(k=>m.self[k]!=null).length,lockd=m.submitted||!evAdm(),st=statusOf(m);
   const tabs=[['seika','成果'],['self','行動（自己評価）'],['sougou','総合・グラフ・管理者フィードバック'],['raise','昇給希望・代表フィードバック']];
   if(!tabs.some(t=>t[0]===S.stab))S.stab=S.stab==='fb'||S.stab==='graph'?'sougou':'self';
@@ -9105,8 +9106,8 @@ function shell(){
 /* 左のメニュー。番号は見えている順に 1 から付ける */
 function navHTML(){
   const adm=evAdm(),self=V().role==='self';
-  const groups=self?[['',[['home','ホーム'],['list','わたしの評価']]],['知る',[['overview','評価制度'],['org','組織図']]]]
-    :[['',[['home','ホーム']]],['評価する',[['list','評価シート'],['analysis','分析']]],['知る',[['overview','評価制度'],['org','組織図']]]].concat(adm?[['管理',[['settings','対象者'],['deadline','提出期限'],['rules','基準']]]]:[]);
+  const groups=self?[['',[['list','わたしの評価']]],['知る',[['overview','評価制度'],['org','組織図']]]]
+    :[['評価する',[['list','評価シート'],['analysis','分析']]],['知る',[['overview','評価制度'],['org','組織図']]]].concat(adm?[['管理',[['settings','対象者'],['deadline','提出期限'],['rules','基準']]]]:[]);
   let n=0;
   const body=groups.map(([h,its])=>{const l=its.filter(([k])=>!TEST||(k!=='org'&&k!=='settings'));if(!l.length)return '';
     return (h?`<div class="gh">${ic({'評価する':'pen','知る':'book','管理':'gear'}[h]||'')}${h}</div>`:'')+l.map(([k,lb])=>`<button type="button" data-menu="${k}" ${S.page===k||(k==='list'&&S.page==='person')?'aria-current="page"':''}><span class="no">${++n}</span>${lb}</button>`).join('')}).join('');
