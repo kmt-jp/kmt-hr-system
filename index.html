@@ -360,11 +360,15 @@ button.btn.ghost{background:#fff;color:var(--sub);border:1px solid var(--border)
 .hy .dbar{display:grid;grid-template-columns:54px 1fr;gap:5px 8px;align-items:center;font-size:13px}
 .hy .dbar i{display:inline-block;height:14px;background:var(--accent);border-radius:3px;vertical-align:middle;margin-right:6px}
 @media (max-width:860px){.hy-wrap{grid-template-columns:1fr}.hy-side{position:static;display:flex;flex-wrap:wrap;gap:2px}.hy-side .gh{display:none}.hy-side button{width:auto}.hy-side .foot{border:0;margin:0;padding:0}}
-.hy .ycell{display:block;width:100%;text-align:left;font:inherit;font-size:13px;padding:8px 10px;border:1px solid var(--edge);border-radius:8px;background:var(--panel);cursor:pointer;color:inherit;min-height:54px}
+.hy .ycell{display:block;width:100%;text-align:left;font:inherit;font-size:13px;padding:4px 10px;min-height:0 !important;border:1px solid var(--edge);border-radius:8px;background:var(--panel);cursor:pointer;color:inherit;min-height:54px}
 .hy .ycell:hover{border-color:var(--accent)}
 .hy .ycell.on{background:var(--accent-soft);border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .hy .ycell.none{cursor:default;background:var(--soft);color:var(--sub);border-color:transparent}
-.hy .ycell .rank{width:24px;height:24px;font-size:13px;vertical-align:middle}
+.hy .ycell .rank{width:22px;height:22px;font-size:12px;vertical-align:middle}
+.hy .sec{border:1px solid var(--edge);border-radius:10px;padding:12px 14px;margin-top:14px;background:var(--panel)}
+.hy .sech{display:flex;align-items:center;gap:8px;font-size:15.5px;font-weight:800;margin:-12px -14px 10px;padding:9px 14px;background:var(--accent-soft);border-bottom:1px solid var(--edge);border-radius:10px 10px 0 0;color:var(--accent)}
+.hy .sno{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font-size:13px}
+.hy .ssub{font-size:13px;font-weight:700;color:var(--sub);margin-left:4px}
 .hy .linkname{font:inherit;font-weight:700;background:none;border:0;padding:0;color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-align:left}
 .hy .back{font:inherit;font-size:13px;background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font-weight:700}
 .hy .ov-list{margin:6px 0 0;padding-left:1.3em;font-size:13.5px}
@@ -1821,7 +1825,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261204.114';
+const APP_VER = 'ver.20261204.115';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -7663,8 +7667,8 @@ function mk(name,grade,dept,title,lead,mix,kind){
     mix:{tanto:mix[0],eigyo:mix[1],kanri:mix[2]},companies:0,workers:0,moved:{a:0,t:0},
     rates:{newJob:[0,0],oldJob:[0,0],newDec:[0,0],oldDec:[0,0]},decided:0,kaizen:0,
     self:sc([],grade),boss:sc([],grade),peer:{},peerBy:'',loc:newLoc(),
-    cap:false,fb:'',ceo:'',ep:{},memo:{},memoPub:{},gyomu:null,kmin:{},mf:{},goal:''}}
-const SHEET_KEYS=['submitted','published','seikaIn','mix','companies','workers','moved','rates','decided','kaizen','self','boss','peer','peerBy','loc','cap','fb','ceo','ep','memo','memoPub','gyomu','kmin','mf','goal'];
+    cap:false,fb:'',ceo:'',ep:{},memo:{},memoPub:{},gyomu:null,kmin:{},mf:{},goal:'',review:''}}
+const SHEET_KEYS=['submitted','published','seikaIn','mix','companies','workers','moved','rates','decided','kaizen','self','boss','peer','peerBy','loc','cap','fb','ceo','ep','memo','memoPub','gyomu','kmin','mf','goal','review'];
 
 /* 業務管理システムの数字を読む。数え方は業務管理のデータベースの eval_stats 関数1か所にまとめてある（マイページ「8. 評価制度」と同じ数字）。
    人は従業員のメールアドレスで結びつける。評価の結果は業務管理には書かない（業務管理はログインなしで読めるため） */
@@ -8100,6 +8104,10 @@ function tabSheet(m,b,ed){
   const steps=[['自己評価の提出',m.submitted],['成果の数字',m.kind==='part'||m.seikaIn],['管理者の評価',bavg(m,m.boss).miss===0],['公開',m.published]];
   const ev=data.evaluations.find(v=>v.empId===m.id&&v.period===S.period&&!isLegacy(v)),x=nextTask(m);
   const f2=v=>v==null||isNaN(v)?'—':(Math.round(v*100)/100).toFixed(2);
+  /* 前の期（下期→同じ年の上期、上期→前の年の下期）と、その期の目標 */
+  const pp=perOf(S.period),prevP=pp?(pp.h==='下期'?pp.y+'上期':(pp.y-1)+'下期'):'',pv=prevP&&data.evaluations.find(v=>v.empId===m.id&&v.period===prevP&&!isLegacy(v)),prevGoal=pv&&pv.sheet&&pv.sheet.goal||'';
+  /* 見出しのカード（番号つき）。閉じる </div> は各ブロックの最後 */
+  const secH=(n,t,sub)=>`<div class="sec"><div class="sech"><span class="sno">${n}</span>${t}${sub?`<span class="ssub">${esc(sub)}</span>`:''}</div>`;
   let sRows='';
   if(m.kind==='part')sRows='<tr><td colspan="6" class="muted">アルバイトは、行動だけで評価します（成果の数字はありません）。</td></tr>';
   else if(m.kind==='local'){const L=locCalc(m),nm=['動いた数','確率（提案率）','決まった数'],hw=['リスト追加・新規企業の発掘・集客を目標と比べる','提案した数 ÷ 募集人数を標準と比べる','内定の数を標準と比べる'];
@@ -8114,20 +8122,25 @@ function tabSheet(m,b,ed){
   b.innerHTML=`<div class="addrow" style="margin-top:12px">${steps.map((s,i)=>`<span class="pill ${s[1]?'p-ok':'p-soft'}">${i+1} ${s[0]}${s[1]?'　済み':''}</span>`).join('')}
       <span style="flex:1"></span><span class="muted">${ev&&ev.updatedAt?'最後に変えた日 '+esc(new Date(ev.updatedAt).toLocaleString('ja-JP')):''}</span></div>
     <p class="note">次にやること：${taskCell(x)}${x.done?'':'　やる人：'+esc(x.who)}</p>
-    <h3>今期の目標</h3>
-    ${ed?`<textarea class="sm" id="sh-goal" rows="3" style="width:100%" placeholder="期初に評価者と本人で決めた目標を書きます（数字と期限があると、期末に見比べやすい）">${esc(m.goal||'')}</textarea>`:`<div class="box">${m.goal?esc(m.goal).replace(/\n/g,'<br>'):'<span class="muted">まだ書いていません。</span>'}</div>`}
-    <h3>成果（${Math.round(r*100)}%）</h3>
+    ${secH(1,'前期の振り返り',prevP?prevP+'を振り返って':'')}
+    ${prevGoal?`<div class="muted" style="margin:0 0 6px">${esc(prevP)}の目標：${esc(prevGoal)}</div>`:''}
+    ${ed?`<textarea class="sm" id="sh-review" rows="3" style="width:100%" placeholder="前期の目標に対して、できたこと・できなかったこと・その理由を書きます">${esc(m.review||'')}</textarea>`:`<div class="box">${m.review?esc(m.review).replace(/\n/g,'<br>'):'<span class="muted">まだ書いていません。</span>'}</div>`}</div>
+    ${secH(2,'今期の目標','')}
+    ${ed?`<textarea class="sm" id="sh-goal" rows="3" style="width:100%" placeholder="期初に評価者と本人で決めた目標を書きます（数字と期限があると、期末に見比べやすい）">${esc(m.goal||'')}</textarea>`:`<div class="box">${m.goal?esc(m.goal).replace(/\n/g,'<br>'):'<span class="muted">まだ書いていません。</span>'}</div>`}</div>
+    ${secH(3,'成果',Math.round(r*100)+'%')}
     <div class="tw"><table><thead><tr><th style="width:18%">項目</th><th>数え方</th><th class="n">ウェイト</th><th class="n">数字</th><th class="n">点</th><th class="n">評点</th></tr></thead><tbody>${sRows}
       ${m.kind==='part'?'':`<tr class="total"><td colspan="5" class="n">成果の点${m.seikaIn?'':'（数字がまだ入っていません）'}</td><td class="n">${f2(sk)}</td></tr>`}</tbody></table></div>
-    <p class="note">評点＝点 × ウェイト。数字を入れたり直したりするのは「② 成果」です。</p>
-    <h3>行動（${Math.round((1-r)*100)}%）</h3>
+    <p class="note">評点＝点 × ウェイト。数字を入れたり直したりするのは「② 成果」です。</p></div>
+    ${secH(4,'行動',Math.round((1-r)*100)+'%')}
     <div class="tw"><table><thead><tr><th style="width:26%">項目</th><th>見るところ</th><th class="n">基準</th><th class="n">自己</th><th class="n">管理者</th><th class="n">メモ</th></tr></thead><tbody>${kRows}
       <tr class="total"><td colspan="3" class="n">行動の点（平均）</td><td class="n">${f2(bavg(m,m.self).a)}</td><td class="n">${f2(k.a)}</td><td></td></tr></tbody></table></div>
     <p class="note">赤い枠＝基準より低い点。「外」＝対象外。点を付けたりメモを書いたりするのは「③ 行動」です。</p>
-    ${limLine(m,k)}
-    <div class="box" style="margin-top:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span>${m.kind==='part'?'行動 '+f2(k.a)+' × 100%':'成果 '+f2(sk)+' × '+Math.round(r*100)+'% ＋ 行動 '+f2(k.a)+' × '+Math.round((1-r)*100)+'%'}</span><span style="flex:1"></span>
+    ${limLine(m,k)}</div>
+    ${secH(5,'総合','')}
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span>${m.kind==='part'?'行動 '+f2(k.a)+' × 100%':'成果 '+f2(sk)+' × '+Math.round(r*100)+'% ＋ 行動 '+f2(k.a)+' × '+Math.round((1-r)*100)+'%'}</span><span style="flex:1"></span>
       <span class="score">${ftot(tt)}</span> <span class="rank r-${rk}">${rk}</span></div>
-    ${capWhy(m,raw,rk)}`;
+    ${capWhy(m,raw,rk)}</div>`;
+  const rv=b.querySelector('#sh-review');if(rv)rv.addEventListener('input',()=>{m.review=rv.value;save()});
   const g=b.querySelector('#sh-goal');if(g)g.addEventListener('input',()=>{m.goal=g.value;save()});
 }
 
@@ -8484,10 +8497,10 @@ function renderPerson(){
     const v2=evs.find(v=>v.period===p&&!isLegacy(v)),lg=evs.find(v=>v.period===p&&isLegacy(v));
     const on=S.pleg?S.pleg===p:(inT&&S.period===p);
     if(v2&&inT){const m=memberFrom(e,v2),t=total(m),r=rank(t,capB(m)),st=statusOf(m);
-      return `<button type="button" class="ycell ${on?'on':''}" data-p="${esc(p)}" data-k="v2"><b>総合 ${ftot(t)}</b> <span class="rank r-${r}">${r}</span><br><span class="pill ${st[1]}">${st[0]}</span>${lg?'<br><span class="muted">前の形のシートもあり</span>':''}</button>`}
+      return `<button type="button" class="ycell ${on?'on':''}" data-p="${esc(p)}" data-k="v2"><b>総合 ${ftot(t)}</b> <span class="rank r-${r}">${r}</span> <span class="pill ${st[1]}">${st[0]}</span>${lg?'<br><span class="muted">前の形のシートもあり</span>':''}</button>`}
     if(lg){const its=legacyItems(lg.sheet),sa=oldAvg(its,'self'),ba=oldAvg(its,'boss');
-      return `<button type="button" class="ycell ${on?'on':''}" data-p="${esc(p)}" data-k="lg"><b>前の形のシート</b><br><span class="muted">自己 ${fx(sa)}・上司 ${fx(ba)}（0〜5点）</span></button>`}
-    if(inT&&S.period===p)return `<button type="button" class="ycell ${on?'on':''}" data-p="${esc(p)}" data-k="v2"><b>まだ入力なし</b><br><span class="muted">クリックで入力する</span></button>`;
+      return `<button type="button" class="ycell ${on?'on':''}" data-p="${esc(p)}" data-k="lg"><b>前の形のシート</b> <span class="muted">自己 ${fx(sa)}・上司 ${fx(ba)}（0〜5点）</span></button>`}
+    if(inT&&S.period===p)return `<button type="button" class="ycell ${on?'on':''}" data-p="${esc(p)}" data-k="v2"><b>まだ入力なし</b> <span class="muted">クリックで入力する</span></button>`;
     if(inT&&cur&&perOf(p)&&(perOf(p).y>cur.y||(perOf(p).y===cur.y&&p.endsWith('下期')&&S.period.endsWith('上期'))))return `<button type="button" class="ycell" data-p="${esc(p)}" data-k="v2"><span class="muted">これからの期</span><br><span class="muted">クリックで始める</span></button>`;
     return `<div class="ycell none">—</div>`};
   app.innerHTML=`
