@@ -349,6 +349,12 @@ button.btn.ghost{background:#fff;color:var(--sub);border:1px solid var(--border)
 .hy input[type=text]{font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:5px;background:var(--panel);color:var(--fg);min-width:0}
 .hy .addrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
 .hy .hpanel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;min-width:0}
+/* 見出しで畳む（評価制度の概要・基準を変える） */
+.hy .fold-h{cursor:pointer;user-select:none}
+.hy .fold-h::before{content:'▾';display:inline-block;width:1.1em;color:var(--sub)}
+.hy .fold-h.folded::before{content:'▸'}
+.hy .fold-h:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hy section.hpanel > .fold-h.folded{margin-bottom:0}
 .hy h1{font-size:20px;margin:0;text-wrap:balance}
 .hy h2{font-size:15.5px;margin:0 0 10px;text-wrap:balance}
 .hy h3{font-size:13.5px;margin:14px 0 6px;color:var(--sub);font-weight:700;letter-spacing:.03em}
@@ -1770,7 +1776,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261204.93';
+const APP_VER = 'ver.20261204.94';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -7340,7 +7346,8 @@ const STD={newJob:.20,oldJob:.40,newDec:.30,oldDec:.35,decided:6};
 const TH={S:4.5,A:3.7,B:2.8,C:2.0};                       /* ランクの線（この点以上） */
 const PEN={'2':{lim:3,cap:''},'1':{lim:2,cap:'B'}};        /* 必須項目の点ごと：行動点の上限・ランクの上限 */
 const GCAP={one:'A',two:'B'};                              /* 会社基準を下回った分類が1つ／2つ以上のときのランクの上限 */
-let BMODE='group',DEFMIN=3,IMIN={},DIG=1;                  /* 行動点の出し方・項目の最低点（標準と項目ごと）・総合点の小数の桁 */
+let BMODE='group',DEFMIN=3,IMIN={},DIG=1;
+let DEF_DESC=null;                                         /* 項目ごとの点数の基準（説明と5点〜1点の姿）の、最初の形。DESC を書き換える前に1回だけ写す */                  /* 行動点の出し方・項目の最低点（標準と項目ごと）・総合点の小数の桁 */
 const DEF_RULES=JSON.parse(JSON.stringify({ratio:RATIO,th:TH,must:MUST,pen:PEN,gcap:GCAP,bmode:'group',defMin:3,imin:{},dig:1}));
 function applyRules(){
   const r=Object.assign({},DEF_RULES,data.evalRules||{}),d=DEF_RULES;
@@ -7350,6 +7357,9 @@ function applyRules(){
   ['1','2'].forEach(x=>{const v=(r.pen||{})[x]||d.pen[x];PEN[x]={lim:v.lim==null||v.lim===''?null:+v.lim,cap:v.cap||''}});
   GCAP.one=(r.gcap||d.gcap).one||'';GCAP.two=(r.gcap||d.gcap).two||'';
   BMODE=r.bmode==='item'?'item':'group';DEFMIN=+r.defMin||3;IMIN=Object.assign({},r.imin||{});DIG=+r.dig===2?2:1;
+  /* 項目ごとの点数の基準：変えた項目だけ r.desc に入っている */
+  if(!DEF_DESC)DEF_DESC=JSON.parse(JSON.stringify(DESC));
+  const dd=r.desc||{};new Set(Object.keys(DEF_DESC).concat(Object.keys(dd))).forEach(k=>{if(Array.isArray(dd[k]))DESC[k]=dd[k].slice(0,6);else if(DEF_DESC[k])DESC[k]=DEF_DESC[k].slice();else delete DESC[k]});
 }
 const itemMin=i=>IMIN[i]!=null?+IMIN[i]:DEFMIN;
 /* 項目の最低点より低い＝「下回った」項目 */
@@ -7958,8 +7968,9 @@ function renderOverview(){
   app.innerHTML=`
   <section class="hpanel">
     <h1>評価制度の概要</h1>
+    <div class="addrow" style="margin:4px 0 8px"><button class="btn small ghost" type="button" id="ov-openall">全部ひらく</button><button class="btn small ghost" type="button" id="ov-closeall">全部たたむ</button><span class="muted">見出しをクリックすると、畳んだり開いたりできます。</span></div>
     <p class="note">評価は年2回です。<b>前半＝上期（1月〜6月）</b>、<b>後半＝下期（7月〜12月）</b>。期の名前は「2026上期」「2026下期」のように書きます。</p>
-    <h3>半期の流れ</h3>
+    <h2>半期の流れ</h2>
     ${flowHTML(V().role==='self'?'self':'admin')}
   </section>
   <section class="hpanel">
@@ -7994,10 +8005,28 @@ function renderOverview(){
     <ul class="ov-list">${Object.entries(EXTRA).map(([g,l])=>`<li>${gname[g]||g}：${l.map(esc).join('、')}</li>`).join('')}</ul>
   </section>`;
   bindFlow(V().role==='self'?'self':'admin');bindBase();bindRules();
+  /* 見出しに番号を付けて畳めるようにする（畳んだ見出しは ovFold に覚える） */
+  foldHeads([...app.querySelectorAll('section.hpanel > h2')],ovFold,true);
+  const rb=app.querySelector('#rl-box');if(rb)foldHeads([...rb.querySelectorAll(':scope > h3')],rlFold,false);
+  const oa=app.querySelector('#ov-openall'),ca=app.querySelector('#ov-closeall');
+  if(oa)oa.addEventListener('click',()=>{ovFold.clear();rlFold.clear();render()});
+  if(ca)ca.addEventListener('click',()=>{app.querySelectorAll('section.hpanel > .fold-h').forEach(h=>ovFold.add(h.dataset.fk));render()});
 }
+const ovFold=new Set(),rlFold=new Set();
+/* heads の見出しから、次の同じ見出し（または .fold-stop）までを中身として畳めるようにする */
+function foldHeads(heads,store,num){
+  heads.forEach((h,i)=>{const key=h.textContent.trim();h.dataset.fk=key;
+    if(num)h.insertAdjacentText('afterbegin',(i+1)+'. ');
+    const body=document.createElement('div');body.className='fold-body';let x=h.nextSibling;
+    while(x&&!(x.nodeType===1&&(x.tagName===h.tagName||x.classList.contains('fold-stop')))){const nx=x.nextSibling;body.appendChild(x);x=nx}
+    h.after(body);
+    const set=o=>{body.hidden=!o;h.setAttribute('aria-expanded',String(o));h.classList.toggle('folded',!o)};
+    h.classList.add('fold-h');h.tabIndex=0;h.setAttribute('role','button');set(!store.has(key));
+    const tg=()=>{const o=body.hidden;if(o)store.delete(key);else store.add(key);set(o)};
+    h.addEventListener('click',tg);h.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tg()}})})}
 
 /* ---------- 基準を変える（全体管理。テスト用では保存せず、テストを終わると元に戻る） ---------- */
-let rulesOpen=false;
+let rulesOpen=false,rulesDirty=false;
 function rulesHTML(){
   const gname={'5':'等級5','4M':'等級4M','4S':'等級4S','3':'等級3','2':'等級2','1':'等級1','L':'現地スタッフ','P':'アルバイト'};
   const capSel=(id,v)=>`<select class="sc" id="${id}">${[['','なし'],['A','A'],['B','B'],['C','C']].map(([k,l])=>`<option value="${k}" ${k===(v||'')?'selected':''}>${l}</option>`).join('')}</select>`;
@@ -8006,8 +8035,17 @@ function rulesHTML(){
   const allItems=BEHAVIOR.map(g=>({l:g.g,items:g.items})).concat([{l:'等級で増える項目',items:[...new Set([].concat(...Object.values(EXTRA)))]}]);
   const saved=data.evalRules&&data.evalRules._at?`最後に変えた日：${esc(new Date(data.evalRules._at).toLocaleString('ja-JP'))}（${esc(data.evalRules._by||'')}）`:'まだ変えていません（決まりの値です）';
   if(!rulesOpen)return `<div class="addrow" style="margin:0 0 10px"><button class="btn" type="button" id="rl-open">基準を変える</button><span class="muted">${TEST?'テスト用：変えても保存しません（テストを終わると元に戻ります）':'総合点の出し方・ランクの線・必須項目・項目の最低点を、ここで変えられます（全体管理だけ）。'+saved}</span></div>`;
+  const saveBar=`<div class="addrow rl-bar" style="position:sticky;top:0;z-index:5;background:var(--card,#fff);padding:8px 0;margin:0;border-bottom:1px solid var(--line,#ddd)">
+      <button class="btn rl-save" type="button">${TEST?'この基準でためす（保存しません）':'保存'}</button><button class="btn ghost rl-close" type="button">閉じる</button>
+      <span class="muted rl-dirty"></span></div>`;
+  const pts=['説明','5点','4点','3点','2点','1点'];
+  const descBox=i=>{const D=DESC[i]||['','','','','',''],ch=JSON.stringify(D)!==JSON.stringify((DEF_DESC||{})[i]||null);
+    return `<details class="rl-di"><summary>${esc(i)}${ch?' <span class="pill p-acc">変更あり</span>':''}</summary>
+      <div style="padding:6px 0 8px 8px">${pts.map((l,j)=>`<label class="muted" style="display:block;margin-top:4px">${l}</label><textarea class="sm rl-desc" data-item="${esc(i)}" data-j="${j}" rows="${j?1:2}" style="width:100%">${esc(D[j]||'')}</textarea>`).join('')}
+      ${(DEF_DESC||{})[i]?`<button class="btn small ghost rl-dreset" type="button" data-item="${esc(i)}" style="margin-top:4px">この項目を最初の形に戻す</button>`:''}</div></details>`};
   return `<div class="box" id="rl-box" style="margin:0 0 14px;border:2px solid var(--accent)">
     <div class="box-h"><b>基準を変える</b><span class="muted">${TEST?'テスト用：保存しません':saved}</span></div>
+    ${saveBar}
     <div class="warnline" style="margin-top:8px">変えると、<b>すべての期の点とランクが新しい基準で計算し直されます</b>（公開済みの結果も変わります）。期の途中で変えるときは、先に代表と決めてください。</div>
     <h3 style="font-size:14px;margin-top:14px">1. 総合点の出し方（成果と行動の割合）</h3>
     <div class="tw"><table><thead><tr><th>等級</th><th class="n">成果（%）</th><th class="n">行動（%）</th></tr></thead><tbody>
@@ -8028,8 +8066,11 @@ function rulesHTML(){
     <div class="grid2">${allItems.map(g=>`<div class="box"><b>${esc(g.l)}</b><table style="width:100%"><tbody>${g.items.map(i=>`<tr><td>${esc(i)}</td><td class="n">${minSel('rl-im-'+i,IMIN[i],false).replace('id="rl-im-'+i+'"','data-item="'+esc(i)+'"').replace(/data-imin="[^"]*"/,'')}</td></tr>`).join('')}</tbody></table></div>`).join('')}</div>
     <div class="addrow" style="margin-top:8px"><span class="muted">会社基準を下回った分類が</span><label class="muted" for="rl-g1">1つ → ランクの上限</label>${capSel('rl-g1',GCAP.one)}<label class="muted" for="rl-g2">2つ以上 → ランクの上限</label>${capSel('rl-g2',GCAP.two)}</div>
     <p class="note">分類ごとの「会社基準の最低限」（平均の点）は、この下の「会社基準の最低限と、本人の結果」の表で変えます。</p>
-    <div class="muted" id="rl-msg" style="min-height:18px;margin-top:8px"></div>
-    <div class="addrow" style="margin-top:6px"><button class="btn" type="button" id="rl-save">${TEST?'この基準でためす（保存しません）':'この基準を保存'}</button><button class="btn secondary" type="button" id="rl-reset">決まりの値に戻す</button><button class="btn ghost" type="button" id="rl-close">閉じる</button></div>
+    <h3 style="font-size:14px;margin-top:14px">5. 行動の項目ごとの点数の基準（説明と、5点〜1点の姿）</h3>
+    <p class="note" style="margin-top:0">項目の名前をクリックすると開きます。ここで変えた文が、自己評価・管理者の評価の画面の「5点〜1点の姿」と、概要の「行動の項目」に出ます。</p>
+    <div class="grid2">${allItems.map(g=>`<div class="box"><b>${esc(g.l)}</b>${g.items.map(descBox).join('')}</div>`).join('')}</div>
+    <div class="muted fold-stop" id="rl-msg" style="min-height:18px;margin-top:8px"></div>
+    <div class="addrow" style="margin-top:6px"><button class="btn rl-save" type="button">${TEST?'この基準でためす（保存しません）':'保存'}</button><button class="btn secondary" type="button" id="rl-reset">決まりの値に戻す（全部）</button><button class="btn ghost rl-close" type="button">閉じる</button></div>
   </div>`}
 function readRules(){
   const v=id=>{const e=app.querySelector('#'+id);return e?e.value:''};
@@ -8039,22 +8080,29 @@ function readRules(){
   const must=[...app.querySelectorAll('.rl-must:checked')].map(c=>c.value);
   const pen={};['1','2'].forEach(x=>pen[x]={lim:v('rl-pl-'+x)===''?null:+v('rl-pl-'+x),cap:v('rl-pc-'+x)});
   const imin={};app.querySelectorAll('[data-item]').forEach(e=>{if(e.value!=='')imin[e.dataset.item]=+e.value});
-  return{ratio,th,must,pen,gcap:{one:v('rl-g1'),two:v('rl-g2')},bmode:v('rl-bmode')==='item'?'item':'group',defMin:+v('rl-defmin')||3,imin,dig:+v('rl-dig')===2?2:1}}
+  /* 項目ごとの点数の基準：最初の形と違う項目だけ残す */
+  const dw={};app.querySelectorAll('.rl-desc').forEach(e=>{const k=e.dataset.item;(dw[k]=dw[k]||['','','','','',''])[+e.dataset.j]=e.value.trim()});
+  const desc={};Object.keys(dw).forEach(k=>{const d=(DEF_DESC||{})[k];if(d?JSON.stringify(dw[k])!==JSON.stringify(d):dw[k].some(x=>x))desc[k]=dw[k]});
+  return{ratio,th,must,pen,gcap:{one:v('rl-g1'),two:v('rl-g2')},bmode:v('rl-bmode')==='item'?'item':'group',defMin:+v('rl-defmin')||3,imin,dig:+v('rl-dig')===2?2:1,desc}}
 async function saveRules(r){
   const msg=app.querySelector('#rl-msg');
   if(r){r._at=new Date().toISOString();r._by=myEmail()}
   const prev=data.evalRules;data.evalRules=r;
-  if(TEST){rulesOpen=false;render();toast('テスト用：この基準でためしています（保存しません）');return}
+  if(TEST){rulesDirty=false;rulesOpen=false;render();toast('テスト用：この基準でためしています（保存しません）');return}
   if(myRank()<3){data.evalRules=prev;if(msg)msg.textContent='基準を変えられるのは全体管理だけです';return}
+  rulesDirty=false;
   if(msg)msg.textContent='保存中…';
   try{await q(sb.from('org_chart').upsert({id:'eval_rules',doc:{rules:r},updated_at:new Date().toISOString(),updated_by:myEmail()}));rulesOpen=false;render();toast(r?'基準を保存しました':'決まりの値に戻しました')}
-  catch(e){data.evalRules=prev;if(msg)msg.textContent='保存できませんでした：'+(e.message||e)}}
+  catch(e){data.evalRules=prev;rulesDirty=true;if(msg)msg.textContent='保存できませんでした：'+(e.message||e)}}
 function bindRules(){
   const o=app.querySelector('#rl-open');if(o)o.addEventListener('click',()=>{rulesOpen=true;render();const b=app.querySelector('#rl-box');if(b)b.scrollIntoView({block:'start'})});
-  const c=app.querySelector('#rl-close');if(c)c.addEventListener('click',()=>{rulesOpen=false;render()});
+  app.querySelectorAll('.rl-close').forEach(c=>c.addEventListener('click',()=>{if(rulesDirty&&!confirm('保存していない変更があります。閉じると消えます。よろしいですか？'))return;rulesDirty=false;rulesOpen=false;render()}));
+  const box=app.querySelector('#rl-box');
+  if(box){const mark=()=>{rulesDirty=true;box.querySelectorAll('.rl-dirty').forEach(x=>{x.textContent='保存していない変更があります';x.style.color='var(--bad)'})};box.addEventListener('input',mark);box.addEventListener('change',mark)}
+  app.querySelectorAll('.rl-dreset').forEach(b=>b.addEventListener('click',()=>{const d=(DEF_DESC||{})[b.dataset.item];if(!d)return;app.querySelectorAll('.rl-desc').forEach(e=>{if(e.dataset.item===b.dataset.item)e.value=d[+e.dataset.j]||''});box.dispatchEvent(new Event('change'))}));
   GORDER.forEach(g=>{const e=app.querySelector('#rl-r-'+g),k=app.querySelector('#rl-k-'+g);if(e&&k)e.addEventListener('input',()=>{k.textContent=100-Math.max(0,Math.min(100,+e.value||0))})});
-  const s=app.querySelector('#rl-save');if(s)s.addEventListener('click',()=>{const r=readRules();if(r.err){app.querySelector('#rl-msg').textContent=r.err;return}saveRules(r)});
-  const rs=app.querySelector('#rl-reset');if(rs)rs.addEventListener('click',()=>{if(!confirm('基準を決まりの値（最初の形）に戻します。よろしいですか？'))return;saveRules(null)});
+  app.querySelectorAll('.rl-save').forEach(s=>s.addEventListener('click',()=>{const r=readRules();if(r.err){app.querySelector('#rl-msg').textContent=r.err;app.querySelectorAll('.rl-dirty').forEach(x=>{x.textContent=r.err;x.style.color='var(--bad)'});return}saveRules(r)}));
+  const rs=app.querySelector('#rl-reset');if(rs)rs.addEventListener('click',()=>{if(!confirm('基準を全部、決まりの値（最初の形）に戻します。項目ごとの点数の基準も戻ります。よろしいですか？'))return;saveRules(null)});
 }
 
 /* ---------- 社員のページ（社員情報・入社年数・毎年の前半と後半） ---------- */
@@ -8574,7 +8622,7 @@ function startTest(){
 }
 function endTest(){
   if(!TEST)return false;clearTimeout(saveT);saveT=null;TEST=false;
-  data.employees=REAL.emp;data.evaluations=REAL.ev;data.evalBase=REAL.base;data.evalRules=REAL.rules;S.period=REAL.period;REAL=null;rulesOpen=false;
+  data.employees=REAL.emp;data.evaluations=REAL.ev;data.evalBase=REAL.base;data.evalRules=REAL.rules;S.period=REAL.period;REAL=null;rulesOpen=false;rulesDirty=false;
   S.page='list';S.viewer='admin';S.pid=null;S.sel=null;S.pleg=null;ovSel=null;return true}
 
 /* ---------- 画面の枠（期・表示の切り替え） ---------- */
