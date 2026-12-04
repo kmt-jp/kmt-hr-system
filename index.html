@@ -1566,7 +1566,7 @@ async function reloadData(){
 const NAV = [
   ['company','企業情報',1],
   ['dashboard','ダッシュボード',0],
-  ['talent','社員情報',1],
+  ['talent','人事情報',1],
   ['employees','従業員一覧',1],
   ['docs','労務・書類管理',1],
   ['licenses','許可証管理',1],
@@ -1836,10 +1836,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261204.126';
+const APP_VER = 'ver.20261205.127';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
-  {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員一覧']]},
+  {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
   {key:'hyoka',  label:'評価制度',   tone:'pink',  icon:'star',   items:[['evals','評価管理'],['skills','スキル管理'],['selfing','SELFing'],['mental','セルフチェック']]},
   {key:'romu',   label:'労務・書類', tone:'lilac', icon:'doc',    items:[['docs','労務・書類管理'],['licenses','許可証管理'],['welfare','福利厚生'],['guide','手続きガイド']]},
   {key:'keiei',  label:'経営管理',   tone:'mint',  icon:'chart',  items:[['geppo','GLT月報'],['kpi','KPI管理'],['assets','資産管理']]},
@@ -2880,7 +2880,7 @@ function viewTalent(){
   }).join('');
   return `
   <div class="panel">
-    <h2>社員情報 <span class="en">Profile Book — 顔ぶれから探す人材データベース</span></h2>
+    <h2>人事情報 <span class="en">Profile Book — 顔ぶれから探す人材データベース</span></h2>
     <div class="toolbar">
       <input placeholder="名前・社員番号で検索" value="${esc(f.q)}"
         oninput="talentFilter.q=this.value;render()" style="min-width:170px">
@@ -6621,7 +6621,7 @@ function viewUsers(){
     <p class="muted" style="margin-top:8px">※自分自身の権限変更・削除はできません（管理者不在によるロックアウト防止）。最後の「全体管理」も変更・削除できません。</p>
     <ul class="muted" style="margin:8px 0 0 18px;font-size:13px;line-height:1.9">
       <li><b>調整中のルール：</b>全体管理はすべて見られます。ほかの人は、左のメニューに大きな見出し（社員管理・評価制度など）だけが出て、中身は「準備中」です。</li>
-      <li>だれでも「社員情報」で<b>自分のカードと自分の情報だけ</b>は見られます（ほかの人の情報は出ません）。</li>
+      <li>だれでも「人事情報」で<b>自分のカードと自分の情報だけ</b>は見られます（ほかの人の情報は出ません）。</li>
       <li>「変える」でメニューを足すと、その人はそのメニューを開けます。管理者で、メニューを1つ以上もらった人は内容を<b>編集</b>もできます。「従業員一覧」をもらった管理者は全員の社員情報を見られます。</li>
       <li>「👁 画面を見る」で、その人がログインしたときの画面をそのまま確かめられます（見ている間は保存できません）。</li>
     </ul>
@@ -6650,10 +6650,10 @@ function menuLabel(k){
 function menuSummary(u){
   if(u.role==='全体管理') return 'すべて';
   const ms = (Array.isArray(u.menus)? u.menus : []).filter(k=>!ALWAYS_MENUS.includes(k));
-  if(!ms.length) return '自分の社員情報のみ（調整中）';
+  if(!ms.length) return '自分の人事情報のみ（調整中）';
   const ev = (ms.includes('evals') && (u.evalView||[]).length)
     ? '（評価で見られる人：' + u.evalView.map(id=>{const e=data.employees.find(x=>x.id===id);return e?(e.nameKanji||e.nameRoma):'?';}).join('・') + '）' : '';
-  return '社員情報（自分）＋ ' + ms.map(menuLabel).join('・') + ev;
+  return '人事情報（自分）＋ ' + ms.map(menuLabel).join('・') + ev;
 }
 function openMenuForm(em){
   if(!canAdmin() || viewAs) return;
@@ -9525,14 +9525,14 @@ function drawEd(){
   modal(`<h3>${ed.isNew?(P?'人を追加':'部署・課を追加'):(P?'人のカードを直す':'部署・課を直す')}</h3>
   <div class="formgrid">
   ${P?`${f('oe-n','名前',n.n,'空欄なら「空席」')}
-    <div class="field"><label for="oe-emp">社員情報とつなぐ</label><select id="oe-emp">${empOpts(n.emp)}</select></div>
+    <div class="field"><label for="oe-emp">人事情報とつなぐ</label><select id="oe-emp">${empOpts(n.emp)}</select></div>
     ${f('oe-nick','呼び名（表で使う）',n.nick,'例：ナム')}
     ${f('oe-r','役割の帯',n.r,'例：リーダー','list="oe-roles"')}<datalist id="oe-roles">${ORG_ROLES.map(r=>`<option value="${r}">`).join('')}</datalist>
     <div class="field"><label for="oe-tag">区分</label><select id="oe-tag">${ORG_TAGS.map(t=>`<option value="${t}" ${(n.tag||'')===t?'selected':''}>${t||'なし'}</option>`).join('')}</select></div>
     ${f('oe-note','補足（カードに小さく出す）',n.note,'例：等級5・空席')}
     ${f('oe-ja','肩書（日本語）',n.ja,'空欄なら自動：'+jaOf(Object.assign({},n,{ja:''})))}
     ${f('oe-en','英語の肩書',n.en,'例：Team Leader')}
-    ${f('oe-ne','英語版の名前',n.ne,'空欄なら社員情報のローマ字')}
+    ${f('oe-ne','英語版の名前',n.ne,'空欄なら人事情報のローマ字')}
     ${f('oe-nke','英語版の呼び名（部署で見る・表で使う）',n.nke,'例：Nam')}
     ${f('oe-notee','英語版の補足',n.notee,'例：Grade 5 / Vacant')}`
   :`${f('oe-n','部署・課の名前',n.n,'例：総務課')}
@@ -9559,7 +9559,7 @@ function drawEd(){
   </div>`);
   const es=document.getElementById('oe-emp');
   if(es)es.onchange=()=>{const e=empById(es.value),nm=document.getElementById('oe-n');if(!e||!nm)return;const s=nameFromEmp(e);
-    if(!nm.value||(nm.value!==s&&confirm('名前を社員情報の「'+s+'」にしますか？')))nm.value=s};
+    if(!nm.value||(nm.value!==s&&confirm('名前を人事情報の「'+s+'」にしますか？')))nm.value=s};
 }
 function tidy(n){Object.keys(n).forEach(k=>{if(n[k]===''||n[k]===false||n[k]==null)delete n[k]});if(!('p' in n))n.p='';return n}
 function saveEd(){
