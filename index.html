@@ -365,6 +365,14 @@ button.btn.ghost{background:#fff;color:var(--sub);border:1px solid var(--border)
 .hy .ycell.on{background:var(--accent-soft);border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .hy .ycell.none{cursor:default;background:var(--soft);color:var(--sub);border-color:transparent}
 .hy .ycell .rank{width:22px;height:22px;font-size:12px;vertical-align:middle}
+.hy .mxw{position:relative;display:block}
+.hy .mxw>textarea{width:100%;padding-right:34px}
+.hy .mxb{position:absolute;top:5px;right:6px;width:24px;height:24px;padding:0;border:1px solid var(--edge);border-radius:6px;background:var(--panel);color:var(--sub);font-size:14px;line-height:1;cursor:pointer;opacity:.75}
+.hy .mxb:hover{opacity:1;color:var(--accent);border-color:var(--accent)}
+.mxo{position:fixed;inset:0;background:rgba(15,30,45,.45);z-index:10000;display:flex;align-items:center;justify-content:center}
+.mxp{background:#fff;width:min(1100px,94vw);height:86vh;border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+.mxh{display:flex;align-items:center;gap:8px;font-size:15px}
+.mxp textarea{flex:1;width:100%;font:inherit;font-size:15px;line-height:1.7;padding:12px;border:1px solid #b9c6d3;border-radius:8px;resize:none}
 .hy .sheeth{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0 4px;padding:10px 14px;border:1px solid var(--edge);border-radius:10px;background:var(--accent-soft)}
 .hy .sheett{font-size:16px;font-weight:800;color:var(--accent);margin-right:6px}
 .hy .sec{border:1px solid var(--edge);border-radius:10px;padding:12px 14px;margin-top:14px;background:var(--panel)}
@@ -1827,7 +1835,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261204.116';
+const APP_VER = 'ver.20261204.117';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -7669,8 +7677,8 @@ function mk(name,grade,dept,title,lead,mix,kind){
     mix:{tanto:mix[0],eigyo:mix[1],kanri:mix[2]},companies:0,workers:0,moved:{a:0,t:0},
     rates:{newJob:[0,0],oldJob:[0,0],newDec:[0,0],oldDec:[0,0]},decided:0,kaizen:0,
     self:sc([],grade),boss:sc([],grade),peer:{},peerBy:'',loc:newLoc(),
-    cap:false,fb:'',ceo:'',ep:{},memo:{},memoPub:{},gyomu:null,kmin:{},mf:{},goal:'',review:'',raiseAmt:'',raiseWhy:''}}
-const SHEET_KEYS=['submitted','published','seikaIn','mix','companies','workers','moved','rates','decided','kaizen','self','boss','peer','peerBy','loc','cap','fb','ceo','ep','memo','memoPub','gyomu','kmin','mf','goal','review','raiseAmt','raiseWhy'];
+    cap:false,fb:'',ceo:'',ep:{},memo:{},memoPub:{},gyomu:null,kmin:{},mf:{},goal:'',review:'',raiseAmt:'',raiseWhy:'',ceoPub:false}}
+const SHEET_KEYS=['submitted','published','seikaIn','mix','companies','workers','moved','rates','decided','kaizen','self','boss','peer','peerBy','loc','cap','fb','ceo','ep','memo','memoPub','gyomu','kmin','mf','goal','review','raiseAmt','raiseWhy','ceoPub'];
 
 /* 業務管理システムの数字を読む。数え方は業務管理のデータベースの eval_stats 関数1か所にまとめてある（マイページ「8. 評価制度」と同じ数字）。
    人は従業員のメールアドレスで結びつける。評価の結果は業務管理には書かない（業務管理はログインなしで読めるため） */
@@ -7808,8 +7816,8 @@ const FLOW=[
  {t:'期中',d:'7月〜11月',due:{m:4,d:30},admin:'成果の数字は業務管理システムの記録から数える。成果タブの「業務管理から取り込む」で入れ、取り込めない数字は管理者が入力する（数え方は概要の「成果の数え方」）。',self:'成果の数字は、業務管理システムの記録から数えます。記録の担当の欄を正しく入れてください。',go:{admin:['seika','成果タブを開く'],self:['seika','成果を見る']}},
  {t:'自己評価の入力',d:'11/15〜',due:{m:5,d:10},admin:'本人が、行動の各項目を1〜5点で入力する。評価者はこの段階では見るだけ。',self:'行動の各項目を、1〜5点で選びます。',go:{admin:['selfview','本人の画面で試す'],self:['self','自己評価を入力する']}},
  {t:'本人の提出',d:'12/15まで',sub:'自己評価・昇給希望',due:{m:5,d:15},admin:'本人が提出すると評価者に通知される。評価者は行動の評価を付ける。必要なら本人に差し戻す。',self:'すべての項目を選んだら提出します。提出後は自分では直せません。',go:{admin:['koudou','行動タブ（管理者の評価）を開く'],self:['self','提出する']}},
- {t:'代表の査定・確定',d:'12月末まで',due:{m:5,d:31},admin:'総合点とランク、本人の昇給希望を材料に、代表が昇給などを判断し、フィードバックを書く。',self:'代表が査定します。この段階では、本人がすることはありません。',go:{admin:['raise','昇給希望タブを開く'],self:['fb','結果を見る']}},
- {t:'フィードバック',d:'1/15ごろ',due:{m:6,d:15},admin:'評価者がフィードバックを書き、「本人に公開する」にチェックすると、本人の画面に結果が出る。',self:'総合点・ランク・評価者からのフィードバックが見られます。',go:{admin:['sougou','総合タブ（フィードバック）を開く'],self:['fb','結果とフィードバックを見る']}},
+ {t:'代表の査定・確定',d:'12月末まで',due:{m:5,d:31},admin:'総合点とランク、本人の昇給希望を材料に、代表が昇給などを判断し、フィードバックを書く。',self:'代表が査定します。この段階では、本人がすることはありません。',go:{admin:['raise','代表フィードバックのタブを開く'],self:['fb','結果を見る']}},
+ {t:'フィードバック',d:'1/15ごろ',due:{m:6,d:15},admin:'評価者がフィードバックを書き、「本人に公開する」にチェックすると、本人の画面に結果が出る。',self:'総合点・ランク・評価者からのフィードバックが見られます。',go:{admin:['sougou','管理者フィードバックのタブを開く'],self:['fb','結果とフィードバックを見る']}},
  {t:'昇給の反映',d:'1月から',due:{m:6,d:31},admin:'代表が決めた昇給を、1月の給与から反映する（経営管理室）。',self:'昇給がある場合、1月の給与から反映されます。',go:{admin:null,self:null}}
 ];
 /* 締め切りの日：期の始まり（上期＝1月、下期＝7月）から due.m か月目の due.d 日。月末を超えるときは月末 */
@@ -8129,7 +8137,7 @@ function tabSeikaTop(m,b,ed){
   tabSeika(m,b.querySelector('#sk-main'),ed);
 }
 /* ④ 昇給希望：本人の希望金額と理由 ＋ 代表からのフィードバック */
-function raiseHTML(m,selfEd,ceoEd,showCeo){
+function raiseHTML(m,selfEd,ceoEd,showCeo,pubEd){
   const L=legacyOf(m.id),old=L.map(v=>({p:v.period,r:v.sheet&&v.sheet.raise})).find(o=>o.r&&(o.r.amount||o.r.reason));
   return `${secH('','本人の希望','')}
     <label class="muted" for="rs-amt" style="display:block">希望する金額</label>
@@ -8138,15 +8146,17 @@ function raiseHTML(m,selfEd,ceoEd,showCeo){
     ${selfEd?`<textarea class="sm" id="rs-why" rows="4" style="width:100%" placeholder="この期にできたこと、任されている仕事、これから担いたい役割など">${esc(m.raiseWhy||'')}</textarea>`:txtBox(m.raiseWhy)}
     ${old?`<details style="margin-top:10px"><summary class="muted">前回の昇給希望（${esc(old.p)}・前の形のシート、参考）</summary><div class="box" style="margin-top:6px">${old.r.amount?'希望額：'+esc(old.r.amount)+'<br>':''}${esc(old.r.reason||'').replace(/<<BSN>>/g,'<br>')}</div></details>`:''}</div>
     ${secH('','代表からのフィードバック','')}
-    ${showCeo?(ceoEd?`<textarea id="ceo" rows="4" style="width:100%" placeholder="昇給・昇格の判断と、その理由">${esc(m.ceo||'')}</textarea><p class="muted" style="margin:6px 0 0;font-size:12.5px">「本人に公開する」にすると、本人の画面にも表示されます。評価は判断の材料で、決めるのは代表です。</p>`:txtBox(m.ceo))
-      :'<p class="muted" style="margin:0">代表の査定が終わり、結果が公開されると表示されます。</p>'}</div>`}
+    ${showCeo?(ceoEd?`<textarea id="ceo" rows="4" style="width:100%" aria-label="代表からのフィードバック" placeholder="昇給・昇格の判断と、その理由">${esc(m.ceo||'')}</textarea>`:txtBox(m.ceo))
+      +(pubEd!=null?`<label class="chk" for="ceopub"><input type="checkbox" id="ceopub" ${m.ceoPub?'checked':''} ${pubEd?'':'disabled'}><span><b>本人に公開する</b>（公開すると、本人の画面に代表からのフィードバックが出ます。代表と管理者が押せます）</span></label>`:'')
+      :'<p class="muted" style="margin:0">代表のフィードバックが公開されると、ここに表示されます。</p>'}</div>`}
 function bindRaise(m,b){
   const a=b.querySelector('#rs-amt');if(a)a.addEventListener('input',()=>{m.raiseAmt=a.value;save()});
   const w=b.querySelector('#rs-why');if(w)w.addEventListener('input',()=>{m.raiseWhy=w.value;save()});
   const c=b.querySelector('#ceo');if(c)c.addEventListener('input',()=>{m.ceo=c.value;save()});
+  const cp=b.querySelector('#ceopub');if(cp)cp.addEventListener('change',()=>{m.ceoPub=cp.checked;save()});
 }
 function tabRaise(m,b,ed){
-  b.innerHTML=raiseHTML(m,ed,V().role==='admin'&&V().id!==m.id,true);bindRaise(m,b);
+  b.innerHTML=raiseHTML(m,ed,V().role==='admin'&&V().id!==m.id,true,ed);bindRaise(m,b);
 }
 
 /* ---------- 成果の数え方（業務管理システムから） ---------- */
@@ -8552,7 +8562,7 @@ function bindPast(){
 }
 function renderDetail(){
   const m=S.m[S.sel],el=document.getElementById('detail'),ed=canEditAny(m);
-  const tabs=[['seika','成果'],['koudou','行動'],['sougou','グラフ・総合結果'],['raise','昇給希望']];
+  const tabs=[['seika','成果'],['koudou','行動'],['sougou','総合・グラフ・管理者フィードバック'],['raise','代表フィードバック']];
   if(!tabs.some(t=>t[0]===S.tab))S.tab='seika';
   el.innerHTML=`<div class="head"><div><h2 style="margin:0">${esc(m.name)}　<span class="muted">${gl(m)}／${esc(m.dept)}${m.title?'　'+esc(m.title):''}／評価：${leadName(m)}</span></h2></div>
     ${ed?'<span class="pill p-acc">編集できます</span>':'<span class="pill p-soft">閲覧のみ</span>'}</div>
@@ -8703,20 +8713,17 @@ function tabKoudou(m,b){
 
 function tabSougou(m,b,ed){
   const r=RATIO[m.grade],sk=seika(m),k=koudou(m),t=total(m),rk=rank(t,capB(m)),raw=rank(t,false);
-  b.innerHTML=`${secH('','グラフ','')}<div id="sg-graph"></div></div>
-  ${secH('','総合結果とフィードバック','')}
-  <div class="grid2">
-    <div class="box"><div class="box-h"><b>総合点</b><span><span class="score">${ftot(t)}</span> <span class="rank r-${rk}" style="vertical-align:middle">${rk}</span></span></div>
+  b.innerHTML=`${secH('','総合','')}
+    <div><div class="box-h"><b>総合点</b><span><span class="score">${ftot(t)}</span> <span class="rank r-${rk}" style="vertical-align:middle">${rk}</span></span></div>
       <div class="formula" style="margin-top:8px">成果 ${fx(sk)} × ${Math.round(r*100)}% ＋ 行動 ${k.a==null?'—':f1(k.a)} × ${Math.round((1-r)*100)}%（${gl(m)}）</div>
       <p class="note">${thText()}</p>
       <label class="chk" for="cap"><input type="checkbox" id="cap" ${m.cap?'checked':''} ${ed?'':'disabled'}><span>この期に、記録簿の未記入放置・届出漏れ・個人情報の事故があった（点数にかかわらず、ランクの上限をBにする）</span></label>
       ${limLine(m,k)}${redLine(m)}${capWhy(m,raw,rk)}${lowNote(m)}
-    </div>
-    <div class="box"><label for="fb"><b>管理者からのフィードバック（${leadName(m)}が記入）</b></label>
-      <textarea id="fb" style="margin-top:8px" rows="6" ${ed?'':'disabled'} placeholder="よかった点、次の半期に伸ばしてほしい点">${esc(m.fb)}</textarea>
-      <label class="chk" for="pub"><input type="checkbox" id="pub" ${m.published?'checked':''} ${ed?'':'disabled'}><span><b>本人に公開する</b>（代表の査定が終わったら。公開すると、本人の画面に総合点・ランク・フィードバックが出ます）</span></label>
-    </div>
-  </div></div>
+    </div></div>
+  ${secH('','グラフ','')}<div id="sg-graph"></div></div>
+  ${secH('','管理者からのフィードバック','')}
+      <textarea id="fb" rows="6" style="width:100%" aria-label="管理者からのフィードバック" ${ed?'':'disabled'} placeholder="よかった点、次の半期に伸ばしてほしい点">${esc(m.fb)}</textarea>
+      <label class="chk" for="pub"><input type="checkbox" id="pub" ${m.published?'checked':''} ${ed?'':'disabled'}><span><b>本人に公開する</b>（公開すると、本人の画面に総合点・ランク・管理者からのフィードバックが出ます）</span></label></div>
   ${secH('','前回との比較','')}<div id="sg-cmp"></div></div>`;
   tabGraph(m,b.querySelector('#sg-graph'),'admin');
   cmpPrev(m,b.querySelector('#sg-cmp'));
@@ -8896,7 +8903,7 @@ function tabGraph(m,b,mode){
 /* ---------- 本人の画面 ---------- */
 function renderSelf(mid){
   const m=S.m[mid],its=items(m.grade),filled=its.filter(k=>m.self[k]!=null).length,lockd=m.submitted||!evAdm(),st=statusOf(m);
-  const tabs=[['graph','グラフ'],['self','自己評価'],['seika','成果'],['fb','結果とフィードバック'],['raise','昇給希望']];
+  const tabs=[['graph','グラフ'],['self','自己評価'],['seika','成果'],['fb','結果とフィードバック'],['raise','昇給希望・代表フィードバック']];
   app.innerHTML=`
   <section class="hpanel">
     <div class="head"><h1>わたしの評価　<span class="muted">${esc(m.name)}／${gl(m)}／${esc(m.dept)}</span></h1><span class="pill ${st[1]}">${st[0]}</span></div>
@@ -8909,7 +8916,7 @@ function renderSelf(mid){
   bindFlow('self');
   const b=document.getElementById('sbody');
   if(S.stab==='graph'){tabGraph(m,b,'self');return}
-  if(S.stab==='raise'){b.innerHTML=raiseHTML(m,!m.published,false,m.published);bindRaise(m,b);return}
+  if(S.stab==='raise'){b.innerHTML=raiseHTML(m,!m.published,false,!!m.ceoPub,null);bindRaise(m,b);return}
   if(S.stab==='seika'){tabSeika(m,b,false);b.insertAdjacentHTML('afterbegin','<p class="note" style="margin-top:10px">成果の数字は管理者が入力します。違っていると思ったら、評価者に相談してください。</p>');return}
   if(S.stab==='fb'){
     if(!m.published){b.innerHTML=`<div class="lock"><b>まだ公開されていません</b><p class="muted">代表の査定が終わると、総合点・ランク・評価者からのフィードバックがここに表示されます。</p></div>`;return}
@@ -9088,8 +9095,24 @@ function showHelp(){
     <p class="muted" style="margin-top:12px">評価の決まり全体は、左のメニューの「評価制度」にあります。</p>
     <div class="modal-actions"><button class="btn" type="button" onclick="closeModal()">閉じる</button></div>`)}
 function syncTop(){const vs=root&&root.querySelector('#hy-viewer');if(vs)vs.value=V().role==='self'?S.viewer:''}
+/* 記入欄（textarea）の右上に「大きくする」ボタン。押すと画面いっぱいの欄で書ける（元の欄にそのまま入る） */
+function mxInit(el){if(el._mx)return;el._mx=true;
+  const run=()=>el.querySelectorAll('textarea:not([data-mx])').forEach(t=>{t.dataset.mx='1';const w=document.createElement('div');w.className='mxw';t.parentNode.insertBefore(w,t);w.appendChild(t);
+    const b=document.createElement('button');b.type='button';b.className='mxb';b.title='大きくして書く';b.setAttribute('aria-label','記入欄を大きくする');b.textContent='⤢';b.addEventListener('click',()=>mxOpen(t));w.appendChild(b)});
+  run();new MutationObserver(run).observe(el,{childList:true,subtree:true})}
+function mxOpen(t){
+  const lb=t.id&&document.querySelector('label[for="'+t.id+'"]'),sh=t.closest('.sec')&&t.closest('.sec').querySelector('.sech');
+  const title=(t.getAttribute('aria-label')||(lb&&lb.textContent)||(sh&&sh.textContent)||'記入欄').trim();
+  const ov=document.createElement('div');ov.className='mxo';
+  ov.innerHTML='<div class="mxp" role="dialog" aria-modal="true"><div class="mxh"><b></b><span style="flex:1"></span><button type="button" class="btn primary">閉じる</button></div><textarea></textarea></div>';
+  ov.querySelector('b').textContent=title;const a=ov.querySelector('textarea');a.value=t.value;a.placeholder=t.placeholder||'';a.disabled=t.disabled;a.readOnly=t.readOnly;a.setAttribute('aria-label',title);
+  a.addEventListener('input',()=>{t.value=a.value;t.dispatchEvent(new Event('input',{bubbles:true}))});
+  const key=e=>{if(e.key==='Escape')close()};
+  const close=()=>{ov.remove();document.removeEventListener('keydown',key);if(!t.disabled&&!t.readOnly)t.dispatchEvent(new Event('change',{bubbles:true}));if(t.isConnected)t.focus()};
+  document.addEventListener('keydown',key);ov.querySelector('.mxh button').addEventListener('click',close);ov.addEventListener('click',e=>{if(e.target===ov)close()});
+  document.body.appendChild(ov);a.focus()}
 function mount(el){
-  flush();root=el;
+  flush();root=el;mxInit(el);
   if(!S.period){const ps=[...new Set(data.evaluations.filter(v=>!isLegacy(v)).map(v=>v.period).filter(Boolean))].sort();S.period=ps[ps.length-1]||'2026下期'}
   S.phase=phaseNow();build();shell();render();
 }
