@@ -345,6 +345,8 @@ button.btn.ghost{background:#fff;color:var(--sub);border:1px solid var(--border)
 .hy .vseg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
 .hy .vseg button{font:inherit;font-size:13px;padding:5px 12px;border:0;background:var(--panel);color:var(--sub);cursor:pointer}
 .hy .vseg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:700}
+.hy .lvd summary{cursor:pointer;color:var(--accent);font-size:12.5px;margin-top:3px}
+.hy .lvd .lv{color:var(--fg)}
 .hy .sorth{font:inherit;font-weight:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
 .hy .sorth .ar{font-size:10px;color:var(--sub);opacity:.6}
 .hy .sorth.on,.hy .sorth.on .ar{color:var(--accent);opacity:1}
@@ -1813,7 +1815,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261204.108';
+const APP_VER = 'ver.20261204.109';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -8005,6 +8007,8 @@ function render(){
   bindPast();
 }
 
+/* 項目ごとの点数の基準（5点〜1点の姿）。開くと出る */
+const lvHTML=i=>{const D=DESC[i];return D&&D.slice(1).some(x=>x)?`<details class="lvd"><summary>5点〜1点の姿</summary><dl class="lv">${[5,4,3,2,1].map((p,j)=>`<dt>${p}点</dt><dd>${esc(D[j+1]||'')}</dd>`).join('')}</dl></details>`:''};
 /* ---------- 評価シートの一覧：列と並べ替え ---------- */
 const LCOLS=[['no','社員番号'],['name','名前'],['grade','等級'],['dept','所属・肩書'],['lead','評価者'],['seika','成果',1],['koudou','行動',1],['total','総合',1],['rank','ランク'],['task','次にやること（期限）'],['who','やる人']];
 function sortVis(vis,adm,me){const c=S.lsort;if(!c)return vis;
@@ -8093,7 +8097,7 @@ function tabSheet(m,b,ed){
       .map(([l,h,w,num,p])=>`<tr><td>${l}</td><td class="muted">${h}</td><td class="n">${w}%</td><td class="n">${num}</td><td class="n"><span class="sbox">${p==null?'—':fx(p)}</span></td><td class="n">${p==null||!w?'—':f2(p*w/100)}</td></tr>`).join('')}
   let no=0;
   const kRows=groupsOf(m.grade).map(g=>`<tr><th colspan="6" style="background:var(--soft)">${esc(g.l)}</th></tr>`+g.items.map(i=>{const sv=numv(m.self[i]),bv=numv(m.boss[i]),na=m.boss[i]!=null&&bv==null;
-    return `<tr><td><span class="muted">${++no}</span> ${esc(i)}${MUST.includes(i)?' <span class="pill p-warn">必須</span>':''}</td><td class="muted">${esc((DESC[i]||[''])[0])}</td><td class="n">${itemMin(i,m)}</td>
+    return `<tr><td><span class="muted">${++no}</span> ${esc(i)}${MUST.includes(i)?' <span class="pill p-warn">必須</span>':''}</td><td class="muted">${esc((DESC[i]||[''])[0])}${lvHTML(i)}</td><td class="n">${itemMin(i,m)}</td>
       <td class="n"><span class="sbox">${sv==null?(m.self[i]!=null?'外':'—'):sv}</span></td><td class="n"><span class="sbox ${isWeak(i,bv,m)?'low':''}">${bv==null?(na?'外':'—'):bv}</span></td><td class="n">${m.memo[i]?'あり':''}</td></tr>`}).join('')).join('');
   b.innerHTML=`<div class="addrow" style="margin-top:12px">${steps.map((s,i)=>`<span class="pill ${s[1]?'p-ok':'p-soft'}">${i+1} ${s[0]}${s[1]?'　済み':''}</span>`).join('')}
       <span style="flex:1"></span><span class="muted">${ev&&ev.updatedAt?'最後に変えた日 '+esc(new Date(ev.updatedAt).toLocaleString('ja-JP')):''}</span></div>
@@ -8243,7 +8247,7 @@ function renderOverview(){
   ${baseHTML()}
   <section class="hpanel">
     <h2>行動の項目</h2>
-    <div class="grid2">${BEHAVIOR.map(g=>`<div class="box"><b>${esc(g.g)}</b><ul class="ov-list">${g.items.map(i=>`<li>${esc(i)}${NEW.has(i)?' <span class="new">新</span>':''}${MUST.includes(i)?' <span class="pill p-warn">必須</span>':''}${evAdm()?` <button class="btn small ghost" type="button" data-redit="${esc(i)}" style="padding:1px 8px">編集</button>`:''}${DESC[i]?`<div class="muted">${esc(DESC[i][0])}</div>`:''}</li>`).join('')}</ul></div>`).join('')}</div>
+    <div class="grid2">${BEHAVIOR.map(g=>`<div class="box"><b>${esc(g.g)}</b><ul class="ov-list">${g.items.map(i=>`<li>${esc(i)}${NEW.has(i)?' <span class="new">新</span>':''}${MUST.includes(i)?' <span class="pill p-warn">必須</span>':''}${evAdm()?` <button class="btn small ghost" type="button" data-redit="${esc(i)}" style="padding:1px 8px">編集</button>`:''}${DESC[i]?`<div class="muted">${esc(DESC[i][0])}</div>${lvHTML(i)}`:''}</li>`).join('')}</ul></div>`).join('')}</div>
     <h3>等級で増える項目</h3>
     <ul class="ov-list">${Object.entries(EXTRA).map(([g,l])=>`<li>${gname[g]||g}：${l.map(esc).join('、')}</li>`).join('')}</ul>
   </section>`;
