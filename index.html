@@ -1815,7 +1815,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261204.110';
+const APP_VER = 'ver.20261204.111';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -8880,24 +8880,24 @@ function renderSelf(mid){
     b.innerHTML=`<div class="grid2" style="margin-top:10px">
       <div class="box"><div class="box-h"><b>総合</b><span><span class="score">${ftot(t)}</span> <span class="rank r-${rk}" style="vertical-align:middle">${rk}</span></span></div>
         <dl class="kv"><dt>成果点</dt><dd>${fx(seika(m))}</dd><dt>行動点（管理者の評価）</dt><dd>${k.a==null?'—':f1(k.a)}</dd><dt>自己評価の平均</dt><dd>${bavg(m,m.self).a==null?'—':f1(bavg(m,m.self).a)}</dd></dl>
-        ${limLine(m,k)}${redLine(m)}${capWhy(m,rank(t,false),rk)}${lowNote(m)}
+        ${limLine(m,k)}${evAdm()?redLine(m):''}${capWhy(m,rank(t,false),rk)}${lowNote(m)}
         ${m.cap?'<div class="warnline">今期は記録簿の未記入放置・届出漏れ・個人情報の事故のいずれかがあったため、ランクの上限がBになっています。</div>':''}</div>
       <div class="box"><b>${leadName(m)}からのフィードバック</b><p style="margin:8px 0 0;white-space:pre-wrap">${esc(m.fb)||'<span class="muted">まだ記入されていません</span>'}</p></div></div>
-      <div class="tw" style="margin-top:12px"><table><thead><tr><th>項目</th><th class="n">基準点数</th><th class="n">自己評価</th><th class="n">管理者の評価</th><th>管理者からのメモ</th></tr></thead><tbody>
-      ${its.map((it,j)=>`<tr><td><span class="ino">${j+1}</span>${esc(it)}</td><td class="n">${itemMin(it,m)}</td><td class="n">${showv(m.self[it])??'—'}</td><td class="n">${showv(m.boss[it])??'—'}</td>
+      <div class="tw" style="margin-top:12px"><table><thead><tr><th>項目</th>${evAdm()?'<th class="n">基準点数</th>':''}<th class="n">自己評価</th><th class="n">管理者の評価</th><th>管理者からのメモ</th></tr></thead><tbody>
+      ${its.map((it,j)=>`<tr><td><span class="ino">${j+1}</span>${esc(it)}</td>${evAdm()?`<td class="n">${itemMin(it,m)}</td>`:''}<td class="n">${showv(m.self[it])??'—'}</td><td class="n">${showv(m.boss[it])??'—'}</td>
         <td class="ep"><div class="epread">${m.memoPub[it]&&m.memo[it]?(()=>{const f=(m.mf&&m.mf[it])||{};return (f.d||f.n?'<span class="muted">'+(f.d?esc(f.d):'')+(f.n?' '+esc(f.n)+'回':'')+'</span> ':'')+esc(m.memo[it])})():'<span class="muted">—</span>'}</div></td></tr>`).join('')}</tbody></table></div>
       <p class="note">管理者の評価の点数は、すべての項目で見られます。管理者からのメモは、管理者が公表を選んだ項目だけ表示されます。</p>`;
     return}
   b.innerHTML=`
   <p class="note" style="margin-top:10px">各項目を、自分の等級に期待される水準と比べて1〜5点で選びます。「5点〜1点の姿」を開くと目安が見られます。休暇の回数や長さは点になりません。顧客対応の項目は、担当していない場合は「対象外」を選びます（平均から外れます）。</p>
   <div class="cards"><div class="card"><span>入力した項目</span><b>${filled} / ${its.length}</b></div><div class="card"><span>自己評価の平均</span><b>${bavg(m,m.self).a==null?'—':f1(bavg(m,m.self).a)}</b></div><div class="card"><span>締切</span><b>12/15</b><small>提出すると修正できません</small></div></div>
-  <div class="tw" style="margin-top:12px"><table><thead><tr><th>項目</th><th class="n" title="会社として、最低限この点はできていてほしい点">基準点数</th><th>具体的なエピソード（自由記入）</th><th class="n">自己評価</th>${evAdm()?'<th class="n">管理者の評価</th>':''}</tr></thead><tbody>
+  <div class="tw" style="margin-top:12px"><table><thead><tr><th>項目</th>${evAdm()?'<th class="n" title="会社として、最低限この点はできていてほしい点">基準点数</th>':''}<th>具体的なエピソード（自由記入）</th><th class="n">自己評価</th>${evAdm()?'<th class="n">管理者の評価</th>':''}</tr></thead><tbody>
   ${(()=>{let i=0;const row=it=>{const D=DESC[it],j=i++;return `<tr><td class="item"><div class="iname"><span class="ino">${j+1}</span>${esc(it)}${NEW.has(it)?'<span class="new">新</span>':''}${MUST.includes(it)?'<span class="pill p-warn">必須</span>':''}</div>
     ${D?`<div class="idesc">${esc(D[0])}</div><details><summary>5点〜1点の姿</summary><dl class="lv">${[5,4,3,2,1].map((p,x)=>`<dt>${p}点</dt><dd>${esc(D[x+1])}</dd>`).join('')}</dl></details>`:''}</td>
-    <td class="n">${itemMin(it,m)}</td>
+    ${evAdm()?`<td class="n">${itemMin(it,m)}</td>`:''}
     <td class="ep"><textarea class="sm" id="ep-${j}" aria-label="${esc(it)}の具体的なエピソード" placeholder="例：いつ、何をして、どうなったか" ${lockd?'disabled':''}>${esc(m.ep[it]||'')}</textarea></td>
     <td class="n">${scoreSel('ss-'+j,m.self[it],lockd,canNA(it))}</td>${evAdm()?`<td class="n">${m.boss[it]==null?'<span class="muted">—</span>':showv(m.boss[it])}</td>`:''}</tr>`};
-    const ex=EXTRA[m.grade]||[],cs=evAdm()?5:4;
+    const ex=EXTRA[m.grade]||[],cs=evAdm()?5:3;   /* 本人には基準点数・管理者の評価の列を出さない */
     return BEHAVIOR.map(g=>`<tr><th colspan="${cs}">${g.g}</th></tr>`+g.items.map(row).join('')).join('')+(ex.length?`<tr><th colspan="${cs}">${gl(m)}で増える項目</th></tr>`+ex.map(row).join(''):'')})()}
   </tbody></table></div>
   <div class="addrow">${lockd?'<span class="pill p-acc">提出済み</span><span class="muted">修正したいときは、評価者に差し戻しをお願いしてください。</span>'
