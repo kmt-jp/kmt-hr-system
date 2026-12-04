@@ -1815,7 +1815,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261204.109';
+const APP_VER = 'ver.20261204.110';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -7987,7 +7987,7 @@ function render(){
     ${countCards(vis)}
     <p class="note">${adm?'':'自分と、自分が評価者になっている人だけが出ます（見るだけ）。自分の点は、フィードバックが公開されると出ます。'}名前をクリックすると、その人のページ（社員情報・入社年数・毎年の前半と後半の評価）が開きます。点とランクは上で選んでいる期（${esc(S.period)}）のものです。</p>
     <div class="tw"><table id="list"><thead><tr>
-      ${LCOLS.map(([k,l,n])=>{const on=S.lsort&&S.lsort.k===k;return `<th class="${n?'n':''}" aria-sort="${on?(S.lsort.d>0?'ascending':'descending'):'none'}"><button type="button" class="sorth ${on?'on':''}" data-sort="${k}" title="クリックで並べ替え（A→Z／Z→A）">${l}<span class="ar">${on?(S.lsort.d>0?'▲':'▼'):'↕'}</span></button></th>`}).join('')}
+      ${sortHeads(LCOLS,S.lsort)}
     </tr></thead><tbody>${sortVis(vis,adm,me).map(id=>{const m=S.m[id],t=total(m),k=koudou(m),r=rank(t,capB(m));
       /* 自分の行は、公開されるまで点を出さない（全体管理を除く） */
       const hide=!adm&&id===me&&!m.published;
@@ -7998,8 +7998,7 @@ function render(){
   </section>
   ${adm?pastLegacyHtml():''}`;
   /* 見出しをクリック：昇順（A→Z・小さい順）→ 降順 → 元の並び */
-  document.querySelectorAll('#list [data-sort]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.sort,c=S.lsort;
-    S.lsort=!c||c.k!==k?{k,d:1}:c.d>0?{k,d:-1}:null;render()}));
+  bindSort('#list','lsort');
   document.querySelectorAll('#list tbody tr').forEach(tr=>{
     /* 自分の行は「本人の画面」を開く */
     const go=()=>{const id=tr.dataset.id;if(!adm&&id===me){S.viewer='self-'+id;S.stab='self';render();window.scrollTo(0,0)}else openPerson(id)};
@@ -8011,7 +8010,11 @@ function render(){
 const lvHTML=i=>{const D=DESC[i];return D&&D.slice(1).some(x=>x)?`<details class="lvd"><summary>5点〜1点の姿</summary><dl class="lv">${[5,4,3,2,1].map((p,j)=>`<dt>${p}点</dt><dd>${esc(D[j+1]||'')}</dd>`).join('')}</dl></details>`:''};
 /* ---------- 評価シートの一覧：列と並べ替え ---------- */
 const LCOLS=[['no','社員番号'],['name','名前'],['grade','等級'],['dept','所属・肩書'],['lead','評価者'],['seika','成果',1],['koudou','行動',1],['total','総合',1],['rank','ランク'],['task','次にやること（期限）'],['who','やる人']];
-function sortVis(vis,adm,me){const c=S.lsort;if(!c)return vis;
+/* 並べ替えの見出し（▲＝A→Z・小さい順、▼＝Z→A・大きい順、もう一度で元の並び） */
+const sortHeads=(cols,c)=>cols.map(([k,l,n])=>{if(!k)return '<th></th>';const on=c&&c.k===k;return `<th class="${n?'n':''}" aria-sort="${on?(c.d>0?'ascending':'descending'):'none'}"><button type="button" class="sorth ${on?'on':''}" data-sort="${k}" title="クリックで並べ替え（A→Z／Z→A）">${l}<span class="ar">${on?(c.d>0?'▲':'▼'):'↕'}</span></button></th>`}).join('');
+function bindSort(sel,key){document.querySelectorAll(sel+' [data-sort]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.sort,c=S[key];
+  S[key]=!c||c.k!==k?{k,d:1}:c.d>0?{k,d:-1}:null;render()}))}
+function sortVis(vis,adm,me,c){c=c===undefined?S.lsort:c;if(!c)return vis;
   const hid=id=>!adm&&id===me&&!S.m[id].published;   /* 公開前の自分の点では並べない */
   const val=id=>{const m=S.m[id],x=nextTask(m);switch(c.k){
     case 'no':return m.empNo||'';case 'name':return m.name||'';case 'grade':return GORDER.indexOf(m.grade);case 'dept':return (m.dept||'')+(m.title||'');case 'lead':return leadName(m);
@@ -8040,15 +8043,17 @@ function renderHome(){
       <div class="addrow">${m.submitted?'':'<button class="btn primary" type="button" data-go="self">自己評価を入力する</button>'}${m.published?'<button class="btn primary" type="button" data-go="fb">結果を見る</button>':''}<button class="btn" type="button" data-go="graph">グラフを見る</button></div></section>`;
     app.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>{S.page='list';S.stab=b.dataset.go;shell();render();window.scrollTo(0,0)}));return}
   const vis=visIds();
-  const rows=vis.map(id=>({id,m:S.m[id],x:nextTask(S.m[id])})).filter(r=>!r.x.done).sort((a,b)=>(b.x.late-a.x.late)||(b.x.mine-a.x.mine)||((a.x.due||0)-(b.x.due||0)));
+  const base=vis.map(id=>({id,m:S.m[id],x:nextTask(S.m[id])})).filter(r=>!r.x.done).sort((a,b)=>(b.x.late-a.x.late)||(b.x.mine-a.x.mine)||((a.x.due||0)-(b.x.due||0)));
+  const rows=S.hsort?sortVis(base.map(r=>r.id),evAdm(),myEmpId(),S.hsort).map(id=>base.find(r=>r.id===id)):base;
   const me=myEmpId(),own=S.m[me];
   app.innerHTML=`<section class="hpanel"><h1>ホーム　<span class="muted">${esc(S.period)}・${vis.length}名</span></h1>${phLine}
     ${countCards(vis)}
     <h2>いまやること（${rows.length}件）</h2>
-    ${rows.length?`<div class="tw"><table><thead><tr><th>名前</th><th>次にやること（期限）</th><th>やる人</th><th></th></tr></thead><tbody>
-      ${rows.map(r=>`<tr><td>${esc(r.m.name)}</td><td>${taskCell(r.x)}</td><td>${r.x.mine?'<b>'+esc(r.x.who)+'</b>':esc(r.x.who)}</td><td><button class="btn small" type="button" data-hopen="${r.id}" data-htab="${r.x.tab||'sheet'}">開く</button></td></tr>`).join('')}
+    ${rows.length?`<div class="tw"><table id="hlist"><thead><tr>${sortHeads([['no','社員番号'],['name','名前'],['task','次にやること（期限）'],['who','やる人'],['']],S.hsort)}</tr></thead><tbody>
+      ${rows.map(r=>`<tr><td class="muted" style="white-space:nowrap">${esc(r.m.empNo||'—')}</td><td>${esc(r.m.name)}</td><td>${taskCell(r.x)}</td><td>${r.x.mine?'<b>'+esc(r.x.who)+'</b>':esc(r.x.who)}</td><td><button class="btn small" type="button" data-hopen="${r.id}" data-htab="${r.x.tab||'sheet'}">開く</button></td></tr>`).join('')}
     </tbody></table></div>`:'<p class="note">いまやることはありません。全員の結果が公開されています。</p>'}
     ${own&&!TEST?`<p class="note" style="margin-top:12px">自分の評価：${esc(statusOf(own)[0])}。「自分の評価」に切り替えると、自分のシートが見られます。</p>`:''}</section>`;
+  bindSort('#hlist','hsort');
   app.querySelectorAll('[data-hopen]').forEach(b=>b.addEventListener('click',()=>{if(!canOpen(b.dataset.hopen))return;S.tab=b.dataset.htab;openPerson(b.dataset.hopen)}));
 }
 /* ---------- 3. 分析（ランクの分布・等級×ランク・評価者×ランク） ---------- */
