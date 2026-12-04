@@ -1776,7 +1776,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261204.98';
+const APP_VER = 'ver.20261204.99';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -7822,7 +7822,7 @@ const capWhy=(m,raw,rk)=>{const c=capB(m);if(!c||raw===rk||raw==='—')return'';
   return `<div class="warnline">点数ではランク${raw}ですが、${why.join('、')}のため、${rk}にしています。</div>`};
 /* 赤点の内訳 */
 const redLine=m=>{const r=redOf(m);if(!r.sum)return '';
-  return `<div class="warnline" style="background:var(--bad-soft);color:var(--bad)"><b>赤点率 ${pctS(r.rate)}</b>（赤点の重さ ${r.sum} ÷ 評価した項目 ${r.n}）→ ランクの上限 ${r.cap||'なし'}<br>赤点：${r.list.map(x=>esc(x.i)+' '+x.x+'点（基準'+x.b+(x.mu?'・必須×'+RED.w:'')+'＝'+x.w+'）').join('、')}</div>`};
+  return `<div class="warnline" style="background:var(--bad-soft);color:var(--bad)"><b>赤点率 ${pctS(r.rate)}</b>（赤点の重さ ${r.sum} ÷ 評価した項目 ${r.n}）→ ランクの上限 ${r.cap||'なし'}<br>赤点 ${r.list.length}項目（1項目ずつ数えます）：${r.list.map(x=>esc(x.i)+' '+x.x+'点（基準'+x.b+(x.mu?'・必須×'+RED.w:'')+'＝'+x.w+'）').join('、')}</div>`};
 const lowNote=m=>{const lw=lowGroups(m);return lw.length?`<p class="note">平均が会社基準より低い分類：${lw.map(x=>esc(x.l)+'（平均 '+f1(x.a)+'／基準 '+x.b.toFixed(1)+'）').join('、')}。1つならランクの上限は${GCAP.one||'なし'}、2つ以上なら上限は${GCAP.two||'なし'}です。</p>`:''};
 /* グラフの注意：2点以下の項目 */
 const weakLine=list=>list.length?`<div class="warnline" style="background:var(--bad-soft);color:var(--bad)"><b>⚠ 最低点より低い項目があります。フィードバックが必要です：</b>${list.map(esc).join('、')}</div>`:'';
@@ -8016,7 +8016,7 @@ function renderOverview(){
       <h2>ランク</h2>
       <ul class="ov-list"><li><span class="rank r-S">S</span>　${TH.S}以上</li><li><span class="rank r-A">A</span>　${TH.A}以上</li><li><span class="rank r-B">B</span>　${TH.B}以上</li><li><span class="rank r-C">C</span>　${TH.C}以上</li><li><span class="rank r-D">D</span>　${TH.C}未満</li></ul>
       <p class="note">記録簿の未記入放置・届出漏れ・個人情報の事故のいずれかがあった期は、ランクの上限がBになります。</p>
-      <p class="note"><b>赤点率</b>：管理者の評価が基準点数より低い項目（赤点）が多いほど、ランクの上限が下がります。赤点の重さ＝足りない点数（必須項目は×${RED.w}）、赤点率＝重さの合計 ÷ 評価した項目の数。0%を超えて${RED.t1}%未満＝上限${RED.c0||'なし'}／${RED.t1}〜${RED.t2}%＝上限${RED.c1||'なし'}／${RED.t2}%以上＝上限${RED.c2||'なし'}。同じ分類に赤点がいくつあっても、1つずつ数えます。</p>
+      <p class="note"><b>赤点率</b>：管理者の評価が基準点数より低い項目（赤点）が多いほど、ランクの上限が下がります。赤点の重さ＝足りない点数（必須項目は×${RED.w}）、赤点率＝重さの合計 ÷ 評価した項目の数。0%を超えて${RED.t1}%未満＝上限${RED.c0||'なし'}／${RED.t1}〜${RED.t2}%＝上限${RED.c1||'なし'}／${RED.t2}%以上＝上限${RED.c2||'なし'}。赤点は、どの分類にあっても1項目ずつ全部数えます（同じ分類に4つあれば4つ。分類ごとに1つにまとめません）。</p>
       <p class="note">行動の分類の平均が会社基準より低い分類が1つあるとランクの上限は${GCAP.one||'なし'}、2つ以上あると上限は${GCAP.two||'なし'}になります。上限がいくつか重なるときは、いちばん厳しいものにします。総合点は変わりません。</p>
     </section>
   </div>
@@ -8106,7 +8106,7 @@ function rulesSecHTML(k){
   } else if(k==='rank'){
     body=`${h3('ランクの線（この点以上）')}<div class="addrow">${['S','A','B','C'].map(x=>`<label class="muted" for="rl-th-${x}"><span class="rank r-${x}">${x}</span></label><input type="number" class="sc" style="width:80px" step="0.05" min="0" max="5" id="rl-th-${x}" value="${TH[x]}">`).join('')}<span class="muted">D は C の線より下</span></div>
     ${h3('赤点率でのランクの上限（赤点が多いほど重い）')}
-    <p class="note" style="margin-top:0">赤点＝管理者の評価が基準点数より低い項目。赤点の重さ＝足りない点数（基準3点に2点なら1、1点なら2）。必須項目は重さを下の倍数にします。赤点率＝赤点の重さの合計 ÷ 評価した項目の数（対象外は数えない）。</p>
+    <p class="note" style="margin-top:0">赤点＝管理者の評価が基準点数より低い項目。どの分類にあっても1項目ずつ全部数えます。赤点の重さ＝足りない点数（基準3点に2点なら1、1点なら2）。必須項目は重さを下の倍数にします。赤点率＝赤点の重さの合計 ÷ 評価した項目の数（対象外は数えない）。</p>
     <div class="addrow"><label class="muted" for="rl-rw">必須項目の重さ</label><select class="sc" id="rl-rw">${[1,1.5,2,3].map(x=>`<option value="${x}" ${+RED.w===x?'selected':''}>×${x}</option>`).join('')}</select></div>
     <div class="tw"><table><thead><tr><th>赤点率</th><th>ランクの上限</th></tr></thead><tbody>
       <tr><td>0%を超えて <input type="number" class="sc" style="width:70px" min="0" max="100" step="1" id="rl-t1" value="${RED.t1}">%未満</td><td>${capSel('rl-c0',RED.c0)}</td></tr>
@@ -8724,7 +8724,7 @@ function endTest(){
 /* ---------- 画面の枠（期・表示の切り替え） ---------- */
 function shell(){
   const adm=evAdm(),ps=[...new Set(data.evaluations.filter(v=>!isLegacy(v)).map(v=>v.period).filter(Boolean).concat(S.period))].sort();
-  root.innerHTML=`${TEST?'<div class="warnline" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 10px"><span><b>テスト用の画面です。</b>見本の社員（見本 一郎〜六花、部長・室長の見本 七海〜十和、赤点率の見本 十一）でためせます。ここで入れた点・メモ・会社基準は<b>保存されません</b>。本番のデータは変わりません。</span><button class="btn primary" type="button" id="hy-testend">テスト用を終わる</button></div>':''}<div class="hy-top">
+  root.innerHTML=`${TEST?'<div class="warnline" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 10px"><span><b>テスト用の画面です。</b>見本の社員（見本 一郎〜六花、部長・室長の見本 七海〜十和、赤点率の見本 十一）でためせます。<br>見本 十一は、規律・ルールの4項目がみな2点の人です。赤点は1項目ずつ数えるので4つ（必須3つは重さ2倍で、重さ7）になり、赤点率23%でランクの上限はCです（前の「分類の数」の数え方なら1つと数えて上限Aでした）。総合タブで内訳が見られます。ここで入れた点・メモ・会社基準は<b>保存されません</b>。本番のデータは変わりません。</span><button class="btn primary" type="button" id="hy-testend">テスト用を終わる</button></div>':''}<div class="hy-top">
     <b class="hy-title">評価管理${TEST?'（テスト用）':''}</b>
     ${S.page==='org'?'':`<label class="muted" for="hy-period">期</label><select class="sc" id="hy-period" ${TEST?'disabled':''}>${ps.map(p=>`<option ${p===S.period?'selected':''}>${esc(p)}</option>`).join('')}</select>
     ${adm&&!TEST?'<button class="btn" type="button" id="hy-newp">＋ 期を追加</button>':''}`}
