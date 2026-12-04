@@ -1580,9 +1580,10 @@ async function checkAppVersion(manual){
       if(newVerAvailable !== m[1]){
         newVerAvailable = m[1];
         /* render() を呼ぶこと。renderNav() だけだとサイドバーしか描き直されず、
-           画面上部の大きなバナーが出ない（実際にこれで通知が見えていなかった）。 */
-        render();
-        toast('新しいバージョンがあります');
+           画面上部の大きなバナーが出ない（実際にこれで通知が見えていなかった）。
+           ただし保存していない編集があるときは描き直さない（描き直すと入力が消える。基準の編集で実際に消えた） */
+        if(hasUnsaved()){ renderNav(); toast('新しいバージョンがあります（いまの変更を保存してから更新してください）'); }
+        else { render(); toast('新しいバージョンがあります'); }
       }
     } else if(manual){
       toast('最新版を使用中です（' + APP_VER + '）');
@@ -1590,7 +1591,13 @@ async function checkAppVersion(manual){
     }
   }catch(e){ if(manual) toast('更新の確認に失敗しました', true); }
 }
-function applyUpdate(){ location.reload(); }
+/* 保存していない編集があるか（評価の基準の編集など） */
+function hasUnsaved(){ try{ return !!(typeof Hyoka!=='undefined' && Hyoka.dirty && Hyoka.dirty()); }catch(e){ return false; } }
+function applyUpdate(){
+  if(hasUnsaved() && !confirm('保存していない変更があります。更新すると消えます。よろしいですか？')) return;
+  location.reload();
+}
+window.addEventListener('beforeunload', e=>{ if(hasUnsaved()){ e.preventDefault(); e.returnValue=''; } });
 
 /* --- 1b) アップデート履歴（業務管理システムと同じ「この画面のアップデート」方式）---
    バージョン比較ではなく「未読の更新履歴があるか」で出すので、
@@ -1777,7 +1784,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261204.101';
+const APP_VER = 'ver.20261204.102';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員・人事情報'],['past','過去']]},
@@ -8829,7 +8836,7 @@ function mount(el){
 }
 /* ほかの画面（タレントなど）から、新しい形のシートの点とランクを出す */
 function calc(v){applyRules();if(isLegacy(v))return null;const e=empById(v.empId);if(!e)return null;const m=memberFrom(e,v),t=total(m);return{seika:seika(m),koudou:koudou(m).a,total:t,rank:rank(t,capB(m))}}
-return {mount,calc,endTest};
+return {mount,calc,endTest,dirty:()=>rulesDirty&&!!rlSec};
 })();
 
 /* ================= 組織図（評価管理の「② 組織図」） =================
