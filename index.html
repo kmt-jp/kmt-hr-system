@@ -1834,7 +1834,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261204.119';
+const APP_VER = 'ver.20261204.120';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','社員情報'],['employees','従業員一覧']]},
@@ -5483,9 +5483,11 @@ function viewDashboard(){
 function viewEmployees(){
   const f = empFilter;
   let list = scopeEmps(data.employees).filter(e=>{
-    /* メインは従業員だけ。家族は「家族情報」、退職者は「過去（退職者）」にチェックしたときだけ出す */
+    /* メインは従業員だけ。家族は「家族情報」、退職者は「過去（退職者）」にチェックしたときだけ、退職者だけで出す */
     if(isFamilyRec(e) && !f.fam) return false;
-    if(e.status==='退職'){ if(!f.past) return false; }
+    /* 「過去（退職者）」にチェックしたときは、退職者だけの一覧にする */
+    if(f.past){ if(e.status!=='退職') return false; }
+    else if(e.status==='退職') return false;
     else if(f.status && e.status!==f.status) return false;
     if(f.type && e.employmentType!==f.type) return false;
     if(f.dept && e.department!==f.dept) return false;
@@ -5499,10 +5501,10 @@ function viewEmployees(){
   list.sort((a,b)=>(a.empNo||'').localeCompare(b.empNo||''));
   return `
   <div class="panel">
-    <h2>従業員一覧 <span class="en">Employee master（${list.length}名表示）</span></h2>
+    <h2>${f.past?'過去の従業員一覧 <span class="en">退職した従業員':'従業員一覧 <span class="en">Employee master'}（${list.length}名表示）</span></h2>
     <div class="toolbar">
       <input placeholder="検索：氏名・社員番号・メール・電話…" value="${esc(f.q)}" oninput="empFilter.q=this.value;render()" style="width:220px">
-      <select onchange="empFilter.status=this.value;render()">
+      <select onchange="empFilter.status=this.value;render()" ${f.past?'disabled title="過去（退職者）の一覧では使いません"':''}>
         <option value="">全ステータス</option>
         ${EMP_STATUSES.filter(s=>s!=='退職').map(s=>`<option ${f.status===s?'selected':''}>${s}</option>`).join('')}
       </select>
@@ -5539,7 +5541,7 @@ function viewEmployees(){
           <td>${e.isForeign?esc(e.zairyuStatus||'未設定'):'—'}</td>
           <td>${e.isForeign? (e.zairyuExpiry? `${e.zairyuExpiry} ${zd!==null&&zd<=90?`<span class="badge ${zd<=30?'b-red':'b-yellow'}">あと${zd}日</span>`:''}`:'<span class="badge b-red">未登録</span>') : '—'}</td>
           <td>${p.done}/${p.total}</td>
-          <td><span class="badge ${e.status==='在籍'?'b-green':e.status==='内定'?'b-blue':e.status==='退職'?'b-gray':'b-yellow'}">${e.status}</span>${e.status==='退職'&&e.resignDate?`<br><span class="muted small">${fmtDate(e.resignDate)}</span>`:''}</td>
+          <td style="white-space:nowrap"><span class="badge ${e.status==='在籍'?'b-green':e.status==='内定'?'b-blue':e.status==='退職'?'b-gray':'b-yellow'}">${e.status}</span>${e.status==='退職'&&e.resignDate?`<br><span class="muted small">${fmtDate(e.resignDate)}</span>`:''}</td>
         </tr>`;
       }).join('')||'<tr><td colspan="13" class="muted">該当する従業員がいません。右上の「＋従業員登録」から追加するか、「データ管理」からサンプルデータを投入できます。</td></tr>'}
     </table></div>
