@@ -1852,7 +1852,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261205.132';
+const APP_VER = 'ver.20261209.133';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -8291,6 +8291,7 @@ function seikaStdHTML(){
 
 /* ---------- チームの意見への対策（2026-12 テストページの意見）。いまの設定を見て「対応済み／選べる／準備中」を出す ---------- */
 function teamHTML(){
+  if(!evAdm())return '';   /* 改善の一覧は管理者だけ */
   const ok=t=>`<span class="pill p-ok">${t||'対応済み'}</span>`,sel=on=>on?ok('対応済み（設定で採用）'):'<span class="pill p-acc">設定で選べる（いまは前の形）</span>',wip='<span class="pill p-warn">準備中・代表の判断待ち</span>';
   const teamBt=JSON.stringify(SK.bt)===JSON.stringify([1.5,1.2,1.0,.7]);
   const R=[
