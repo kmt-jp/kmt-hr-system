@@ -1391,7 +1391,10 @@ async function login(){
   const pass = document.getElementById('lg_pass').value;
   if(!email||!pass){ document.getElementById('lg_msg').textContent='メールとパスワードを入力してください'; return; }
   const {data:d, error} = await sb.auth.signInWithPassword({email, password:pass});
-  if(error){ document.getElementById('lg_msg').textContent = 'ログイン失敗：'+error.message; return; }
+  if(error){ document.getElementById('lg_msg').textContent = /invalid login credentials/i.test(error.message)
+    ? 'ログインできません：メールアドレスかパスワードがちがいます。まだ登録していない人は、先に「はじめての方（パスワードを決める）」から登録してください。'
+    : /email not confirmed/i.test(error.message) ? 'まだ確認メールのリンクが押されていません。届いたメールのリンクを1回押してから、ログインしてください。'
+    : 'ログイン失敗：'+error.message; return; }
   session = d.session;
   await start();
 }
@@ -1417,6 +1420,8 @@ function showSignup(msg){
   document.getElementById('sg_pass2').addEventListener('keydown', e=>{ if(e.key==='Enter') signup(); });
   document.getElementById('sg_email').focus();
 }
+/* 確認メール・再設定メールが送れなかったとき（送れる数に1時間あたりの上限がある）の案内 */
+const AUTH_MAIL_BUSY='いまメールの送信が混み合っていて、確認メールを送れませんでした（1時間に送れる数に上限があります）。登録はまだ終わっていません。1時間ほどあけてからもう一度押すか、全体管理者に連絡してください。';
 async function signup(){
   const email = document.getElementById('sg_email').value.trim();
   const pass = document.getElementById('sg_pass').value;
@@ -1433,7 +1438,7 @@ async function signup(){
     msgEl.textContent = /signup_not_allowed/.test(error.message)
       ? '登録できません：このメールアドレスは利用を許可されていません。全体管理者に連絡してください。'
       : /rate limit|after \d+ seconds/i.test(error.message)
-      ? '少し時間をあけて（1分ほど）、もう一度押してください。'
+      ? AUTH_MAIL_BUSY
       : '登録できませんでした：'+error.message;
     return;
   }
@@ -1469,7 +1474,7 @@ async function sendReset(){
      Site URL / Redirect URLs にこのURLが入っていないと、リンクが別の場所へ飛ぶ。 */
   const url = location.origin + location.pathname;
   const {error} = await sb.auth.resetPasswordForEmail(email, {redirectTo: url});
-  if(error){ msg.textContent = '送信に失敗しました：'+error.message; return; }
+  if(error){ msg.textContent = /rate limit|after \d+ seconds/i.test(error.message) ? AUTH_MAIL_BUSY : '送信に失敗しました：'+error.message; return; }
   /* 未登録のメールでも同じ文面を出す。登録の有無を外部に教えないため。 */
   showLogin('再設定メールを送信しました。メール内のリンクを開くと、新しいパスワードを設定できます。（届かないときは迷惑メールもご確認ください）', true);
 }
@@ -1858,7 +1863,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261209.139';
+const APP_VER = 'ver.20261209.140';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
 const APP_NOTIFY = 'ver.20261205.132';
