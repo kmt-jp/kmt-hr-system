@@ -1410,6 +1410,7 @@ function showSignup(msg){
       <li>そのメールアドレスに確認メールが届きます。中のリンクを1回だけ押します。</li>
       <li>このページが開いたら、メールアドレスとパスワードでログインします。</li>
     </ol>
+    <div class="login-msg" id="sg_slot" style="margin:0 0 10px"></div>
     <input type="email" id="sg_email" placeholder="会社のメールアドレス" autocomplete="username">
     <input type="password" id="sg_pass" placeholder="パスワード（6文字以上）" autocomplete="new-password">
     <input type="password" id="sg_pass2" placeholder="パスワード（確認のため、もう一度）" autocomplete="new-password">
@@ -1419,11 +1420,38 @@ function showSignup(msg){
   </div></div>`;
   document.getElementById('sg_pass2').addEventListener('keydown', e=>{ if(e.key==='Enter') signup(); });
   document.getElementById('sg_email').focus();
+  showMailSlot('sg_slot','登録');
 }
 /* 確認メール・再設定メールが送れなかったとき（送れる数に1時間あたりの上限がある）の案内 */
 /* 上限は2つ。①同じメールで続けて押した＝1分ほど待つ（after 60 seconds）②全体で1時間に送れる数をこえた＝1時間ほど待つ（email rate limit exceeded） */
 const AUTH_MAIL_WAIT1='同じメールアドレスで続けて押しました。1分ほど待ってから、もう一度押してください。';
 const AUTH_MAIL_BUSY='いまメールの送信が混み合っていて、メールを送れませんでした（全員で1時間に送れる数に上限があります）。登録はまだ終わっていません。1時間ほどあけてからもう一度押すか、全体管理者に連絡してください。';
+/* 🕒 いまメールを送れるか（めやす）。送れる数＝ ためておける数 MAIL_CAP（2通）、1通ぶんもどるのに MAIL_REFILL_MIN（30分）。
+   送った時刻は DB の hr_mail_sends()（直近3時間・時刻だけ）。2026/12/09 の記録（2通続けて送れる→あとは約30分に1通）から決めた */
+const MAIL_CAP=2, MAIL_REFILL_MIN=30;
+async function mailSlot(){
+  try{
+    const {data,error}=await sb.rpc('hr_mail_sends'); if(error) return null;
+    const ts=(data||[]).map(x=>new Date(typeof x==='object'&&x?Object.values(x)[0]:x).getTime()).filter(t=>!isNaN(t)).sort((a,b)=>a-b);
+    const per=MAIL_REFILL_MIN*60000; let tok=MAIL_CAP,last=null;
+    ts.forEach(t=>{ if(last!=null) tok=Math.min(MAIL_CAP,tok+(t-last)/per); tok=Math.max(0,tok-1); last=t; });
+    const now=Date.now(); if(last!=null) tok=Math.min(MAIL_CAP,tok+(now-last)/per);
+    return tok>=1 ? {ok:true} : {ok:false, at:new Date(now+(1-tok)*per+2*60000)};
+  }catch(e){ return null; }
+}
+const hhmm=d=>d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
+/* 画面の上に「今は送れます／○時○分ごろから」を出す（what＝登録・送信） */
+async function showMailSlot(id, what){
+  const el=document.getElementById(id); if(!el) return;
+  const sl=await mailSlot(); if(!sl||!document.body.contains(el)) return;
+  el.className='login-msg '+(sl.ok?'ok':'');
+  el.textContent = sl.ok ? '✅ 今は'+what+'できます。' : '⏳ いまメールの送信が混み合っています（全員で送れる数に上限があります）。'+hhmm(sl.at)+' ごろから'+what+'できます。それより前に押しても'+what+'できません。';
+}
+/* 上限に当たったとき、もう一度押せる時刻まで入れて知らせる */
+async function showMailBusyAt(el, what){
+  const sl=await mailSlot();
+  if(sl&&!sl.ok&&document.body.contains(el)) el.textContent='いまメールの送信が混み合っていて、メールを送れませんでした。'+what+'はまだ終わっていません。'+hhmm(sl.at)+' ごろに、もう一度押してください。';
+}
 function authMailMsg(m){ return /after \d+ seconds/i.test(m) ? AUTH_MAIL_WAIT1 : AUTH_MAIL_BUSY; }
 async function signup(){
   const email = document.getElementById('sg_email').value.trim();
@@ -1443,6 +1471,7 @@ async function signup(){
       : /rate limit|after \d+ seconds/i.test(error.message)
       ? authMailMsg(error.message)
       : '登録できませんでした：'+error.message;
+    if(/rate limit/i.test(error.message)) showMailBusyAt(msgEl,'登録');
     return;
   }
   /* すでに登録済みのメールだと、Supabase はエラーにせず identities が空で返す */
@@ -1459,6 +1488,7 @@ function showForgot(msg, ok){
   <div class="login-wrap"><div class="login-card">
     <h2>パスワードの再設定</h2>
     <p class="muted">登録しているメールアドレスに、再設定用のリンクを送ります。</p>
+    <div class="login-msg" id="fg_slot" style="margin:0 0 10px"></div>
     <input type="email" id="fg_email" placeholder="メールアドレス" autocomplete="username">
     <button class="btn" onclick="sendReset()">再設定メールを送る</button>
     <button class="btn ghost" style="margin-top:8px" onclick="showLogin()">ログイン画面に戻る</button>
@@ -1467,6 +1497,7 @@ function showForgot(msg, ok){
   const e = document.getElementById('fg_email');
   e.addEventListener('keydown', ev=>{ if(ev.key==='Enter') sendReset(); });
   e.focus();
+  showMailSlot('fg_slot','再設定メールの送信');
 }
 async function sendReset(){
   const email = document.getElementById('fg_email').value.trim();
@@ -1477,7 +1508,7 @@ async function sendReset(){
      Site URL / Redirect URLs にこのURLが入っていないと、リンクが別の場所へ飛ぶ。 */
   const url = location.origin + location.pathname;
   const {error} = await sb.auth.resetPasswordForEmail(email, {redirectTo: url});
-  if(error){ msg.textContent = /rate limit|after \d+ seconds/i.test(error.message) ? authMailMsg(error.message) : '送信に失敗しました：'+error.message; return; }
+  if(error){ msg.textContent = /rate limit|after \d+ seconds/i.test(error.message) ? authMailMsg(error.message) : '送信に失敗しました：'+error.message; if(/rate limit/i.test(error.message)) showMailBusyAt(msg,'再設定メールの送信'); return; }
   /* 未登録のメールでも同じ文面を出す。登録の有無を外部に教えないため。 */
   showLogin('再設定メールを送信しました。メール内のリンクを開くと、新しいパスワードを設定できます。（届かないときは迷惑メールもご確認ください）', true);
 }
@@ -1866,7 +1897,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261209.141';
+const APP_VER = 'ver.20261209.142';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
 const APP_NOTIFY = 'ver.20261205.132';
