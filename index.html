@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261205.132' -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -1640,9 +1641,10 @@ async function checkAppVersion(manual){
     const res = await fetch(location.pathname + '?vcheck=' + Date.now(), {cache:'no-store'});
     if(!res.ok) return;
     const txt = await res.text();
-    const m = txt.match(/APP_VER\s*=\s*'([^']+)'/);
+    /* 「新しいバージョンがあります」を出すかは APP_NOTIFY でくらべる（APP_VER だけ上げた更新では出さない） */
+    const m = txt.match(/APP_NOTIFY\s*=\s*'([^']+)'/);
     verCheckedAt = new Date();
-    if(m && m[1] && m[1] !== APP_VER){
+    if(m && m[1] && m[1] !== APP_NOTIFY){
       if(newVerAvailable !== m[1]){
         newVerAvailable = m[1];
         /* render() を呼ぶこと。renderNav() だけだとサイドバーしか描き直されず、
@@ -1852,7 +1854,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261209.133';
+const APP_VER = 'ver.20261209.134';
+/* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
+   APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
+const APP_NOTIFY = 'ver.20261205.132';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -6658,6 +6663,7 @@ function viewUsers(){
 }
 /* 調整中：ユーザーごとに開けるメニュー（allowed_users.menus） */
 function menuLabel(k){
+  if(k===EV_ALL_KEY) return '評価管理（全員・編集）';
   const x = MENU_EXTRA.find(m=>m[0]===k); if(x) return x[1];
   for(const g of NAV_GROUPS){ const it=g.items.find(i=>i[0]===k); if(it) return it[1]; }
   if(k.startsWith('intro:')) return menuLabel(k.slice(6))+'（説明のみ）';
@@ -6691,6 +6697,7 @@ function openMenuForm(em){
       <fieldset><legend>上のバー・全体</legend>${MENU_EXTRA.map(m=>box(m[0],m[1])).join('')}</fieldset>
       ${NAV_GROUPS.map(g=>`<fieldset><legend>${esc(g.label)}</legend>${g.items.map(i=>box(i[0],i[1])).join('')}</fieldset>`).join('')}
     </div>
+    ${rank===2?`<label style="display:block;margin-top:12px;font-size:13px"><input type="checkbox" class="mn-ck" value="${EV_ALL_KEY}" ${have.includes(EV_ALL_KEY)?'checked':''}> <b>評価管理：全員を見て、編集もできる</b>（全体管理と同じ。「評価管理」のメニューも一緒にチェックしてください）</label>`:''}
     ${rank===2?`<fieldset class="mn-grid" style="display:block;border:1px solid var(--border);border-radius:8px;padding:6px 12px 10px;margin-top:12px">
       <legend style="font-weight:700;font-size:13px;padding:0 4px">評価管理で見られる人（自分と、自分が評価者の人のほかに）</legend>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:0 14px">
@@ -7875,11 +7882,11 @@ function nextTask(m){const me=myEmpId(),lead=m.lead&&me&&m.lead===me?'あなた'
   let t;
   if(!m.submitted)t={t:'自己評価の提出',who:self,ph:3};
   else if(isKpi(m)&&!kpiDone(m))t=(m.kpi||[]).length&&kpiCalc(m).ws===100?{t:'成果目標の点をつける',who:lead,ph:4,tab:'seika'}:{t:'成果目標と実績を書く',who:self,ph:3,tab:'seika'};
-  else if(!isKpi(m)&&m.kind!=='part'&&!m.seikaIn)t={t:'成果の数字を入れる',who:'全体管理',ph:1,tab:'seika'};
+  else if(!isKpi(m)&&m.kind!=='part'&&!m.seikaIn)t={t:'成果の数字を入れる',who:'管理者',ph:1,tab:'seika'};
   else if(bavg(m,m.boss).miss>0)t={t:'管理者の評価をつける',who:lead,ph:4,tab:'koudou'};
   else if(!m.published)t={t:'フィードバックを書いて公開する',who:lead,ph:5,tab:'sougou'};
   else return{t:'公開済み',done:true,who:'—'};
-  t.due=subDue(t.ph);t.late=t.due?today0()>t.due:false;t.mine=t.who==='あなた'||(t.who==='全体管理'&&evAdm());return t}
+  t.due=subDue(t.ph);t.late=t.due?today0()>t.due:false;t.mine=t.who==='あなた'||(t.who==='管理者'&&evAdm());return t}
 const taskCell=x=>x.done?'<span class="pill p-ok">公開済み</span>':`${x.late?'<span class="late">遅れ</span>':''}${esc(x.t)}${x.due?'<span class="muted">（'+mdS(x.due)+'まで）</span>':''}`;
 function flowHTML(mode){const ph=S.phase??1,f=FLOW[ph],g=f.go[mode];
   return `<div class="flow">${FLOW.map((s,i)=>`<button type="button" class="step ${i<ph?'done':i===ph?'now':''}" data-ph="${i}" aria-pressed="${i===ph}"><b>${s.t}</b><span>${subDue(i)?'提出期限 '+mdS(subDue(i)):''}</span></button>`).join('')}</div>
@@ -8022,7 +8029,10 @@ const V=()=>VIEWERS.find(v=>v.id===S.viewer)||VIEWERS[0]||{id:'',role:'view'};
    管理者は「評価者の画面」で、自分と、自分が評価者になっている人だけを見られる（見るだけ） */
 /* テスト用（見本の社員・保存しない）の中では、テストを使える人を管理者と同じに扱う＝ 点を入れたり公開したりをためせる。
    テストを使えるのは evTestOk() の1か所だけ：全体管理と、評価管理のメニューをもらった管理者 */
-function evAdm(){return myRank()>=3||(TEST&&evTestOk())}
+/* 'evals:all' をもらった管理者は、全体管理と同じに全員の評価を見て編集できる（EV_ALL_KEY の1か所） */
+const EV_ALL_KEY='evals:all';
+function evAll(){return myRank()>=3||(myRank()>=2&&userMenus().includes(EV_ALL_KEY))}
+function evAdm(){return evAll()||(TEST&&evTestOk())}
 function evTestOk(){return myRank()>=3||(myRank()>=2&&menuOn('evals'))}
 function evLead(){return !evAdm()&&myRank()>=2}
 function visIds(){const me=myEmpId(),u=myUser(),extra=(u&&u.evalView)||[];
