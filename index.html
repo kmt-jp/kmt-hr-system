@@ -1414,13 +1414,13 @@ function showSignup(msg){
     <input type="email" id="sg_email" placeholder="会社のメールアドレス" autocomplete="username">
     <input type="password" id="sg_pass" placeholder="パスワード（6文字以上）" autocomplete="new-password">
     <input type="password" id="sg_pass2" placeholder="パスワード（確認のため、もう一度）" autocomplete="new-password">
-    <button class="btn" onclick="signup()">登録する</button>
+    <button class="btn" id="sg_btn" onclick="signup()">登録する</button>
     <button class="btn ghost" style="margin-top:8px" onclick="showLogin()">ログイン画面に戻る</button>
     <div class="login-msg" id="lg_msg">${esc(msg||'')}</div>
   </div></div>`;
-  document.getElementById('sg_pass2').addEventListener('keydown', e=>{ if(e.key==='Enter') signup(); });
+  document.getElementById('sg_pass2').addEventListener('keydown', e=>{ if(e.key==='Enter' && !document.getElementById('sg_btn').disabled) signup(); });
   document.getElementById('sg_email').focus();
-  showMailSlot('sg_slot','登録');
+  showMailSlot('sg_slot','登録','sg_btn');
 }
 /* 確認メール・再設定メールが送れなかったとき（送れる数に1時間あたりの上限がある）の案内 */
 /* 上限は2つ。①同じメールで続けて押した＝1分ほど待つ（after 60 seconds）②全体で1時間に送れる数をこえた＝1時間ほど待つ（email rate limit exceeded） */
@@ -1440,16 +1440,32 @@ async function mailSlot(){
   }catch(e){ return null; }
 }
 const hhmm=d=>d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
-/* 画面の上に「今は送れます／○時○分ごろから」を出す（what＝登録・送信） */
-async function showMailSlot(id, what){
+/* 画面の上に「今は送れます／○時○分ごろから」を出す（what＝登録・送信）。
+   混み合っているあいだはボタン（btnId）を押せなくし、時間が来たら自分で読み直して ✅ に戻す＝ 開き直さなくてよい */
+let _mailSlotTimer=null;
+async function showMailSlot(id, what, btnId){
+  clearTimeout(_mailSlotTimer);
   const el=document.getElementById(id); if(!el) return;
   const sl=await mailSlot(); if(!sl||!document.body.contains(el)) return;
-  el.className='login-msg '+(sl.ok?'ok':'');
-  el.textContent = sl.ok ? '✅ 今は'+what+'できます。' : '⏳ いまメールの送信が混み合っています（全員で送れる数に上限があります）。'+hhmm(sl.at)+' ごろから'+what+'できます。それより前に押しても'+what+'できません。';
+  const btn=btnId&&document.getElementById(btnId);
+  if(btn&&!btn.dataset.label) btn.dataset.label=btn.textContent;
+  el.style.cssText='margin:0 0 12px;padding:10px 12px;border-radius:10px;font-weight:700;line-height:1.6;'
+    +(sl.ok?'background:#e5f4e8;color:#2d7a3e;border:2px solid #9fd3aa':'background:#fbe9e4;color:#b2361f;border:2px solid #f0a58f');
+  if(sl.ok){
+    el.textContent='✅ 今は'+what+'できます。';
+    if(btn){ btn.disabled=false; btn.style.opacity=''; btn.style.cursor=''; btn.textContent=btn.dataset.label; }
+    return;
+  }
+  const t=hhmm(sl.at);
+  el.innerHTML='⏳ いまメールの送信が混み合っています（全員で送れる数に上限があります）。<br><span style="font-size:18px">'+t+' ごろから</span>'+what+'できます。それより前に押しても'+what+'できません。<br><span style="font-weight:500;font-size:12.5px">この画面を開いたままにしておくと、時間になったら自動で「✅ 今は'+what+'できます」に変わります。</span>';
+  if(btn){ btn.disabled=true; btn.style.opacity='.45'; btn.style.cursor='not-allowed'; btn.textContent=t+' から押せます'; }
+  /* 時間が来たら（長くても1分ごとに）読み直す */
+  _mailSlotTimer=setTimeout(()=>showMailSlot(id, what, btnId), Math.min(60000, Math.max(5000, sl.at-Date.now())));
 }
 /* 上限に当たったとき、もう一度押せる時刻まで入れて知らせる */
 async function showMailBusyAt(el, what){
   const sl=await mailSlot();
+  if(sl&&!sl.ok&&document.body.contains(el)){ const top=document.getElementById('sg_slot')?'sg':'fg'; showMailSlot(top+'_slot', what==='登録'?'登録':'再設定メールの送信', top+'_btn'); }
   if(sl&&!sl.ok&&document.body.contains(el)) el.textContent='いまメールの送信が混み合っていて、メールを送れませんでした。'+what+'はまだ終わっていません。'+hhmm(sl.at)+' ごろに、もう一度押してください。';
 }
 function authMailMsg(m){ return /after \d+ seconds/i.test(m) ? AUTH_MAIL_WAIT1 : AUTH_MAIL_BUSY; }
@@ -1490,14 +1506,14 @@ function showForgot(msg, ok){
     <p class="muted">登録しているメールアドレスに、再設定用のリンクを送ります。</p>
     <div class="login-msg" id="fg_slot" style="margin:0 0 10px"></div>
     <input type="email" id="fg_email" placeholder="メールアドレス" autocomplete="username">
-    <button class="btn" onclick="sendReset()">再設定メールを送る</button>
+    <button class="btn" id="fg_btn" onclick="sendReset()">再設定メールを送る</button>
     <button class="btn ghost" style="margin-top:8px" onclick="showLogin()">ログイン画面に戻る</button>
     <div class="login-msg ${ok?'ok':''}" id="lg_msg">${esc(msg||'')}</div>
   </div></div>`;
   const e = document.getElementById('fg_email');
-  e.addEventListener('keydown', ev=>{ if(ev.key==='Enter') sendReset(); });
+  e.addEventListener('keydown', ev=>{ if(ev.key==='Enter' && !document.getElementById('fg_btn').disabled) sendReset(); });
   e.focus();
-  showMailSlot('fg_slot','再設定メールの送信');
+  showMailSlot('fg_slot','再設定メールの送信','fg_btn');
 }
 async function sendReset(){
   const email = document.getElementById('fg_email').value.trim();
@@ -1897,7 +1913,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261209.142';
+const APP_VER = 'ver.20261209.143';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
 const APP_NOTIFY = 'ver.20261205.132';
