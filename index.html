@@ -950,7 +950,9 @@ const ALWAYS_MENUS = ['talent'];
 const EV_ALL_KEY='evals:all';
 const MENU_EXTRA = [['dashboard','ダッシュボード・アラート'],['ann','アナウンス'],['company','企業情報']];
 function userMenus(){ const u=myUser(); return (u && Array.isArray(u.menus)) ? u.menus : []; }
-function menuOn(key){ return myRank()>=3 || ALWAYS_MENUS.includes(key) || userMenus().includes(key); }
+function menuOn(key){ return myRank()>=3 || ALWAYS_MENUS.includes(key) || userMenus().includes(key) || (key==='evals' && myRank()>=1); }
+/* 評価管理は全員（社員以上）が開ける。ただし「評価管理」のメニューをもらっていない人（全体管理以外）は、本人の分だけ＝ 自分の評価シートと組織図のみ。判定はここの1か所 */
+function evSelfOnly(){ return myRank()<3 && !userMenus().includes('evals'); }
 /* 「説明だけ」：allowed_users.menus に 'intro:キー' があると、そのページは最初の説明だけ見られる（押せない・中身は出さない）。
    使えるページは INTRO_MENUS の1か所だけ。説明の中身は introView() にある */
 const INTRO_MENUS = ['skills','selfing','mental'];
@@ -1856,7 +1858,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261209.138';
+const APP_VER = 'ver.20261209.139';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
 const APP_NOTIFY = 'ver.20261205.132';
@@ -6674,7 +6676,7 @@ function menuLabel(k){
 function menuSummary(u){
   if(u.role==='全体管理') return 'すべて';
   const ms = (Array.isArray(u.menus)? u.menus : []).filter(k=>!ALWAYS_MENUS.includes(k));
-  if(!ms.length) return '自分の人事情報のみ（調整中）';
+  if(!ms.length) return '自分の人事情報・自分の評価（評価管理は本人の分と組織図だけ）';
   const ev = (ms.includes('evals') && (u.evalView||[]).length)
     ? '（評価で見られる人：' + u.evalView.map(id=>{const e=data.employees.find(x=>x.id===id);return e?(e.nameKanji||e.nameRoma):'?';}).join('・') + '）' : '';
   return '人事情報（自分）＋ ' + ms.map(menuLabel).join('・') + ev;
@@ -8045,8 +8047,8 @@ const V=()=>VIEWERS.find(v=>v.id===S.viewer)||VIEWERS[0]||{id:'',role:'view'};
    テストを使えるのは evTestOk() の1か所だけ：全体管理と、評価管理のメニューをもらった管理者 */
 function evAll(){return myRank()>=3||(myRank()>=2&&userMenus().includes(EV_ALL_KEY))}
 function evAdm(){return evAll()||(TEST&&evTestOk())}
-function evTestOk(){return myRank()>=3||(myRank()>=2&&menuOn('evals'))}
-function evLead(){return !evAdm()&&myRank()>=2}
+function evTestOk(){return myRank()>=3||(myRank()>=2&&userMenus().includes('evals'))}
+function evLead(){return !evAdm()&&myRank()>=2&&!evSelfOnly()}
 function visIds(){const me=myEmpId(),u=myUser(),extra=(u&&u.evalView)||[];
   return evAdm()?Object.keys(S.m):Object.keys(S.m).filter(id=>id===me||isMyLead(S.m[id],me)||(evLead()&&extra.includes(id)))}
 function canOpen(id){return evAdm()||(id!==myEmpId()&&visIds().includes(id))}
@@ -8066,6 +8068,7 @@ function render(){
   if(TEST&&(S.page==='settings'||S.page==='org'))S.page='list';
   if(S.page==='person'&&!canOpen(S.pid)){S.page='list';S.pleg=null}
   if(S.page==='settings'){renderSettings();return}
+  if(evSelfOnly()&&!['list','org'].includes(S.page))S.page='list';   /* 本人の分だけの人：自分の評価シートと組織図のみ */
   if(S.page==='overview'){renderOverview();return}
   if(S.page==='org'){ORG.render(app);return}
   if((S.page==='rules'||S.page==='deadline')&&!evAdm())S.page='home';
@@ -9245,7 +9248,8 @@ function shell(){
 /* 左のメニュー。番号は見えている順に 1 から付ける */
 function navHTML(){
   const adm=evAdm(),self=V().role==='self';
-  const groups=self?[['',[['list','わたしの評価']]],['知る',[['overview','評価制度'],['org','組織図']]]]
+  const groups=evSelfOnly()?[['',[['list','わたしの評価']]],['知る',[['org','組織図']]]]
+    :self?[['',[['list','わたしの評価']]],['知る',[['overview','評価制度'],['org','組織図']]]]
     :[['評価する',[['list','評価シート'],['analysis','分析']]],['知る',[['overview','評価制度'],['org','組織図']]]].concat(adm?[['管理',[['settings','対象者'],['deadline','提出期限'],['rules','基準']]]]:[]);
   let n=0;
   const body=groups.map(([h,its])=>{const l=its.filter(([k])=>!TEST||(k!=='org'&&k!=='settings'));if(!l.length)return '';
