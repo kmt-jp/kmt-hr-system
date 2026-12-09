@@ -946,6 +946,8 @@ function myRank(){ return ROLE_RANK[myRole()] != null ? ROLE_RANK[myRole()] : 0;
 /* 調整中のメニュー公開：全体管理以外は allowed_users.menus に入っているメニューだけ見られる。
    自分の社員情報（talent）はだれでも見られる。 */
 const ALWAYS_MENUS = ['talent'];
+/* 'evals:all' をもらった管理者は、全体管理と同じに全員の評価を見て編集できる。ユーザー管理（menuLabel・openMenuForm）と評価管理（evAll）の両方が読むので、ここ（外側）に置く */
+const EV_ALL_KEY='evals:all';
 const MENU_EXTRA = [['dashboard','ダッシュボード・アラート'],['ann','アナウンス'],['company','企業情報']];
 function userMenus(){ const u=myUser(); return (u && Array.isArray(u.menus)) ? u.menus : []; }
 function menuOn(key){ return myRank()>=3 || ALWAYS_MENUS.includes(key) || userMenus().includes(key); }
@@ -1854,7 +1856,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261209.136';
+const APP_VER = 'ver.20261209.137';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
 const APP_NOTIFY = 'ver.20261205.132';
@@ -8041,8 +8043,6 @@ const V=()=>VIEWERS.find(v=>v.id===S.viewer)||VIEWERS[0]||{id:'',role:'view'};
    管理者は「評価者の画面」で、自分と、自分が評価者になっている人だけを見られる（見るだけ） */
 /* テスト用（見本の社員・保存しない）の中では、テストを使える人を管理者と同じに扱う＝ 点を入れたり公開したりをためせる。
    テストを使えるのは evTestOk() の1か所だけ：全体管理と、評価管理のメニューをもらった管理者 */
-/* 'evals:all' をもらった管理者は、全体管理と同じに全員の評価を見て編集できる（EV_ALL_KEY の1か所） */
-const EV_ALL_KEY='evals:all';
 function evAll(){return myRank()>=3||(myRank()>=2&&userMenus().includes(EV_ALL_KEY))}
 function evAdm(){return evAll()||(TEST&&evTestOk())}
 function evTestOk(){return myRank()>=3||(myRank()>=2&&menuOn('evals'))}
