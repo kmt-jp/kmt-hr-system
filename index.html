@@ -1017,7 +1017,7 @@ function dbToEmp(r){ return {
   zairyuStatus:r.zairyu_status, zairyuCardNo:r.zairyu_card_no, zairyuExpiry:r.zairyu_expiry||'',
   passportNo:r.passport_no, passportExpiry:r.passport_expiry||'', passportIssuer:r.passport_issuer||'',
   toritsugiExpiry:r.toritsugi_expiry||'', personalDocsUrl:r.personal_docs_url||'', notes:r.notes, docs:{},
-  evalTarget:!!r.eval_target, grade:r.grade||'', evalLead:r.eval_lead||''
+  evalTarget:!!r.eval_target, grade:r.grade||'', evalLead:r.eval_lead||'', evalLead2:r.eval_lead2||''
 };}
 function empToDb(e){ return {
   id:e.id, emp_no:e.empNo||'', status:e.status, name_kanji:e.nameKanji||'', name_kana:e.nameKana||'', name_roma:e.nameRoma||'',
@@ -1031,7 +1031,7 @@ function empToDb(e){ return {
   zairyu_status:e.zairyuStatus||'', zairyu_card_no:e.zairyuCardNo||'', zairyu_expiry:dOrNull(e.zairyuExpiry),
   passport_no:e.passportNo||'', passport_expiry:dOrNull(e.passportExpiry), passport_issuer:e.passportIssuer||'',
   toritsugi_expiry:dOrNull(e.toritsugiExpiry), personal_docs_url:e.personalDocsUrl||'', notes:e.notes||'',
-  eval_target:!!e.evalTarget, grade:e.grade||'', eval_lead:e.evalLead||''
+  eval_target:!!e.evalTarget, grade:e.grade||'', eval_lead:e.evalLead||'', eval_lead2:e.evalLead2||''
 };}
 function dbToEval(r){ return {id:r.id, empId:r.employee_id, period:r.period, evaluator:r.evaluator, status:r.status,
   role:r.role||'紹介営業', kpis:r.kpis||[], comps:r.comps||[], atts:r.atts||[],
@@ -1854,7 +1854,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261209.134';
+const APP_VER = 'ver.20261209.135';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
 const APP_NOTIFY = 'ver.20261205.132';
@@ -7809,7 +7809,10 @@ const GCODE=g=>g==='現地'?'L':g==='アルバイト'?'P':(g||'2');
 const GORDER=['5','4M','4S','3','2','1','L','P'];
 let S={m:{},viewer:'admin',sel:null,tab:'seika',stab:'self',rmode:'group',page:'list',phase:1,period:'',pid:null,pleg:null,ltab:'sum',lcat:'all'};
 let VIEWERS=[];const snap={};
-const leadName=m=>!m.lead?'未設定':m.lead==='代表'?'代表':empName(m.lead);
+/* 評価管理はメインとサブ（employees.eval_lead / eval_lead2）。表示は「メイン / サブ」 */
+const leadOne=x=>!x?'未設定':x==='代表'?'代表':empName(x);
+const leadName=m=>m.lead2?leadOne(m.lead)+' / '+leadOne(m.lead2):leadOne(m.lead);
+const isMyLead=(m,me)=>!!me&&(m.lead===me||m.lead2===me);
 const STAFF=()=>Object.values(S.m).filter(x=>x.kind==='staff'&&['1','2','3'].includes(x.grade)).map(x=>x.name);
 /* 従業員＋その期の評価シート → 画面で使う1人分のデータ */
 function memberFrom(e,ev){
@@ -7820,7 +7823,7 @@ function memberFrom(e,ev){
     /* 等級を変えたあとも、項目の数を今の等級に合わせる */
     const keep=o=>{const r={};items(g).forEach(k=>r[k]=o&&o[k]!=null?o[k]:null);return r};
     m.self=keep(m.self);m.boss=keep(m.boss)}
-  m.id=e.id;m.empNo=e.empNo||'';return m}
+  m.id=e.id;m.empNo=e.empNo||'';m.lead2=e.evalLead2||'';return m}
 function sheetOf(m){const o={v:2};SHEET_KEYS.forEach(k=>o[k]=m[k]);return o}
 function build(){
   S.m={};
@@ -7878,7 +7881,7 @@ const today0=()=>{const t=new Date();return new Date(t.getFullYear(),t.getMonth(
 function phaseNow(){const t=today0();for(let i=0;i<FLOW.length;i++){const d=dueDate(i);if(d&&t<=d)return i}return dueDate(0)?FLOW.length-1:(S.phase??1)}
 const daysTo=d=>d?Math.round((d-today0())/86400000):null;
 /* 1人ずつの「次にやること」。ph＝締め切りに使う段階 */
-function nextTask(m){const me=myEmpId(),lead=m.lead&&me&&m.lead===me?'あなた':leadName(m)+'（評価者）',self=m.id===me?'あなた':'本人';
+function nextTask(m){const me=myEmpId(),lead=isMyLead(m,me)?'あなた':leadName(m)+'（評価管理）',self=m.id===me?'あなた':'本人';
   let t;
   if(!m.submitted)t={t:'自己評価の提出',who:self,ph:3};
   else if(isKpi(m)&&!kpiDone(m))t=(m.kpi||[]).length&&kpiCalc(m).ws===100?{t:'成果目標の点をつける',who:lead,ph:4,tab:'seika'}:{t:'成果目標と実績を書く',who:self,ph:3,tab:'seika'};
@@ -8036,7 +8039,7 @@ function evAdm(){return evAll()||(TEST&&evTestOk())}
 function evTestOk(){return myRank()>=3||(myRank()>=2&&menuOn('evals'))}
 function evLead(){return !evAdm()&&myRank()>=2}
 function visIds(){const me=myEmpId(),u=myUser(),extra=(u&&u.evalView)||[];
-  return evAdm()?Object.keys(S.m):Object.keys(S.m).filter(id=>id===me||(me&&S.m[id].lead===me)||(evLead()&&extra.includes(id)))}
+  return evAdm()?Object.keys(S.m):Object.keys(S.m).filter(id=>id===me||isMyLead(S.m[id],me)||(evLead()&&extra.includes(id)))}
 function canOpen(id){return evAdm()||(id!==myEmpId()&&visIds().includes(id))}
 function canEdit(m,item){return V().role==='admin'}
 function canEditAny(m){return V().role==='admin'}
@@ -8109,7 +8112,7 @@ function bindMendan(sel){document.querySelectorAll(sel+' td.mendan').forEach(td=
 /* 項目ごとの点数の基準（5点〜1点の姿）。開くと出る */
 const lvHTML=i=>{const D=DESC[i];return D&&D.slice(1).some(x=>x)?`<details class="lvd"><summary>5点〜1点の姿</summary><dl class="lv">${[5,4,3,2,1].map((p,j)=>`<dt>${p}点</dt><dd>${esc(D[j+1]||'')}</dd>`).join('')}</dl></details>`:''};
 /* ---------- 評価シートの一覧：列と並べ替え ---------- */
-const LCOLS=[['no','社員番号'],['name','名前'],['grade','等級'],['dept','所属・肩書'],['lead','評価者'],['seika','成果',1],['koudou','行動',1],['total','総合',1],['rank','ランク'],['task','次にやること（期限）'],['who','やる人'],['mendan','代表面談']];
+const LCOLS=[['no','社員番号'],['name','名前'],['grade','等級'],['dept','所属・肩書'],['lead','評価管理'],['seika','成果',1],['koudou','行動',1],['total','総合',1],['rank','ランク'],['task','次にやること（期限）'],['who','やる人'],['mendan','代表面談']];
 /* 並べ替えの見出し（▲＝A→Z・小さい順、▼＝Z→A・大きい順、もう一度で元の並び） */
 const sortHeads=(cols,c)=>cols.map(([k,l,n])=>{if(!k)return '<th></th>';const on=c&&c.k===k;return `<th class="${n?'n':''}" aria-sort="${on?(c.d>0?'ascending':'descending'):'none'}"><button type="button" class="sorth ${on?'on':''}" data-sort="${k}" title="クリックで並べ替え（A→Z／Z→A）">${l}<span class="ar">${on?(c.d>0?'▲':'▼'):'↕'}</span></button></th>`}).join('');
 function bindSort(sel,key){document.querySelectorAll(sel+' [data-sort]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.sort,c=S[key];
@@ -8582,7 +8585,7 @@ function renderPerson(){
   const cur=perOf(S.period);if(inT&&cur)ys.push(cur.y);
   if(!ys.length)ys.push(new Date().getFullYear());
   const years=[];for(let y=Math.max(...ys);y>=Math.min(...ys);y--)years.push(y);
-  const lead=!e.evalLead?'未設定':e.evalLead==='代表'?'代表':empName(e.evalLead);
+  const lead=e.evalLead2?leadOne(e.evalLead)+' / '+leadOne(e.evalLead2):leadOne(e.evalLead);
   const retired=e.status!=='在籍';
   const cell=p=>{
     const v2=evs.find(v=>v.period===p&&!isLegacy(v)),lg=evs.find(v=>v.period===p&&isLegacy(v));
@@ -8605,7 +8608,7 @@ function renderPerson(){
       <div class="card"><span>所属</span><b style="font-size:15px">${esc(e.department||'—')}</b><small>${esc(e.position||'')}</small></div>
       <div class="card"><span>入社日</span><b style="font-size:15px">${e.hireDate?esc(fmtDate(e.hireDate)):'未登録'}</b>${retired&&e.resignDate?`<small>退職日 ${esc(fmtDate(e.resignDate))}</small>`:''}</div>
       <div class="card"><span>${retired?'在籍期間':'入社年数'}</span><b style="font-size:17px">${tenure(e.hireDate,retired?e.resignDate:null)}</b></div>
-      <div class="card"><span>評価者</span><b style="font-size:15px">${esc(lead)}</b></div>
+      <div class="card"><span>評価管理</span><b style="font-size:15px">${esc(lead)}</b></div>
     </div>
     ${typeof openEmp==='function'&&menuOn('employees')&&canSeeEmp(id)?'<div class="addrow"><button type="button" class="btn" id="pemp">従業員一覧のページを開く</button></div>':''}
   </section>
@@ -9125,18 +9128,20 @@ function renderSettings(){
   const emps=data.employees.filter(e=>e.status==='在籍').sort((a,b)=>(b.evalTarget?1:0)-(a.evalTarget?1:0)||String(a.empNo||'zzz').localeCompare(String(b.empNo||'zzz')));
   const leads=emps.filter(e=>e.evalTarget);
   app.innerHTML=`<section class="hpanel"><h2>対象者の設定</h2>
-    <p class="note">人事評価をする人にチェックを入れ、等級と評価者を選びます。チェックのない人（他部署・ご家族など）は、評価の一覧に出ません。変更はすぐに保存されます。</p>
-    <div class="tw" style="margin-top:10px"><table><thead><tr><th>対象</th><th>名前</th><th>部署・役職</th><th>等級</th><th>評価者</th></tr></thead><tbody>
+    <p class="note">人事評価をする人にチェックを入れ、等級と評価管理（メイン・サブ）を選びます。サブも、担当の人の評価を見られます。チェックのない人（他部署・ご家族など）は、評価の一覧に出ません。変更はすぐに保存されます。</p>
+    <div class="tw" style="margin-top:10px"><table><thead><tr><th>対象</th><th>名前</th><th>部署・役職</th><th>等級</th><th>評価管理（メイン）</th><th>サブ</th></tr></thead><tbody>
     ${emps.map(e=>`<tr><td><input type="checkbox" data-t="${e.id}" aria-label="${esc(empName(e.id))}を評価の対象にする" ${e.evalTarget?'checked':''}></td>
       <td class="name">${esc(empName(e.id))}</td><td>${esc([e.department,e.position].filter(Boolean).join('／')||'—')}</td>
       <td><select class="sc" data-g="${e.id}" aria-label="等級" ${e.evalTarget?'':'disabled'}>${GRADE_OPTS.map(g=>`<option value="${g}" ${(e.grade||'')===g?'selected':''}>${g||'未設定'}</option>`).join('')}</select></td>
-      <td><select class="sc" data-l="${e.id}" aria-label="評価者" ${e.evalTarget?'':'disabled'}><option value="">未設定</option><option value="代表" ${e.evalLead==='代表'?'selected':''}>代表</option>${leads.filter(x=>x.id!==e.id).map(x=>`<option value="${x.id}" ${e.evalLead===x.id?'selected':''}>${esc(empName(x.id))}</option>`).join('')}</select></td></tr>`).join('')}
+      <td><select class="sc" data-l="${e.id}" aria-label="評価者" ${e.evalTarget?'':'disabled'}><option value="">未設定</option><option value="代表" ${e.evalLead==='代表'?'selected':''}>代表</option>${leads.filter(x=>x.id!==e.id).map(x=>`<option value="${x.id}" ${e.evalLead===x.id?'selected':''}>${esc(empName(x.id))}</option>`).join('')}</select></td>
+      <td><select class="sc" data-l2="${e.id}" aria-label="評価管理のサブ" ${e.evalTarget?'':'disabled'}><option value="">なし</option>${leads.filter(x=>x.id!==e.id).map(x=>`<option value="${x.id}" ${e.evalLead2===x.id?'selected':''}>${esc(empName(x.id))}</option>`).join('')}</select></td></tr>`).join('')}
     </tbody></table></div>
     <p class="note">等級「現地」＝現地スタッフ（成果は動いた数・確率・決まった数、同僚の評価あり）。「アルバイト」＝行動だけで評価。現地スタッフが一覧にいないときは、先に「従業員一覧」で登録してください。</p></section>`;
   const upd=async(id,patch,dbp)=>{const e=empById(id);if(!e)return;Object.assign(e,patch);try{await q(sb.from('employees').update(dbp).eq('id',id))}catch(x){}flush();build();shell();render()};
   app.querySelectorAll('[data-t]').forEach(c=>c.addEventListener('change',()=>upd(c.dataset.t,{evalTarget:c.checked},{eval_target:c.checked})));
   app.querySelectorAll('[data-g]').forEach(c=>c.addEventListener('change',()=>upd(c.dataset.g,{grade:c.value},{grade:c.value})));
   app.querySelectorAll('[data-l]').forEach(c=>c.addEventListener('change',()=>upd(c.dataset.l,{evalLead:c.value},{eval_lead:c.value})));
+  app.querySelectorAll('[data-l2]').forEach(c=>c.addEventListener('change',()=>upd(c.dataset.l2,{evalLead2:c.value},{eval_lead2:c.value})));
 }
 
 /* ---------- テスト用（見本の社員でためす。データベースには何も保存しない） ----------
