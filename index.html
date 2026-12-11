@@ -379,6 +379,18 @@ button.btn.ghost{background:#fff;color:var(--sub);border:1px solid var(--border)
 .hy .pubbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 0;padding:10px 14px;border:1px solid var(--edge);border-radius:10px;background:var(--panel)}
 .hy .pubbar.on{background:var(--ok-soft,#e8f6ee);border-color:var(--ok)}
 .hy .savebar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 0}
+/* 本人の評価シート：一時保存・提出のバー（画面の下に貼りつく） */
+.hy .selfbar{position:sticky;bottom:0;z-index:5;margin:16px -4px 0;padding:12px 14px;background:var(--panel);border:2px solid var(--accent);border-radius:12px;box-shadow:0 -4px 16px rgba(0,0,0,.08);display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.hy .selfbar .st{flex:1 1 240px;font-size:13.5px;line-height:1.5}
+.hy .selfbar .st b{display:block;font-size:14.5px}
+.hy .selfbar .acts{display:flex;flex-wrap:wrap;gap:10px}
+.hy .selfbar .bx{display:flex;flex-direction:column;align-items:center;gap:3px}
+.hy .selfbar .bx small{font-size:11.5px;color:var(--sub)}
+.hy .btn.bsave{font-size:15px;padding:10px 18px;border:2px solid var(--accent);color:var(--accent);background:var(--panel);font-weight:700;border-radius:10px}
+.hy .btn.bsave.dirty{background:var(--accent-soft)}
+.hy .btn.bsubmit{font-size:15px;padding:10px 18px;border:2px solid var(--ok);background:var(--ok);color:#fff;font-weight:700;border-radius:10px}
+.hy .btn.bsubmit:disabled{background:var(--line);border-color:var(--line);color:var(--sub);cursor:not-allowed}
+@media(max-width:600px){.hy .selfbar .acts,.hy .selfbar .bx{width:100%}.hy .selfbar .bx .btn{width:100%}}
 .hy .kpinote{margin:4px 0 10px;padding:10px 12px;border-radius:8px;background:var(--soft);font-size:13.5px;line-height:1.7}
 .hy .kpic{border:1px solid var(--edge);border-radius:10px;margin:10px 0;background:var(--panel)}
 .hy .kpih{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;background:var(--soft);border-bottom:1px solid var(--edge);border-radius:10px 10px 0 0}
@@ -1913,7 +1925,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261209.143';
+const APP_VER = 'ver.20261211.144';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
 const APP_NOTIFY = 'ver.20261205.132';
@@ -6103,7 +6115,7 @@ function newEvalObj(empId, period){
     kpis:[], comps:COMP_ITEMS.map(c=>({key:c.name, self:'', team:'', mgr:'', episode:''})),
     atts:ATT_ITEMS.map(c=>({key:c.name, self:'', team:'', mgr:'', episode:''})),
     sdReason:'', midReview:'', finalMeeting:'', empComment:'',
-    goals:[], selfScore:'', mgrScore:'', finalGrade:'', comment:''};
+    goals:[], selfScore:'', mgrScore:'', finalGrade:'', comment:'', sheet:{v:2}};
 }
 /* 従業員の詳細から、評価管理のその人のページ（過去の評価シートも）を開く */
 function openEvalPerson(id){ window._hyOpen=id; go('evals'); }
@@ -7885,7 +7897,8 @@ const STAFF=()=>Object.values(S.m).filter(x=>x.kind==='staff'&&['1','2','3'].inc
 function memberFrom(e,ev){
   const g=GCODE(e.grade),kind=g==='L'?'local':g==='P'?'part':'staff';
   const m=mk(empName(e.id),g,e.department||'',e.position||'',e.evalLead||'',kind==='staff'?[60,30,10]:[0,0,0],kind);
-  const sh=ev&&ev.sheet&&ev.sheet.v===2?ev.sheet:null;
+  /* v が無いシート（一括作成の空のシート）も今の形として読む＝ 本人の一時保存が消えて見えないように */
+  const sh=ev&&ev.sheet&&typeof ev.sheet==='object'&&ev.sheet.v!=='legacy'?ev.sheet:null;
   if(sh){SHEET_KEYS.forEach(k=>{if(sh[k]!==undefined&&sh[k]!==null)m[k]=JSON.parse(JSON.stringify(sh[k]))});
     /* 等級を変えたあとも、項目の数を今の等級に合わせる */
     const keep=o=>{const r={};items(g).forEach(k=>r[k]=o&&o[k]!=null?o[k]:null);return r};
@@ -7931,7 +7944,7 @@ const FLOW=[
  {t:'期初：個人目標',d:'7/1〜7/15',sub:'個人目標',due:{m:0,d:15},admin:'所属部の部長が、仕事の割合（担当・営業・管理）と目標の案を作り、本人と話して決める。インセンティブの目標の選び方（アップ・現状維持・下げる）もここで決める。',self:'評価者と話して、今期の仕事の割合と目標を決めます。',go:{admin:['seika','成果タブ（仕事の割合）を開く'],self:['seika','成果を見る']}},
  {t:'期中',d:'7月〜11月',due:{m:4,d:30},admin:'成果の数字は業務管理システムの記録から数える。成果タブの「業務管理から取り込む」で入れ、取り込めない数字は管理者が入力する（数え方は概要の「成果の数え方」）。',self:'成果の数字は、業務管理システムの記録から数えます。記録の担当の欄を正しく入れてください。',go:{admin:['seika','成果タブを開く'],self:['seika','成果を見る']}},
  {t:'自己評価の入力',d:'11/15〜',due:{m:5,d:10},admin:'本人が、行動の各項目を1〜5点で入力する。評価者はこの段階では見るだけ。',self:'行動の各項目を、1〜5点で選びます。',go:{admin:['selfview','本人の画面で試す'],self:['self','自己評価を入力する']}},
- {t:'本人の提出',d:'12/15まで',sub:'自己評価・昇給希望',due:{m:5,d:15},admin:'本人が提出すると評価者に通知される。評価者は行動の評価を付ける。必要なら本人に差し戻す。',self:'すべての項目を選んだら提出します。提出後は自分では直せません。',go:{admin:['koudou','行動タブ（管理者の評価）を開く'],self:['self','提出する']}},
+ {t:'本人の提出',d:'12/15まで',sub:'自己評価・昇給希望',due:{m:5,d:15},admin:'本人が提出すると評価者に通知される。評価者は行動の評価を付ける。必要なら本人に差し戻す。',self:'すべての項目を選んだら提出します。提出後は自分では直せません。',go:{admin:['koudou','行動タブ（管理者の評価）を開く'],self:['self','自己評価の画面へ（提出は画面の下のボタン）']}},
  {t:'代表の査定・確定',d:'12月末まで',due:{m:5,d:31},admin:'総合点とランク、本人の昇給希望を材料に、代表が昇給などを判断し、フィードバックを書く。',self:'代表が査定します。この段階では、本人がすることはありません。',go:{admin:['raise','昇給希望・代表フィードバックのタブを開く'],self:['sougou','結果を見る']}},
  {t:'フィードバック',d:'1/15ごろ',due:{m:6,d:15},admin:'評価者がフィードバックを書き、「本人に公開する」にチェックすると、本人の画面に結果が出る。',self:'総合点・ランク・評価者からのフィードバックが見られます。',go:{admin:['sougou','管理者フィードバックのタブを開く'],self:['sougou','結果とフィードバックを見る']}},
  {t:'昇給の反映',d:'1月から',due:{m:6,d:31},admin:'代表が決めた昇給を、1月の給与から反映する（経営管理室）。',self:'昇給がある場合、1月の給与から反映されます。',go:{admin:null,self:null}}
@@ -9110,20 +9123,37 @@ function renderSelf(mid){
     <p class="note">本人の画面では、自分の評価だけが見られます。${evAdm()?'管理者は、本人から聞いた自己評価とエピソードを、ここで代わりに入力できます。':''}</p>
     ${sheetHead(m)}
     <div class="tabs" role="tablist">${tabs.map(([k,l],n)=>`<button class="tab" role="tab" type="button" data-stab="${k}" aria-selected="${S.stab===k}">${'①②③④⑤⑥'[n]} ${l}</button>`).join('')}</div>
-    ${lockd?'':`<div class="savebar"><button class="btn" type="button" id="selfsave">一時保存</button><span class="muted" id="selfsave-st">${S.sdirty?'<span style="color:var(--bad)">保存していない変更があります</span>':'途中まで書いたら「一時保存」を押してください。提出するまでは何度でも直せます。'}</span></div>`}
+    ${lockd?'':`<p class="note" style="margin:8px 0 0">書いた内容は、画面の下の <b>「💾 一時保存」</b> を押すと保存されます（何度でも直せます）。全部書けたら <b>「📨 自己評価を提出する」</b>（最後に1回だけ）。</p>`}
     <div id="sbody"></div>
+    ${lockd?'':`<div class="selfbar" role="region" aria-label="保存と提出">
+      <div class="st" id="selfsave-st">${selfSt()}</div>
+      <div class="acts">
+        <div class="bx"><button class="btn bsave${S.sdirty?' dirty':''}" type="button" id="selfsave">💾 一時保存</button><small>途中まで保存（あとで直せる）</small></div>
+        <div class="bx"><button class="btn bsubmit" type="button" id="submit" ${filled<its.length?'disabled':''}>📨 自己評価を提出する</button><small>${filled<its.length?'行動（自己評価）があと '+(its.length-filled)+' 項目':'最後に1回だけ（提出後は直せません）'}</small></div>
+      </div></div>`}
   </section>`;
   /* 本人の変更は、一時保存を押すまでこの画面の中だけ */
-  const markDirty=()=>{if(!remote||lockd)return;S.sdirty=true;const t=document.getElementById('selfsave-st');if(t)t.innerHTML='<span style="color:var(--bad)">保存していない変更があります</span>'};
+  function selfSt(){const at=(S.savedAt||{})[mid];
+    if(!remote)return '<b>管理者の入力は自動で保存されます</b>「💾 一時保存」を押すと、すぐに保存します。';
+    return S.sdirty?'<b style="color:var(--bad)">⚠ 保存していない変更があります</b>「💾 一時保存」を押してください。'
+      :at?'<b style="color:var(--ok)">✅ 一時保存しました（'+at+'）</b>続きはいつでも書けます。'
+      :'<b>📝 書いた内容は、まだ保存されていません</b>途中でも「💾 一時保存」を押せば、次に開いたとき続きから書けます。'}
+  const markDirty=()=>{if(!remote||lockd)return;S.sdirty=true;const t=document.getElementById('selfsave-st');if(t)t.innerHTML=selfSt();const bs=document.getElementById('selfsave');if(bs)bs.classList.add('dirty')};
+  if(!window._hySelfUnload){window._hySelfUnload=1;window.addEventListener('beforeunload',e=>{if(S.sdirty){e.preventDefault();e.returnValue=''}})}
   const patchOf=()=>({self:m.self,ep:m.ep,review:m.review||'',goal:m.goal||'',raiseAmt:m.raiseAmt||'',raiseWhy:m.raiseWhy||'',kpi:m.kpi||[]});
   const putSelf=async submit=>{
     if(TEST){S.sdirty=false;if(submit)m.submitted=true;toast('テスト用：保存しません');render();return true}
     try{const r=await q(sb.rpc('save_self_sheet',{p_emp:mid,p_period:S.period,p_patch:patchOf(),p_submit:!!submit}));
       let ev=data.evaluations.find(v=>v.empId===mid&&v.period===S.period&&!isLegacy(v));
       if(ev)ev.sheet=r;else data.evaluations.push({id:null,empId:mid,period:S.period,sheet:r,status:''});
-      S.sdirty=false;if(submit)m.submitted=true;toast(submit?'提出しました':'一時保存しました');render();return true}
+      S.sdirty=false;S.savedAt=S.savedAt||{};S.savedAt[mid]=new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
+      if(submit)m.submitted=true;toast(submit?'提出しました':'一時保存しました');render();return true}
     catch(e){toast('保存できませんでした：'+(e.message||e),true);return false}};
-  const ssv=document.getElementById('selfsave');if(ssv)ssv.addEventListener('click',()=>{if(remote)putSelf(false);else{flush();S.sdirty=false;toast('一時保存しました');render()}});
+  const ssv=document.getElementById('selfsave');if(ssv)ssv.addEventListener('click',()=>{document.activeElement&&document.activeElement.blur&&document.activeElement.blur();
+    if(remote)putSelf(false);else{flush();S.sdirty=false;S.savedAt=S.savedAt||{};S.savedAt[mid]=new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});toast('一時保存しました');render()}});
+  const sbm=document.getElementById('submit');if(sbm)sbm.addEventListener('click',()=>{document.activeElement&&document.activeElement.blur&&document.activeElement.blur();
+    if(!confirm('自己評価を提出します。提出したあとは自分では直せません。よろしいですか？'))return;
+    if(remote)putSelf(true);else{m.submitted=true;S.sdirty=false;save();render()}});
   app.querySelectorAll('[data-stab]').forEach(t=>t.addEventListener('click',()=>{S.stab=t.dataset.stab;save();render()}));
   bindFlow('self');
   const b=document.getElementById('sbody');
@@ -9164,12 +9194,9 @@ function renderSelf(mid){
   </tbody></table></div>
   <div class="addrow">${m.submitted?'<span class="pill p-acc">提出済み</span><span class="muted">修正したいときは、評価者に差し戻しをお願いしてください。</span>'
     :lockd?'<span class="muted">自己評価は本人が入力します。</span>'
-    :`<button class="btn" type="button" id="selfsave2">一時保存</button><button class="btn primary" type="button" id="submit" ${filled<its.length?'disabled':''}>自己評価を提出する</button><span class="muted">${filled<its.length?'すべての項目を選ぶと提出できます（あと'+(its.length-filled)+'項目）':'提出すると、管理者の評価に進みます。提出したあとは直せません'}</span>`}</div>`;
+    :`<span class="muted">${filled<its.length?'すべての項目を選ぶと提出できます（あと'+(its.length-filled)+'項目）。途中でも画面の下の「💾 一時保存」で保存できます':'全部入力できました。画面の下の「📨 自己評価を提出する」で提出できます（提出したあとは直せません）'}</span>`}</div>`;
   its.forEach((it,j)=>{const e=document.getElementById('ss-'+j);if(e)e.addEventListener('change',()=>{m.self[it]=selv(e.value);save();render()});
     const ep=document.getElementById('ep-'+j);if(ep)ep.addEventListener('change',()=>{m.ep[it]=ep.value;save()})});
-  const s2=document.getElementById('selfsave2');if(s2)s2.addEventListener('click',()=>ssv&&ssv.click());
-  const sbm=document.getElementById('submit');if(sbm)sbm.addEventListener('click',()=>{if(!confirm('自己評価を提出します。提出したあとは自分では直せません。よろしいですか？'))return;
-    if(remote)putSelf(true);else{m.submitted=true;S.sdirty=false;save();render()}});
 }
 
 
