@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261211.145' -->
+<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261211.146' -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -1925,10 +1925,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261211.145';
+const APP_VER = 'ver.20261211.146';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
-const APP_NOTIFY = 'ver.20261211.145';
+const APP_NOTIFY = 'ver.20261211.146';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -7934,8 +7934,11 @@ async function persist(mm,period){
     try{
       if(!ev){ev=newEvalObj(id,period);ev.sheet=sheet;ev.status=st;data.evaluations.push(ev);await q(sb.from('evaluations').insert(evalToDb(ev)))}
       else{ev.sheet=sheet;ev.status=st;await q(sb.from('evaluations').update({sheet:sheet,status:st}).eq('id',ev.id))}
-      const el=document.getElementById('hy-saved');if(el)el.textContent='保存しました '+new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
-    }catch(e){snap[id]=prev;const el=document.getElementById('hy-saved');if(el)el.textContent='保存できませんでした'}
+      const tm=new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
+      const el=document.getElementById('hy-saved');if(el)el.textContent='保存しました '+tm;
+      const pd=document.getElementById('pd-saved');if(pd)pd.innerHTML='<b style="color:var(--ok)">✅ 保存しました（'+tm+'）</b>入力した内容は自動で保存されます。';
+    }catch(e){snap[id]=prev;const el=document.getElementById('hy-saved');if(el)el.textContent='保存できませんでした';
+      const pd=document.getElementById('pd-saved');if(pd)pd.innerHTML='<b style="color:var(--bad)">⚠ 保存できませんでした</b>通信を確かめて、もう一度「💾 保存する」を押してください。'}
   }
 }
 
@@ -8728,8 +8731,18 @@ function renderDetail(){
     ${ed?'<span class="pill p-acc">編集できます</span>':'<span class="pill p-soft">閲覧のみ</span>'}</div>
     ${sheetHead(m)}
     <div class="tabs" role="tablist">${tabs.map(([k,l],n)=>`<button class="tab" role="tab" type="button" data-tab="${k}" aria-selected="${S.tab===k}">${'①②③④⑤⑥'[n]} ${l}</button>`).join('')}</div>
-    <div id="tabbody"></div>`;
+    <div id="tabbody"></div>
+    ${ed?`<div class="selfbar" role="region" aria-label="保存">
+      <div class="st" id="pd-saved"><b>💾 入力した内容は自動で保存されます</b>念のため保存したいときは「💾 保存する」を押してください。</div>
+      <div class="acts">
+        <div class="bx"><button class="btn bsave" type="button" id="pd-save">💾 保存する</button><small>今すぐ保存</small></div>
+        ${m.id===myEmpId()&&!m.submitted?`<div class="bx"><button class="btn bsubmit" type="button" id="pd-self">📨 自分の自己評価を提出する画面へ</button><small>「わたしの評価」の画面で提出します</small></div>`:''}
+      </div></div>`:''}`;
   el.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{S.tab=b.dataset.tab;save();renderDetail()}));
+  const pds=el.querySelector('#pd-save');if(pds)pds.addEventListener('click',()=>{document.activeElement&&document.activeElement.blur&&document.activeElement.blur();
+    setTimeout(()=>{clearTimeout(saveT);saveT=null;persist(S.m,S.period);const pd=document.getElementById('pd-saved');
+      if(pd&&snap[m.id]===JSON.stringify(sheetOf(m)))pd.innerHTML='<b style="color:var(--ok)">✅ 保存しました（'+new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})+'）</b>入力した内容は自動で保存されます。';toast('保存しました')},50)});
+  const pdm=el.querySelector('#pd-self');if(pdm)pdm.addEventListener('click',()=>{flush();S.viewer='self-'+m.id;S.stab='self';save();render();window.scrollTo(0,0)});
   const body=el.querySelector('#tabbody');
   ({seika:tabSeikaTop,koudou:tabKoudou,sougou:tabSougou,raise:tabRaise})[S.tab](m,body,ed);
 }
