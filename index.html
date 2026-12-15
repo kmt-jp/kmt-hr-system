@@ -299,6 +299,26 @@ button.btn.ghost{background:#fff;color:var(--sub);border:1px solid var(--border)
 .fieldset{border:1px solid var(--border);border-radius:10px;padding:12px;margin-top:14px}
 .fieldset legend{font-size:12px;font-weight:700;color:var(--accent);padding:0 6px}
 .modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+.dsh h2 .en{font-size:12px}
+.dsh-mt{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.dsh-m{background:var(--accent-soft);border:1.5px solid transparent;border-radius:10px;padding:8px 12px;text-align:left;cursor:pointer;font:inherit;color:inherit}
+.dsh-m:hover{border-color:var(--accent)}
+.dsh-m.on{border-color:var(--accent);background:var(--panel)}
+.dsh-m span{display:block;font-size:12px;color:var(--sub)}
+.dsh-m b{font-size:22px;color:var(--accent)}
+.dsh-m small{display:block;font-size:11px;color:var(--accent)}
+.dsh-lst{margin-top:6px}
+.dsh-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:8px;padding-top:8px;border-top:1px solid var(--border)}
+.dsh-cols h4{margin:0 0 4px;font-size:13px}
+.dsh-r{display:flex;align-items:center;gap:8px;font-size:13px;padding:7px 0;border-top:1px solid var(--border)}
+.dsh-r .g{flex:1;min-width:0}
+.dsh-p{font-size:11.5px;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.dsh-p.red{background:#fde2e2;color:#b91c1c}.dsh-p.yel{background:#fcefd9;color:#92400e}.dsh-p.grn{background:#e2f3e7;color:#15803d}.dsh-p.gry{background:var(--accent-soft);color:var(--sub)}
+.dsh-o{font-size:12px;padding:3px 10px;border:1px solid var(--border);border-radius:8px;background:var(--panel);cursor:pointer;color:var(--accent)}
+.dsh-ck{width:18px;height:18px;border:1.5px solid var(--sub);border-radius:4px;display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:12px}
+.dsh-ck.on{border-color:#15803d;color:#15803d}
+.dsh-bar{width:110px;height:7px;background:var(--accent-soft);border-radius:4px;overflow:hidden}.dsh-bar i{display:block;height:100%;background:var(--accent)}
+.dsh-done{color:#15803d;font-weight:700;margin:0 0 6px}
 .alert-item{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:8px;margin-bottom:6px;font-size:13px}
 .alert-item.red{background:var(--danger-soft)}
 .alert-item.yellow{background:var(--warn-soft)}
@@ -904,8 +924,8 @@ roleMaster:[], selfingReports:[], selfingRoles:[], roleSkillTargets:[], mandalaC
 jdItems:[], jdChecks:[], jdAssignments:[], jdMetrics:[],
 wfQuestions:[], wfResponses:[], wfTopics:[], wfTasks:[], wfIdeas:[], addrHistory:[]};
 let session = null;
-/* 最初に出す画面。評価の時期のあいだは、しばらく評価管理（ホーム）にする。戻すときは 'dashboard' に */
-const START_VIEW = 'evals';
+/* 最初に出す画面：ダッシュボード（全体管理は今のダッシュボード、ほかの人は評価のやることリスト） */
+const START_VIEW = 'dashboard';
 let view = START_VIEW;
 let empFilter = {q:'', status:'在籍', type:'', dept:'', fam:false, past:false};   /* fam＝家族も出す、past＝退職者（過去）も出す */
 let currentEmpId = null;
@@ -963,7 +983,7 @@ const ALWAYS_MENUS = ['talent'];
 const EV_ALL_KEY='evals:all';
 const MENU_EXTRA = [['dashboard','ダッシュボード・アラート'],['ann','アナウンス'],['company','企業情報']];
 function userMenus(){ const u=myUser(); return (u && Array.isArray(u.menus)) ? u.menus : []; }
-function menuOn(key){ return myRank()>=3 || ALWAYS_MENUS.includes(key) || userMenus().includes(key) || (key==='evals' && myRank()>=1); }
+function menuOn(key){ return myRank()>=3 || ALWAYS_MENUS.includes(key) || userMenus().includes(key) || ((key==='evals'||key==='dashboard') && myRank()>=1); }
 /* 評価管理は全員（社員以上）が開ける。ただし「評価管理」のメニューをもらっていない人（全体管理以外）は、本人の分だけ＝ 自分の評価シートと組織図のみ。判定はここの1か所 */
 function evSelfOnly(){ return myRank()<3 && !userMenus().includes('evals'); }
 /* 「説明だけ」：allowed_users.menus に 'intro:キー' があると、そのページは最初の説明だけ見られる（押せない・中身は出さない）。
@@ -1926,7 +1946,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261215.152';
+const APP_VER = 'ver.20261215.153';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
 const APP_NOTIFY = 'ver.20261215.150';
@@ -2007,7 +2027,7 @@ function renderNav(){
     </button>
     <nav class="tb-nav" aria-label="よく使うもの">
       ${navAllowed('dashboard')? tbBtn('home', ic('home'), 'ダッシュボード', '', "go('dashboard')", view==='dashboard'):''}
-      ${myRank()>=1 && navAllowed('dashboard')? `<div class="tb-wrap">${tbBtn('alert', ic('alert'), alertTitle, cnt(red+yel, red?'':'ok'), "tbToggle('alert')")}
+      ${myRank()>=3 && navAllowed('dashboard')? `<div class="tb-wrap">${tbBtn('alert', ic('alert'), alertTitle, cnt(red+yel, red?'':'ok'), "tbToggle('alert')")}
         ${tbOpen==='alert'? `<div class="tb-pop">
           <div class="sb-alert" onclick="tbOpen=null;go('dashboard')">
             <div class="row"><b>${alertTitle}</b><span class="cnt ${red?'':'z'}">${red+yel}</span></div>
@@ -5530,6 +5550,8 @@ function viewDashboard(){
       <p class="muted" style="margin-top:8px">権限の変更は全体管理者にご依頼ください（ログイン中：${esc(myEmail())}）。</p>
     </div>`;
   }
+  /* 全体管理以外は、評価のやることリスト（在籍者数やアラートは出さない） */
+  if(myRank()<3) return Hyoka.dash();
   const emps = data.employees;
   const active = emps.filter(e=>e.status==='在籍');
   const cnt = t=>active.filter(e=>e.employmentType===t).length;
@@ -5539,7 +5561,7 @@ function viewDashboard(){
   const scoped = scopeEmps(emps);
   const alerts = buildAlerts().filter(a=>myRank()>=2 || (a.emp && scoped.some(e=>e.id===a.emp.id)));
   const lent = data.assets.filter(a=>a.status==='貸与中').length;
-  return `
+  return `${Hyoka.dash()}
   <div class="grid cols4">
     <div class="stat"><div class="num">${active.length}</div><div class="lbl">在籍者数</div></div>
     <div class="stat"><div class="num">${cnt('正社員')+cnt('契約社員')}</div><div class="lbl">正社員・契約社員</div></div>
@@ -9422,10 +9444,66 @@ function mount(el){
   if(!S.period){const ps=[...new Set(data.evaluations.filter(v=>!isLegacy(v)).map(v=>v.period).filter(Boolean))].sort();S.period=ps[ps.length-1]||'2026下期'}
   S.phase=phaseNow();build();shell();render();
   if(window._hyOpen){const id=window._hyOpen;window._hyOpen=null;if(canOpen(id)){openPerson(id);window.scrollTo(0,0)}}
+  if(window._hySelf){const tb=window._hySelf,me=myEmpId();window._hySelf=null;if(me&&S.m[me]){S.page='list';S.viewer='self-'+me;S.stab=tb;shell();render();window.scrollTo(0,0)}}
 }
+/* ---------- ダッシュボード（評価の「やること」と進み具合）。見る人で形を変える ----------
+   全体管理＝進み具合（今のダッシュボードの上）／代表（evals:all の管理者）＝全員のまとめ／管理者＝自分のことと評価する人／社員＝自分のやることだけ */
+let dshOpenK=null;
+function dshMembers(){
+  if(!S.period){const ps=[...new Set(data.evaluations.filter(v=>!isLegacy(v)).map(v=>v.period).filter(Boolean))].sort();S.period=ps[ps.length-1]||'2026下期'}
+  const M={};data.employees.filter(e=>e.status==='在籍'&&e.evalTarget).forEach(e=>{const ev=data.evaluations.find(v=>v.empId===e.id&&v.period===S.period&&!isLegacy(v));M[e.id]=memberFrom(e,ev)});return M}
+const dshBossDone=m=>{const b=bavg(m,m.boss);return b.n>0&&b.miss===0};
+const DSH_K={
+  self:{l:'自己評価 提出',ok:m=>!!m.submitted,ph:3,who:()=>'本人'},
+  boss:{l:'管理者の評価',ok:dshBossDone,ph:4,who:m=>'評価者：'+leadName(m)},
+  men:{l:'代表面談',ok:m=>!!m.mendan,ph:4,who:()=>'代表',date:m=>m.mendan},
+  ceo:{l:'代表フィードバック',ok:m=>!!String(m.ceo||'').trim(),ph:4,who:()=>'代表'},
+  pub:{l:'公開',ok:m=>!!m.published,ph:5,who:m=>'評価者：'+leadName(m)}};
+const dshEsc=x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const dshDue=i=>{const d=dueDate(i);return d};
+const dshDays=d=>{const n=daysTo(d);return n==null?'':n<0?'<span class="dsh-p red">'+mdS(d)+' 遅れ</span>':n===0?'<span class="dsh-p red">'+mdS(d)+' 今日まで</span>':n<=3?'<span class="dsh-p yel">'+mdS(d)+'まで（あと'+n+'日）</span>':'<span class="dsh-p gry">'+mdS(d)+'まで</span>'};
+function dshCards(M,keys){const L=Object.values(M),n=L.length;
+  const c=keys.map(k=>{const K=DSH_K[k],d=L.filter(K.ok).length;return `<button type="button" class="dsh-m ${dshOpenK===k?'on':''}" onclick="dshToggle('${k}')"><span>${K.l}</span><b>${d}</b> <span style="display:inline">/ ${n}</span><small>${dshOpenK===k?'▲ 閉じる':'▼ 一覧を見る'}</small></button>`}).join('');
+  let list='<p class="muted" style="margin:8px 0 0">カードを押すと、まだの人と済みの人の一覧が出ます。</p>';
+  if(keys.includes(dshOpenK)){const K=DSH_K[dshOpenK],due=dshDue(K.ph),yet=L.filter(m=>!K.ok(m)),done=L.filter(K.ok);
+    const row=(m,ok)=>`<div class="dsh-r"><span class="g">${dshEsc(m.name)}<br><span class="muted">${ok?'':dshEsc(K.who(m))}</span></span>${ok?`<span class="dsh-p grn">済み${K.date&&K.date(m)?' '+dshEsc(String(K.date(m)).slice(5).replace('-','/')):''}</span>`:(due?dshDays(due):'')}<button type="button" class="dsh-o" onclick="dshOpen('${m.id}')">開く</button></div>`;
+    list=`<div class="dsh-cols"><div><h4>まだ（${yet.length}名）</h4>${yet.map(m=>row(m,false)).join('')||'<p class="muted">いません</p>'}</div><div><h4>済み（${done.length}名）</h4>${done.map(m=>row(m,true)).join('')||'<p class="muted">まだいません</p>'}</div></div>`}
+  return `<div class="dsh-mt">${c}</div><div class="dsh-lst">${list}</div>`}
+function dshStage(){const ph=phaseNow(),f=FLOW[ph],nx=FLOW[ph+1],d=subDue(ph)||dueDate(ph);
+  return `いまの段階：${dshEsc(f.t)}${d?'（'+mdS(d)+'まで）':''}${nx?'<span class="muted">　次：'+dshEsc(nx.t)+(dueDate(ph+1)?'（'+mdS(dueDate(ph+1))+'まで）':'')+'</span>':''}`}
+function dshMine(M){const me=myEmpId(),m=me&&M[me];if(!m)return '';const due=subDue(3),its=items(m.grade),filled=its.filter(k=>m.self[k]!=null).length;
+  const t=[];t.push({t:'自己評価を入力して提出する',sub:'入力 '+filled+' / '+its.length,ok:!!m.submitted,tab:'self',due});
+  if(isKpi(m))t.push({t:'成果目標と実績を書く',sub:'ウェイトの合計 '+kpiCalc(m).ws+'%',ok:(m.kpi||[]).length>0&&kpiCalc(m).ws===100,tab:'seika',due});
+  t.push({t:'昇給希望を書く（任意）',ok:!!String(m.raiseAmt||'').trim(),tab:'raise',due,opt:true});
+  const rows=t.map(x=>`<div class="dsh-r"><i class="dsh-ck ${x.ok?'on':''}">${x.ok?'✓':''}</i><span class="g">${x.t}${x.sub&&!x.ok?'<br><span class="muted">'+x.sub+'</span>':''}</span>${x.ok?'<span class="dsh-p grn">済み</span>':(m.submitted&&x.tab!=='seika'?'<span class="dsh-p gry">提出済み</span>':(x.due?dshDays(x.due):''))}${x.ok&&x.tab==='self'?'':`<button type="button" class="dsh-o" onclick="dshSelf('${x.tab}')">開く</button>`}</div>`).join('');
+  const left=t.filter(x=>!x.ok&&!x.opt&&!(m.submitted&&x.tab!=='seika')).length;
+  return `<div class="panel dsh"><h2>あなたのやること <span class="en">${dshEsc(S.period)}</span></h2>${left?'':'<p class="dsh-done">いまやることはありません。</p>'}${rows}
+    <p class="muted" style="margin:10px 0 0">このあと：代表の査定（${mdS(dueDate(4))}まで）→ フィードバックの公開（${mdS(dueDate(5))}ごろ）。公開されたら「わたしの評価」の「総合」に出ます。</p></div>`}
+function dshLead(M){const me=myEmpId(),L=Object.values(M).filter(m=>isMyLead(m,me)&&m.id!==me);if(!L.length)return '';
+  const rows=L.map(m=>{const x=nextTask(m);return `<div class="dsh-r"><span class="g">${dshEsc(m.name)}<br><span class="muted">${x.done?'公開済み':dshEsc(x.t)+'・'+dshEsc(x.who)}</span></span>${x.done?'<span class="dsh-p grn">公開済み</span>':(x.due?dshDays(x.due):'')}<button type="button" class="dsh-o" onclick="dshOpen('${m.id}')">開く</button></div>`}).join('');
+  const sub=L.filter(m=>m.submitted).length;
+  return `<div class="panel dsh"><h2>あなたが評価する人 <span class="en">本人の提出 ${sub} / ${L.length}</span></h2>${rows}</div>`}
+function dshRep(M){const L=Object.values(M),mt=L.filter(m=>!m.mendan).length,wait=L.filter(m=>dshBossDone(m)&&!String(m.ceo||'').trim()).length;
+  const dep={};L.forEach(m=>{const d=m.dept||'未設定';dep[d]=dep[d]||[0,0];dep[d][1]++;if(m.submitted)dep[d][0]++});
+  const late=L.map(m=>({m,x:nextTask(m)})).filter(o=>!o.x.done&&o.x.late);
+  return `<div class="panel dsh"><h2>評価のまとめ <span class="en">${dshEsc(S.period)}</span></h2><p style="margin:0 0 10px">${dshStage()}</p>${dshCards(M,['self','boss','men','ceo','pub'])}</div>
+  <div class="panel dsh"><h2>代表がやること</h2>
+    <div class="dsh-r"><span class="dsh-p ${mt?'yel':'grn'}">${mt}名</span><span class="g">代表面談がまだの人</span><button type="button" class="dsh-o" onclick="dshToggle('men',1)">一覧を開く</button></div>
+    <div class="dsh-r"><span class="dsh-p gry">${wait}名</span><span class="g">査定・フィードバック待ち（管理者の評価が済んだ人）</span><button type="button" class="dsh-o" onclick="dshToggle('ceo',1)">一覧を開く</button></div></div>
+  <div class="panel dsh"><h2>部ごとの提出状況</h2>${Object.entries(dep).sort((a,b)=>b[1][1]-a[1][1]).map(([d,[a,n]])=>`<div class="dsh-r"><span class="g">${dshEsc(d)}</span><span class="dsh-bar"><i style="width:${n?Math.round(a/n*100):0}%"></i></span><span class="muted">${a}/${n}</span></div>`).join('')}</div>
+  <div class="panel dsh"><h2>遅れている人 <span class="en">期限を過ぎて、まだの人 ${late.length}名</span></h2>${late.map(o=>`<div class="dsh-r"><span class="g">${dshEsc(o.m.name)}<br><span class="muted">${dshEsc(o.x.t)}・${dshEsc(o.x.who)}</span></span>${dshDays(o.x.due)}<button type="button" class="dsh-o" onclick="dshOpen('${o.m.id}')">開く</button></div>`).join('')||'<p class="muted">遅れている人はいません。</p>'}</div>`}
+function dash(){applyRules();const M=dshMembers();
+  if(myRank()>=3){const L=Object.values(M),yet=L.filter(m=>!m.submitted).length,d=subDue(3),late=d&&today0()>d;
+    return `<div class="panel dsh"><h2>評価の進み具合 <span class="en">${dshEsc(S.period)}</span></h2><p style="margin:0 0 10px">${dshStage()}</p>${dshCards(M,['self','boss','men','pub'])}
+      ${yet?`<div class="dsh-r" style="margin-top:8px"><span class="dsh-p ${late?'red':'yel'}">${late?'遅れ':'まだ'}</span><span class="g">自己評価がまだの人 ${yet}名</span><button type="button" class="dsh-o" onclick="dshToggle('self',1)">一覧を開く</button></div>`:''}</div>`}
+  if(evAll())return dshRep(M);
+  return dshMine(M)+(myRank()>=2?dshLead(M):'')||'<div class="panel"><h2>あなたのやること</h2><p class="muted">いま評価の対象になっていません。やることはありません。</p></div>'}
+window.dshToggle=(k,force)=>{dshOpenK=force?k:(dshOpenK===k?null:k);const y=window.scrollY;window.render();window.scrollTo(0,y);if(force){const e=document.querySelector('.dsh-lst');if(e)e.scrollIntoView({block:'nearest'})}};
+window.dshOpen=id=>{window._hyOpen=id;window.go('evals')};
+window.dshSelf=tab=>{window._hySelf=tab;window.go('evals')};
 /* ほかの画面（タレントなど）から、新しい形のシートの点とランクを出す */
 function calc(v){applyRules();if(isLegacy(v))return null;const e=empById(v.empId);if(!e)return null;const m=memberFrom(e,v),t=total(m);return{seika:seika(m),koudou:koudou(m).a,total:t,rank:rank(t,capB(m))}}
-return {mount,calc,endTest,dirty:unsaved,discard,LEAVE_MSG};
+return {mount,calc,endTest,dirty:unsaved,discard,LEAVE_MSG,dash};
 })();
 
 /* ================= 組織図（評価管理の「② 組織図」） =================
