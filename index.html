@@ -1926,7 +1926,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261215.151';
+const APP_VER = 'ver.20261215.152';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
 const APP_NOTIFY = 'ver.20261215.150';
@@ -8752,7 +8752,7 @@ function renderDetail(){
     <div class="tabs" role="tablist">${tabs.map(([k,l],n)=>`<button class="tab" role="tab" type="button" data-tab="${k}" aria-selected="${S.tab===k}">${'①②③④⑤⑥'[n]} ${l}</button>`).join('')}</div>
     <div id="tabbody"></div>
     ${ed?`<div class="selfbar" role="region" aria-label="保存">
-      <div class="st" id="pd-saved"><b>💾 入力した内容は自動で保存されます</b>念のため保存したいときは「💾 保存する」を押してください。</div>
+      <div class="st" id="pd-saved"><b>💾 入力した内容は自動で保存されます</b>空欄があっても保存できます。念のため保存したいときは「💾 保存する」を押してください。</div>
       <div class="acts">
         <div class="bx"><button class="btn bsave" type="button" id="pd-save">💾 保存する</button><small>今すぐ保存</small></div>
         ${m.id===myEmpId()&&!m.submitted?`<div class="bx"><button class="btn bsubmit" type="button" id="pd-self">📨 自分の自己評価を提出する画面へ</button><small>「わたしの評価」の画面で提出します</small></div>`:''}
@@ -8793,7 +8793,7 @@ function tabKpi(m,b,selfEd,bossEd){
   b.innerHTML=`<div class="kpinote">等級4以上は、仕事の中身と責任が人によって違うので、成果は<b>本人が決める成果目標</b>で見ます。3〜5項目を書き、ウェイトの合計を100%にします。数字の項目は目標と比べて点が出ます（150%以上＝5／120%以上＝4／100%以上＝3／70%以上＝2／それ未満＝1）。文の項目は、5点・3点・1点の状態を書いておき、評価者が点を選びます。<br><span class="muted">今期（はじめての期）は、期末に本人が書いて、そのまま評価します（代表の承認はなし）。面談のあと、次の期の目標を直します。</span></div>
     ${c.rows.map(card).join('')||'<p class="muted" style="margin:10px 0">まだ成果目標がありません。</p>'}
     <div class="addrow">${selfEd&&m.kpi.length<5?'<button class="btn" type="button" id="kadd">＋ 項目を足す</button>':''}
-      <span class="${c.ws===100?'':'late'}" style="${c.ws===100?'':'padding:2px 8px'}">ウェイトの合計 ${c.ws}%${c.ws===100?'':'（100%にしてください）'}</span>
+      <span class="${c.ws===100?'':'pill p-soft'}">ウェイトの合計 ${c.ws}%${c.ws===100?'':'（空欄のままでも保存できます。点を付けるまでに100%にします）'}</span>
       <span style="flex:1"></span><span>成果の点 <span class="score">${c.total==null?'—':c.total.toFixed(2)}</span></span></div>`;
   const re=()=>{const y=window.scrollY;render();window.scrollTo(0,y)};
   b.querySelectorAll('.kpic').forEach(cd=>{const it=m.kpi[+cd.dataset.k];
