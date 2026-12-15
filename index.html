@@ -497,6 +497,8 @@ button.btn.ghost{background:#fff;color:var(--sub);border:1px solid var(--border)
 .hy .r-C{background:var(--warn-soft);color:var(--warn)}
 .hy .r-D{background:var(--bad-soft);color:var(--bad)}
 .hy .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 8px}
+.hy .tab .tabh{display:block;font-size:11px;font-weight:700;color:#d92d20;line-height:1.2;margin-top:1px}
+.hy .tab[aria-selected="true"] .tabh{color:#ffd5d0}
 .hy .swt{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin:12px 0 10px}
 .hy .swb{font:inherit;text-align:left;padding:10px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);cursor:pointer;font-weight:700;font-size:14.5px;color:var(--fg)}
 .hy .swb small{display:block;font-weight:400;font-size:12px;color:var(--sub);margin-top:2px}
@@ -1969,7 +1971,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261216.158';
+const APP_VER = 'ver.20261216.159';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
 const APP_NOTIFY = 'ver.20261215.150';
@@ -8366,6 +8368,8 @@ const gpShow=o=>GP.map(([k,l])=>o[k]?`<div class="gp-r"><b>${l}</b><div>${esc(o[
 function gpFields(m,key,ed,ph){const o=gpObj(m[key]);
   return (o.old?`<div class="gp-r"><b>前に書いた内容</b><div>${esc(o.old).replace(/\n/g,'<br>')}</div></div>`:'')+GP.map(([k,l,h],n)=>`<div class="gp-f"><label for="gp-${key}-${k}"><b>${n+1}. ${l}</b><span class="muted">${h}</span></label>
     ${ed?`<textarea class="sm" id="gp-${key}-${k}" data-gk="${key}" data-gp="${k}" rows="3" style="width:100%" placeholder="${esc(ph[n])}">${esc(o[k])}</textarea>`:txtBox(o[k])}</div>`).join('')}
+/* タブの名前の下に小さく出す説明（成果は業務管理から自動、ほかは記入） */
+const TAB_HINT={seika:'自動',goal:'記入',koudou:'記入',self:'記入',raise:'記入'};
 /* ② 目標・振り返り：前期の目標 → 前期の振り返り → 今期の目標 */
 function tabGoal(m,b,ed){
   const {prevP}=prevOf(m),pg=prevGoals(m);
@@ -8825,12 +8829,12 @@ function bindPast(){
 }
 function renderDetail(){
   const m=S.m[S.sel],el=document.getElementById('detail'),ed=canEditAny(m);
-  const tabs=[['seika','成果'],['goal','目標・振り返り'],['koudou','行動'],['sougou','総合・グラフ・管理者フィードバック'],['raise','昇給希望・代表フィードバック']];
+  const tabs=[['seika','成果'],['goal','目標・振り返り'],['koudou','行動評価'],['sougou','総合・グラフ・管理者フィードバック'],['raise','昇給希望・代表フィードバック']];
   if(!tabs.some(t=>t[0]===S.tab))S.tab='seika';
   el.innerHTML=`<div class="head"><div><h2 style="margin:0">${esc(m.name)}　<span class="muted">${gl(m)}／${esc(m.dept)}${m.title?'　'+esc(m.title):''}／評価：${leadName(m)}</span></h2></div>
     ${ed?'<span class="pill p-acc">編集できます</span>':'<span class="pill p-soft">閲覧のみ</span>'}</div>
     ${sheetHead(m)}
-    <div class="tabs" role="tablist">${tabs.map(([k,l],n)=>`<button class="tab" role="tab" type="button" data-tab="${k}" aria-selected="${S.tab===k}">${'①②③④⑤⑥'[n]} ${l}</button>`).join('')}</div>
+    <div class="tabs" role="tablist">${tabs.map(([k,l],n)=>`<button class="tab" role="tab" type="button" data-tab="${k}" aria-selected="${S.tab===k}">${'①②③④⑤⑥'[n]} ${l}${TAB_HINT[k]?`<small class="tabh">${TAB_HINT[k]}</small>`:''}</button>`).join('')}</div>
     <div id="tabbody"></div>
     ${ed?`<div class="selfbar" role="region" aria-label="保存">
       <div class="st" id="pd-saved"><b>💾 入力した内容は自動で保存されます</b>空欄があっても保存できます。右の「💾 保存する」は、自動の保存を待たずに、その場で保存したいときに押します（押さなくても保存されます）。</div>
@@ -9233,7 +9237,7 @@ function renderSelf(mid){
   const showB=evAdm()||m.bossPub||m.published;   /* 管理者の評価とメモを本人に見せるか */
   /* 前の形（Excel）の評価シートは、今期のタブには入れず、いちばん上の切り替えで分ける（S.stab==='old'） */
   const hasOld=legacyOf(mid).length>0,OLD=hasOld&&S.stab==='old',lp=hasOld?legacyOf(mid)[0].period:'';
-  const tabs=[['seika','成果'],['goal','目標・振り返り'],['self','行動（自己評価）'],['sougou','総合・グラフ・管理者フィードバック'],['raise','昇給希望・代表フィードバック']];
+  const tabs=[['seika','成果'],['goal','目標・振り返り'],['self','行動評価'],['sougou','総合・グラフ・管理者フィードバック'],['raise','昇給希望・代表フィードバック']];
   if(!OLD&&!tabs.some(t=>t[0]===S.stab))S.stab=S.stab==='fb'||S.stab==='graph'?'sougou':'self';
   app.innerHTML=`
   <section class="hpanel">
@@ -9242,7 +9246,7 @@ function renderSelf(mid){
     <p class="note">本人の画面では、自分の評価だけが見られます。${evAdm()?'管理者は、本人から聞いた自己評価とエピソードを、ここで代わりに入力できます。':''}</p>
     ${hasOld?`<div class="swt" role="group" aria-label="今期と前の評価の切り替え"><button type="button" class="swb ${OLD?'':'on'}" data-sw="now" aria-pressed="${!OLD}">✏️ 今期の評価シート（${esc(S.period)}）<small>ここで入力して提出します</small></button><button type="button" class="swb old ${OLD?'on':''}" data-sw="old" aria-pressed="${OLD}">🕘 前の評価（見るだけ）<small>${esc(lp)}まで・前の形のシート</small></button></div>`:''}
     ${OLD?'':sheetHead(m)}
-    ${OLD?'':`<div class="tabs" role="tablist">${tabs.map(([k,l],n)=>`<button class="tab" role="tab" type="button" data-stab="${k}" aria-selected="${S.stab===k}">${'①②③④⑤⑥'[n]} ${l}</button>`).join('')}</div>`}
+    ${OLD?'':`<div class="tabs" role="tablist">${tabs.map(([k,l],n)=>`<button class="tab" role="tab" type="button" data-stab="${k}" aria-selected="${S.stab===k}">${'①②③④⑤⑥'[n]} ${l}${TAB_HINT[k]?`<small class="tabh">${TAB_HINT[k]}</small>`:''}</button>`).join('')}</div>`}
     ${OLD?`<div class="pastwrap"><div class="pastban">👁 これは前の期のシートです。見るだけで、ここでは入力しません。<span style="flex:1"></span><button type="button" class="btn small" data-sw="now">今期のシートにもどる</button></div><div id="sbody"></div></div>`:''}
     ${OLD||lockd?'':`<p class="note" style="margin:8px 0 0">書いた内容は、画面の下の <b>「💾 一時保存」</b> を押すと保存されます（何度でも直せます）。全部書けたら <b>「📨 自己評価を提出する」</b>（最後に1回だけ）。</p>`}
     ${OLD?'':'<div id="sbody"></div>'}
