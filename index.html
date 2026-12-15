@@ -1991,7 +1991,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261216.165';
+const APP_VER = 'ver.20261216.166';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
 const APP_NOTIFY = 'ver.20261215.150';
@@ -9573,7 +9573,7 @@ function navHTML(){
 /* 見る立場：管理者として／自分の評価。全体管理は、ほかの人の本人の画面も選べる */
 function viewHTML(){
   const mg=VIEWERS.find(v=>v.role!=='self'),me=VIEWERS.find(v=>v.id==='self-'+myEmpId()),cur=V();
-  const seg=mg&&me?`<div class="vseg2" role="group" aria-label="見る立場"><button type="button" class="adm" data-vw="${mg.id}" aria-pressed="${cur.role!=='self'}">👥 管理者として評価する<small>みんなのシートを見て、点をつける</small></button><button type="button" class="me" data-vw="${me.id}" aria-pressed="${cur.id===me.id}">👤 自分の評価を書く<small>自分の自己評価・目標を書いて提出</small></button></div>`
+  const seg=mg&&me?`<div class="vseg2" role="group" aria-label="見る立場"><button type="button" class="adm" data-vw="${mg.id}" aria-pressed="${cur.role!=='self'}">👥 管理者として評価する</button><button type="button" class="me" data-vw="${me.id}" aria-pressed="${cur.id===me.id}">👤 自分の評価を書く</button></div>`
     :mg&&cur.role==='self'?`<button class="btn small" type="button" data-vw="${mg.id}">管理者の画面に戻る</button>`:'';
   const others=evAdm()&&VIEWERS.some(v=>v.role==='self'&&(!me||v.id!==me.id))?`<span class="vchk"><label class="muted" for="hy-viewer">本人の画面を確認する</label><select class="sc" id="hy-viewer" style="max-width:170px"></select></span>`:'';
   return seg+others}
