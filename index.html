@@ -1051,6 +1051,22 @@ function scopeEmps(list){
   return list.filter(e=>e.id===id);
 }
 function canSeeEmp(id){ return scopeEmps(data.employees).some(e=>e.id===id); }
+/* チーム評価の担当が見られる、担当の現地スタッフ（基本の情報だけ）。サーバーの my_team_profiles から読む。
+   scopeEmps には入れない（アラート・書類・評価などに広がらないように）。人事情報の一覧と、基本情報のページだけで使う */
+let teamProf = {key:'', list:[], loading:false};
+function teamProfiles(){
+  if(myRank()<1 || (myRank()>=3 && !viewAs) || (myRank()>=2 && userMenus().includes('employees') && !viewAs)) return [];
+  const key = myEmail();
+  if(teamProf.key!==key && !teamProf.loading){ teamProf.loading=true;
+    const me=myEmpId();
+    sb.rpc('my_team_profiles', viewAs&&me?{p_rater:me}:{}).then(r=>{
+      teamProf={key, list:((r&&r.data)||[]).map(x=>Object.assign(dbToEmp(x),{_team:true})), loading:false};
+      if(view==='talent'||view==='employees') render();
+    }).catch(()=>{ teamProf={key, list:[], loading:false}; });
+  }
+  return teamProf.key===key ? teamProf.list.filter(t=>!scopeEmps(data.employees).some(e=>e.id===t.id)) : [];
+}
+function teamProfOf(id){ return teamProfiles().find(e=>e.id===id) || null; }
 function denyMsg(){ return `この操作には管理者権限が必要です（現在の権限：${myRole()}）`; }
 
 let toastTimer = null;
@@ -1991,7 +2007,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261216.167';
+const APP_VER = 'ver.20261216.168';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
 const APP_NOTIFY = 'ver.20261215.150';
@@ -2128,6 +2144,7 @@ function renderNav(){
 }
 function go(v){
   if(!navAllowed(v)){ toast('このタブを表示する権限がありません', true); return; }
+  talentEmpId = null;
   /* 評価管理で保存していない変更があれば、ほかのタブへ移る前に確認する */
   if(v!==view && hasUnsaved()){ if(!confirm(Hyoka.LEAVE_MSG)) return; try{ Hyoka.discard(); }catch(e){} }
   tbOpen=null;
@@ -2185,7 +2202,7 @@ function render(){
   const m = document.getElementById('main');
   if(menuIntro(view)) m.innerHTML = introView(view);
   else if(view==='dashboard') m.innerHTML = viewDashboard();
-  else if(view==='talent') m.innerHTML = viewTalent();
+  else if(view==='talent') m.innerHTML = talentEmpId? viewEmpDetail(talentEmpId) : viewTalent();
   else if(view==='skills') m.innerHTML = viewSkills();
   else if(view==='company') m.innerHTML = viewCompany();
   else if(view==='licenses') m.innerHTML = viewLicenses();
@@ -3005,7 +3022,7 @@ function latestGrade(empId){
 function viewTalent(){
   if(myRank()<1) return `<div class="panel"><h2>閲覧権限がありません</h2></div>`;
   const f = talentFilter;
-  let list = scopeEmps(data.employees);
+  let list = scopeEmps(data.employees).concat(teamProfiles());
   if(!f.incFamily) list = list.filter(e=>!isFamilyRec(e));
   if(f.status) list = list.filter(e=>e.status===f.status);
   if(f.dept) list = list.filter(e=>e.department===f.dept);
@@ -3017,7 +3034,7 @@ function viewTalent(){
   const cardW = f.size==='s'?110 : f.size==='l'?250 : 155;
   const cards = list.map(e=>{
     const zd = daysUntil(e.zairyuExpiry);
-    const grade = latestGrade(e.id);
+    const grade = e._team ? null : latestGrade(e.id);
     let body = `${avatarOf(e, f.size==='l'?'lg':'')}
       <div class="tname">${esc(e.nameKanji||e.nameRoma)}</div>`;
     if(f.size!=='s') body += `<div class="troma">${esc(e.nameRoma||'')}</div>`;
@@ -3025,6 +3042,7 @@ function viewTalent(){
       <div class="tmeta">${esc(e.department||'部署未設定')}${e.position?` / ${esc(e.position)}`:''}</div>
       <div class="tag-row">
         ${e.isForeign?`<span class="badge b-yellow">${esc(e.nationality)}</span>`:''}
+        ${e._team?'<span class="badge b-purple">チーム評価の担当</span>':''}
         ${grade?`<span class="badge ${grade==='S'||grade==='A'?'b-green':'b-blue'}">評価 ${grade}</span>`:''}
       </div>`;
     if(f.size==='l') body += `
@@ -3034,7 +3052,7 @@ function viewTalent(){
         ${grade?`<span class="badge ${grade==='S'||grade==='A'?'b-green':'b-blue'}">評価 ${grade}</span>`:''}
         ${zd!==null&&zd<=180?`<span class="badge ${zd<=60?'b-red':'b-yellow'}">在留あと${zd}日</span>`:''}
       </div>
-      ${empHasSkills(e.id)?`<div class="radar-wrap">${empRadar(e.id, 150, 8)}</div>`
+      ${e._team?'<div class="muted" style="margin-top:8px">チーム評価の担当</div>':empHasSkills(e.id)?`<div class="radar-wrap">${empRadar(e.id, 150, 8)}</div>`
         :`<div class="muted" style="margin-top:8px">スキル未評価</div>`}`;
     return `<div class="tcard" onclick="openEmp('${e.id}')">${body}</div>`;
   }).join('');
@@ -5712,8 +5730,24 @@ function viewEmployees(){
   </div>`;
 }
 let empBackView = '';   /* 詳細を開く前にいた一覧（過去メニューから来たら過去へ戻す） */
-function openEmp(id, from){ empBackView = from||''; view='employees'; currentEmpId=id; render(); window.scrollTo(0,0); }
-function backFromEmp(){ currentEmpId=null; if(empBackView){ view=empBackView; empBackView=''; } render(); }
+/* チーム評価の担当が見る、担当の現地スタッフの基本の情報（見るだけ） */
+function viewTeamProfile(e){
+  const kv=(l,v)=>`<dt>${l}</dt><dd>${v?esc(v):'—'}</dd>`;
+  return `
+  <div style="margin-bottom:12px"><button class="btn secondary" onclick="backFromEmp()">← 一覧へ</button></div>
+  <div class="panel">
+    <div class="detail-head"><div style="display:flex;gap:14px;align-items:center">${avatarOf(e,'lg')}<div>
+      <h2>${esc(e.nameKanji||e.nameRoma)} <span class="en">${esc(e.nameRoma||'')}</span></h2>
+      <div class="tag-row" style="margin-top:6px"><span class="badge b-green">${esc(e.status||'')}</span>${e.employmentType?`<span class="badge b-blue">${esc(e.employmentType)}</span>`:''}${e.isForeign?`<span class="badge b-yellow">外国籍：${esc(e.nationality||'')}</span>`:''}<span class="badge b-purple">チーム評価の担当</span></div>
+    </div></div></div>
+    <p class="muted" style="margin:10px 0 0">あなたはこの人のチーム評価の担当なので、基本の情報だけ見られます。</p>
+    <div class="section-title" style="margin-top:14px">基本情報</div>
+    <dl class="kv">${kv('社員番号',e.empNo)}${kv('フリガナ',e.nameKana)}${kv('国籍',e.nationality)}${kv('部署 / 役職',(e.department||'—')+' / '+(e.position||'—'))}${kv('所属 / 勤務',(e.affiliation||'—')+' / '+(e.workplace||'—'))}${kv('入社日',e.hireDate?fmtDate(e.hireDate):'')}${kv('メール',e.email)}${kv('会社の電話',e.companyPhone)}</dl>
+  </div>`;
+}
+let talentEmpId = null;
+function openEmp(id, from){ if(!navAllowed('employees')){ talentEmpId=id; view='talent'; render(); window.scrollTo(0,0); return; } empBackView = from||''; view='employees'; currentEmpId=id; render(); window.scrollTo(0,0); }
+function backFromEmp(){ currentEmpId=null; talentEmpId=null; if(empBackView){ view=empBackView; empBackView=''; } render(); }
 
 /* 過去：退職した従業員。人事書類の保存義務があるため、削除せずにここで保持する。 */
 function viewPastEmployees(){
@@ -5776,9 +5810,10 @@ function addrMoveNotice(e){
   return `<div class="badge b-yellow" style="white-space:normal;margin-top:4px">転居の届出（住居地の届出）は ${fmtDate(iso(due))} までに市区町村で</div>`;
 }
 function viewEmpDetail(id){
+  if(!canSeeEmp(id)){ const t = teamProfOf(id); if(t) return viewTeamProfile(t); }
   const e = empById(id);
-  if(!e) { currentEmpId=null; return viewEmployees(); }
-  if(!canSeeEmp(id)){ currentEmpId=null; return `<div class="panel"><h2>閲覧権限がありません</h2><p class="muted">${esc(denyMsg())}</p></div>`; }
+  if(!e) { currentEmpId=null; talentEmpId=null; return view==='talent'?viewTalent():viewEmployees(); }
+  if(!canSeeEmp(id)){ currentEmpId=null; talentEmpId=null; return `<div class="panel"><h2>閲覧権限がありません</h2><p class="muted">${esc(denyMsg())}</p></div>`; }
   const p = docProgress(e);
   const myAssets = data.assets.filter(a=>a.assignedTo===id && a.status==='貸与中');
   const myEvals = data.evaluations.filter(v=>v.empId===id).sort((a,b)=>(b.period||'').localeCompare(a.period||''));
