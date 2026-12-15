@@ -313,6 +313,9 @@ button.btn.ghost{background:#fff;color:var(--sub);border:1px solid var(--border)
 .dsh-r{display:flex;align-items:center;gap:8px;font-size:13px;padding:7px 0;border-top:1px solid var(--border)}
 .dsh-r .g{flex:1;min-width:0}
 .dsh-p{font-size:11.5px;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.dsh-grp{margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid var(--border)}
+.dsh-grp h3{margin:0;font-size:14px}.dsh-grp>p{margin:2px 0 4px;font-size:12px}
+.dsh-grp.main{border-left:4px solid var(--accent,#0f766e)}.dsh-grp.sub{border-left:4px solid #cbd5e1;background:#f8fafc}
 .dsh-due{display:inline-flex;align-items:baseline;gap:8px;white-space:nowrap}
 .dsh-due b{font-size:15px;font-weight:800;color:var(--text,#1f2937)}
 .dsh-due em{font-style:normal;font-size:13px;font-weight:700;color:#d92d20}
@@ -2014,7 +2017,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261216.169';
+const APP_VER = 'ver.20261216.170';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
 const APP_NOTIFY = 'ver.20261215.150';
@@ -8003,7 +8006,7 @@ let S={m:{},viewer:'admin',sel:null,tab:'seika',stab:'self',rmode:'group',page:'
 let VIEWERS=[];const snap={};
 /* 評価管理はメインとサブ（employees.eval_lead / eval_lead2）。表示は「メイン / サブ」 */
 const leadOne=x=>!x?'未設定':x==='代表'?'代表':empName(x);
-const leadName=m=>m.lead2?leadOne(m.lead)+' / '+leadOne(m.lead2):leadOne(m.lead);
+const leadName=m=>m.lead2?'メイン '+leadOne(m.lead)+' ／ サブ '+leadOne(m.lead2):leadOne(m.lead);
 const isMyLead=(m,me)=>!!me&&(m.lead===me||m.lead2===me);
 const STAFF=()=>Object.values(S.m).filter(x=>x.kind==='staff'&&['1','2','3'].includes(x.grade)).map(x=>x.name);
 /* 従業員＋その期の評価シート → 画面で使う1人分のデータ */
@@ -8090,7 +8093,7 @@ function nextTask(m){const me=myEmpId(),lead=isMyLead(m,me)?'あなた':leadName
   else if(bavg(m,m.boss).miss>0)t={t:'管理者の評価をつける',who:lead,ph:4,tab:'koudou'};
   else if(!m.published)t={t:'フィードバックを書いて公開する',who:lead,ph:5,tab:'sougou'};
   else return{t:'公開済み',done:true,who:'—'};
-  t.due=subDue(t.ph);t.late=t.due?today0()>t.due:false;t.mine=t.who==='あなた'||(t.who==='管理者'&&evAdm());return t}
+  t.due=(t.ph===3&&m.kind==='local'&&typeof lDue==='function')?lDue():subDue(t.ph);t.late=t.due?today0()>t.due:false;t.mine=t.who==='あなた'||(t.who==='管理者'&&evAdm());return t}
 const taskCell=x=>x.done?'<span class="pill p-ok">公開済み</span>':`${x.late?'<span class="late">遅れ</span>':''}${esc(x.t)}${x.due?'<span class="muted">（'+mdS(x.due)+'まで）</span>':''}`;
 function flowHTML(mode){const ph=S.phase??1,f=FLOW[ph],g=f.go[mode];
   return `<div class="flow">${FLOW.map((s,i)=>`<button type="button" class="step ${i<ph?'done':i===ph?'now':''}" data-ph="${i}" aria-pressed="${i===ph}"><b>${s.t}</b><span>${subDue(i)?'提出期限 '+mdS(subDue(i)):''}</span></button>`).join('')}</div>
@@ -8864,7 +8867,7 @@ function renderPerson(){
       <div class="card"><span>所属</span><b style="font-size:15px">${esc(e.department||'—')}</b><small>${esc(e.position||'')}</small></div>
       <div class="card"><span>入社日</span><b style="font-size:15px">${e.hireDate?esc(fmtDate(e.hireDate)):'未登録'}</b>${retired&&e.resignDate?`<small>退職日 ${esc(fmtDate(e.resignDate))}</small>`:''}</div>
       <div class="card"><span>${retired?'在籍期間':'入社年数'}</span><b style="font-size:17px">${tenure(e.hireDate,retired?e.resignDate:null)}</b></div>
-      <div class="card"><span>評価管理</span><b style="font-size:15px">${esc(lead)}</b></div>
+      <div class="card"><span>評価管理（メイン）</span><b style="font-size:15px">${esc(leadOne(e.evalLead))}</b>${e.evalLead2?`<small>サブ：${esc(leadOne(e.evalLead2))}</small>`:''}</div>
       ${S.m[id]&&S.m[id].kind==='local'?`<div class="card"><span>チーム評価担当</span><b style="font-size:15px">${esc(peerName(S.m[id]))}</b><small>${S.m[id].peerSub?'チーム評価 提出済み':'チーム評価 まだ'}</small></div>`:''}
     </div>
     ${typeof openEmp==='function'&&menuOn('employees')&&canSeeEmp(id)?'<div class="addrow"><button type="button" class="btn" id="pemp">従業員一覧のページを開く</button></div>':''}
@@ -9704,9 +9707,11 @@ function dshMine(M){const me=myEmpId(),m=me&&M[me];if(!m)return '';const due=m.k
   return `<div class="panel dsh"><h2>あなたのやること <span class="en">${dshEsc(S.period)}</span></h2>${left?'':'<p class="dsh-done">いまやることはありません。</p>'}${rows}
     <p class="muted" style="margin:10px 0 0">このあと：代表の査定（${mdS(dueDate(4))}まで）→ フィードバックの公開（${mdS(dueDate(5))}ごろ）。公開されたら「わたしの評価」の「総合」に出ます。</p></div>`}
 function dshLead(M){const me=myEmpId(),L=Object.values(M).filter(m=>isMyLead(m,me)&&m.id!==me);if(!L.length)return '';
-  const rows=L.map(m=>{const x=nextTask(m);return `<div class="dsh-r"><span class="g">${dshEsc(m.name)}<br><span class="muted">${x.done?'公開済み':dshEsc(x.t)+'・'+dshEsc(x.who)}</span></span>${x.done?'<span class="dsh-p grn">公開済み</span>':(x.due?dshDays(x.due):'')}<button type="button" class="dsh-o" onclick="dshOpen('${m.id}')">開く</button></div>`}).join('');
-  const sub=L.filter(m=>m.submitted).length;
-  return `<div class="panel dsh"><h2>あなたが評価する人 <span class="en">本人の提出 ${sub} / ${L.length}</span></h2>${rows}</div>`}
+  /* メインで評価する人を先に、サブで入っている人をあとに分けて出す */
+  const mainL=L.filter(m=>m.lead===me),subL=L.filter(m=>m.lead!==me);
+  const one=m=>{const x=nextTask(m);return `<div class="dsh-r"><span class="g">${dshEsc(m.name)}<br><span class="muted">${x.done?'公開済み':dshEsc(x.t)+'・'+dshEsc(x.who)}</span></span>${x.done?'<span class="dsh-p grn">公開済み</span>':(x.due?dshDays(x.due):'')}<button type="button" class="dsh-o" onclick="dshOpen('${m.id}')">開く</button></div>`};
+  const grp=(ttl,note,A,cls)=>A.length?`<div class="dsh-grp ${cls}"><h3>${ttl} <span class="en">${A.length}名・本人の提出 ${A.filter(m=>m.submitted).length} / ${A.length}</span></h3><p class="muted">${note}</p>${A.map(one).join('')}</div>`:'';
+  return `<div class="panel dsh"><h2>あなたが評価する人</h2>${grp('メインで評価する人','あなたが中心になって、管理者の評価をつけます。',mainL,'main')}${grp('サブで入っている人','メインの評価者といっしょに見る人です。',subL,'sub')}</div>`}
 function dshRep(M){const L=Object.values(M),mt=L.filter(m=>!m.mendan).length,wait=L.filter(m=>dshBossDone(m)&&!String(m.ceo||'').trim()).length;
   const dep={};L.forEach(m=>{const d=m.dept||'未設定';dep[d]=dep[d]||[0,0];dep[d][1]++;if(m.submitted)dep[d][0]++});
   const late=L.map(m=>({m,x:nextTask(m)})).filter(o=>!o.x.done&&o.x.late);
