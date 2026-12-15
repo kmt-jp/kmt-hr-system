@@ -364,6 +364,20 @@ button.btn.ghost{background:#fff;color:var(--sub);border:1px solid var(--border)
 .hy-steps span.now{background:var(--accent);color:var(--accent-ink);font-weight:700}
 .hy-steps i{font-style:normal;color:var(--sub);font-size:11px}
 .hy .vseg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.hy .vseg2{display:inline-flex;gap:6px}
+.hy .vseg2 button{font:inherit;font-size:13.5px;font-weight:700;text-align:left;padding:6px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--panel);color:var(--sub);cursor:pointer;line-height:1.3}
+.hy .vseg2 button small{display:block;font-size:11px;font-weight:400}
+.hy .vseg2 button.adm[aria-pressed="true"]{border-color:#0f766e;background:#e0f2f1;color:#0f5f59}
+.hy .vseg2 button.me[aria-pressed="true"]{border-color:#d97706;background:#fff4e0;color:#92400e}
+.hy .vchk{display:inline-flex;align-items:center;gap:6px;font-size:12px}
+.hy .mband{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-radius:8px;padding:8px 12px;font-size:13px;margin:0 0 10px;border-left:6px solid}
+.hy .mband span{color:inherit;opacity:.9}
+.hy .mband.adm{background:#e0f2f1;color:#0f5f59;border-color:#0f766e}
+.hy .mband.me{background:#fff4e0;color:#92400e;border-color:#d97706}
+.hy .mband.chk{background:#fde8e8;color:#991b1b;border-color:#dc2626}
+.hy .hy-wrap.mode-adm .hy-main{box-shadow:0 0 0 2px #0f766e;border-radius:14px}
+.hy .hy-wrap.mode-me .hy-main{box-shadow:0 0 0 2px #d97706;border-radius:14px}
+.hy .hy-wrap.mode-chk .hy-main{box-shadow:0 0 0 2px #dc2626;border-radius:14px}
 .hy .vseg button{font:inherit;font-size:13px;padding:5px 12px;border:0;background:var(--panel);color:var(--sub);cursor:pointer}
 .hy .vseg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:700}
 .hy .lvd summary{cursor:pointer;color:var(--accent);font-size:12.5px;margin-top:3px}
@@ -1975,7 +1989,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261216.161';
+const APP_VER = 'ver.20261216.162';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
 const APP_NOTIFY = 'ver.20261215.150';
@@ -9460,7 +9474,8 @@ function shell(){
     <div class="hy-steps" aria-label="半期の流れ">${FLOW.map((f,i)=>{const pn=phaseNow(),d=subDue(i);return `${i?'<i>›</i>':''}<span class="${i<pn?'done':i===pn?'now':''}" title="${esc(f.t)}">${i+1} ${esc(f.t.replace(/^期初：/,''))}${d?' '+mdS(d):''}</span>`}).join('')}</div>
     <span style="flex:1"></span>${viewHTML()}<button class="btn small" type="button" id="hy-help" title="この画面の説明と使い方">使い方</button><span class="muted" id="hy-saved"></span>
   </div>
-  <div class="hy-wrap"><nav class="hy-side" aria-label="評価管理のメニュー">${navHTML()}</nav>
+  ${modeBand()}
+  <div class="hy-wrap ${modeOf()?'mode-'+modeOf():''}"><nav class="hy-side" aria-label="評価管理のメニュー">${navHTML()}</nav>
   <div id="hy-app" class="hy-main"></div></div>`;
   app=root.querySelector('#hy-app');
   const vs=root.querySelector('#hy-viewer');
@@ -9487,10 +9502,17 @@ function navHTML(){
 /* 見る立場：管理者として／自分の評価。全体管理は、ほかの人の本人の画面も選べる */
 function viewHTML(){
   const mg=VIEWERS.find(v=>v.role!=='self'),me=VIEWERS.find(v=>v.id==='self-'+myEmpId()),cur=V();
-  const seg=mg&&me?`<div class="vseg" role="group" aria-label="見る立場"><button type="button" data-vw="${mg.id}" aria-pressed="${cur.role!=='self'}">管理者として</button><button type="button" data-vw="${me.id}" aria-pressed="${cur.id===me.id}">自分の評価</button></div>`
+  const seg=mg&&me?`<div class="vseg2" role="group" aria-label="見る立場"><button type="button" class="adm" data-vw="${mg.id}" aria-pressed="${cur.role!=='self'}">👥 管理者として評価する<small>みんなのシートを見て、点をつける</small></button><button type="button" class="me" data-vw="${me.id}" aria-pressed="${cur.id===me.id}">👤 自分の評価を書く<small>自分の自己評価・目標を書いて提出</small></button></div>`
     :mg&&cur.role==='self'?`<button class="btn small" type="button" data-vw="${mg.id}">管理者の画面に戻る</button>`:'';
-  const others=evAdm()&&VIEWERS.some(v=>v.role==='self'&&(!me||v.id!==me.id))?`<label class="muted" for="hy-viewer">本人の画面</label><select class="sc" id="hy-viewer" style="max-width:170px"></select>`:'';
+  const others=evAdm()&&VIEWERS.some(v=>v.role==='self'&&(!me||v.id!==me.id))?`<span class="vchk"><label class="muted" for="hy-viewer">本人の画面を確認する</label><select class="sc" id="hy-viewer" style="max-width:170px"></select></span>`:'';
   return seg+others}
+/* いまの画面：adm＝管理者の画面／me＝自分の本人の画面／chk＝ほかの人の本人画面を確認中。社員（本人の画面しかない人）は出さない */
+function modeOf(){if(evSelfOnly())return '';const cur=V();if(cur.role!=='self')return 'adm';return cur.id==='self-'+myEmpId()?'me':'chk'}
+function modeBand(){const md=modeOf(),cur=V(),mg=VIEWERS.find(v=>v.role!=='self'),nm=(S.m[cur.mid]||{}).name||'';
+  if(md==='adm')return '<div class="mband adm">👥 <b>管理者の画面</b><span>ここでつけた点やメモは、公開するまで本人には見えません。</span></div>';
+  if(md==='me')return '<div class="mband me">👤 <b>あなた本人の画面</b><span>'+esc(nm)+' さんの評価シートです。ここで書いたものを提出します。</span></div>';
+  if(md==='chk')return '<div class="mband chk">👁 <b>確認中：'+esc(nm)+' さんの本人画面</b><span>本人に見えている形です。</span><span style="flex:1"></span>'+(mg?'<button type="button" class="btn small" data-vw="'+mg.id+'">確認を終わる</button>':'')+'</div>';
+  return ''}
 /* 使い方：いま開いている画面の説明（p.note）を集めて出す */
 function showHelp(){
   const h=app.querySelector('h1'),title=h?h.textContent.replace(/\s+/g,' ').trim():'評価管理';
