@@ -313,6 +313,13 @@ button.btn.ghost{background:#fff;color:var(--sub);border:1px solid var(--border)
 .dsh-r{display:flex;align-items:center;gap:8px;font-size:13px;padding:7px 0;border-top:1px solid var(--border)}
 .dsh-r .g{flex:1;min-width:0}
 .dsh-p{font-size:11.5px;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.dsh-due{display:inline-flex;align-items:baseline;gap:8px;white-space:nowrap}
+.dsh-due b{font-size:15px;font-weight:800;color:var(--text,#1f2937)}
+.dsh-due em{font-style:normal;font-size:13px;font-weight:700;color:#d92d20}
+.dsh-due.over{padding:2px 10px;border-radius:999px;background:#fde2e2;animation:dshBlink 1s steps(2,start) infinite}
+.dsh-due.over b{color:#b91c1c}
+@keyframes dshBlink{to{visibility:hidden}}
+@media (prefers-reduced-motion:reduce){.dsh-due.over{animation:none}}
 .dsh-p.red{background:#fde2e2;color:#b91c1c}.dsh-p.yel{background:#fcefd9;color:#92400e}.dsh-p.grn{background:#e2f3e7;color:#15803d}.dsh-p.gry{background:var(--accent-soft);color:var(--sub)}
 .dsh-o{font-size:12px;padding:3px 10px;border:1px solid var(--border);border-radius:8px;background:var(--panel);cursor:pointer;color:var(--accent)}
 .dsh-ck{width:18px;height:18px;border:1.5px solid var(--sub);border-radius:4px;display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:12px}
@@ -2007,7 +2014,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261216.168';
+const APP_VER = 'ver.20261216.169';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
 const APP_NOTIFY = 'ver.20261215.150';
@@ -9673,7 +9680,9 @@ const DSH_K={
   pub:{l:'公開',ok:m=>!!m.published,ph:5,who:m=>'評価者：'+leadName(m)}};
 const dshEsc=x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const dshDue=i=>{const d=dueDate(i);return d};
-const dshDays=d=>{const n=daysTo(d);return n==null?'':n<0?'<span class="dsh-p red">'+mdS(d)+' 遅れ</span>':n===0?'<span class="dsh-p red">'+mdS(d)+' 今日まで</span>':n<=3?'<span class="dsh-p yel">'+mdS(d)+'まで（あと'+n+'日）</span>':'<span class="dsh-p gry">'+mdS(d)+'まで</span>'};
+/* 期限：日付は太く大きく、その横に「あと〇日」を赤で。期限を過ぎたら点滅 */
+const dshDays=d=>{const n=daysTo(d);if(n==null)return '';
+  return '<span class="dsh-due'+(n<0?' over':'')+'"><b>'+mdS(d)+'まで</b><em>'+(n<0?(-n)+'日過ぎています':n===0?'今日まで':'あと'+n+'日')+'</em></span>'};
 function dshCards(M,keys){const L=Object.values(M),n=L.length;
   const c=keys.map(k=>{const K=DSH_K[k],d=L.filter(K.ok).length;return `<button type="button" class="dsh-m ${dshOpenK===k?'on':''}" onclick="dshToggle('${k}')"><span>${K.l}</span><b>${d}</b> <span style="display:inline">/ ${n}</span><small>${dshOpenK===k?'▲ 閉じる':'▼ 一覧を見る'}</small></button>`}).join('');
   let list='<p class="muted" style="margin:8px 0 0">カードを押すと、まだの人と済みの人の一覧が出ます。</p>';
@@ -9686,7 +9695,7 @@ function dshStage(){const ph=phaseNow(),f=FLOW[ph],nx=FLOW[ph+1],d=subDue(ph)||d
 function dshMine(M){const me=myEmpId(),m=me&&M[me];if(!m)return '';const due=m.kind==='local'?lDue():subDue(3),its=items(m.grade),filled=its.filter(k=>m.self[k]!=null).length;
   const t=[];t.push({t:'自己評価を入力して提出する',sub:'入力 '+filled+' / '+its.length,ok:!!m.submitted,tab:'self',due});
   if(isKpi(m))t.push({t:'成果目標と実績を書く',sub:'ウェイトの合計 '+kpiCalc(m).ws+'%',ok:(m.kpi||[]).length>0&&kpiCalc(m).ws===100,tab:'seika',due});
-  t.push({t:'昇給希望を書く（任意）',ok:!!String(m.raiseAmt||'').trim(),tab:'raise',due,opt:true});
+  t.push({t:'昇給希望を書く',ok:!!String(m.raiseAmt||'').trim(),tab:'raise',due,opt:true});
   if(TEAM===null&&!teamLoading)loadTeam().then(T=>{if(T.length&&typeof view!=='undefined'&&view==='dashboard')window.render()});
   if(teamHas())TEAM.forEach(x=>{const ti=items(x.grade),fl=ti.filter(k=>x.sh.peer[k]!=null).length,fb=!!String(x.sh.peerFb||'').trim();
     t.push({t:x.name+' さんのチーム評価とフィードバックを提出する',sub:'チーム評価 '+fl+' / '+ti.length+'・フィードバック '+(fb?'記入済み':'まだ'),ok:!!x.sh.peerSub,tab:'team:'+x.id,due:subDue(3),team:1})});
