@@ -509,6 +509,10 @@ button.btn.ghost{background:#fff;color:var(--sub);border:1px solid var(--border)
 .hy .prevc{margin:0 0 6px}
 .hy .gp-prev{background:#fff8e6;border:1px solid #f0d9a8;border-radius:10px;padding:10px 12px;margin:0 0 10px}
 .hy .gp-ph{font-weight:700;cursor:pointer}
+.hy .gp-prev summary.gp-ph{width:auto;max-width:100%;font-size:13.5px;color:var(--fg);line-height:1.5}
+.hy .gp-prev summary.gp-ph .muted{font-weight:400;font-size:12px}
+.hy .gp-r div{line-height:1.7;overflow-wrap:anywhere}
+.hy .gp-r+.gp-r{margin-top:2px}
 .hy .gp-prev[open] .gp-ph{margin-bottom:6px}
 .hy .gp-prev{padding:8px 12px}
 .hy .gp-r{font-size:13px;padding:6px 0;border-top:1px dashed #e6d7b5}
@@ -1971,7 +1975,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261216.159';
+const APP_VER = 'ver.20261216.160';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
 const APP_NOTIFY = 'ver.20261215.150';
