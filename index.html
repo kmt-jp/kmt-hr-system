@@ -1991,7 +1991,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261216.166';
+const APP_VER = 'ver.20261216.167';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
 const APP_NOTIFY = 'ver.20261215.150';
@@ -8823,6 +8823,7 @@ function renderPerson(){
       <div class="card"><span>入社日</span><b style="font-size:15px">${e.hireDate?esc(fmtDate(e.hireDate)):'未登録'}</b>${retired&&e.resignDate?`<small>退職日 ${esc(fmtDate(e.resignDate))}</small>`:''}</div>
       <div class="card"><span>${retired?'在籍期間':'入社年数'}</span><b style="font-size:17px">${tenure(e.hireDate,retired?e.resignDate:null)}</b></div>
       <div class="card"><span>評価管理</span><b style="font-size:15px">${esc(lead)}</b></div>
+      ${S.m[id]&&S.m[id].kind==='local'?`<div class="card"><span>チーム評価担当</span><b style="font-size:15px">${esc(peerName(S.m[id]))}</b><small>${S.m[id].peerSub?'チーム評価 提出済み':'チーム評価 まだ'}</small></div>`:''}
     </div>
     ${typeof openEmp==='function'&&menuOn('employees')&&canSeeEmp(id)?'<div class="addrow"><button type="button" class="btn" id="pemp">従業員一覧のページを開く</button></div>':''}
   </section>
@@ -8858,7 +8859,7 @@ function renderDetail(){
   const m=S.m[S.sel],el=document.getElementById('detail'),ed=canEditAny(m);
   const tabs=[['seika','成果'],['goal','目標・振り返り'],['koudou','行動評価'],['sougou','総合・グラフ・管理者フィードバック'],['raise','昇給希望・代表フィードバック']];
   if(!tabs.some(t=>t[0]===S.tab))S.tab='seika';
-  el.innerHTML=`<div class="head"><div><h2 style="margin:0">${esc(m.name)}　<span class="muted">${gl(m)}／${esc(m.dept)}${m.title?'　'+esc(m.title):''}／評価：${leadName(m)}</span></h2></div>
+  el.innerHTML=`<div class="head"><div><h2 style="margin:0">${esc(m.name)}　<span class="muted">${gl(m)}／${esc(m.dept)}${m.title?'　'+esc(m.title):''}／評価：${leadName(m)}${m.kind==='local'?'／チーム評価：'+esc(peerName(m)):''}</span></h2></div>
     ${ed?'<span class="pill p-acc">編集できます</span>':'<span class="pill p-soft">閲覧のみ</span>'}</div>
     ${sheetHead(m)}
     <div class="tabs" role="tablist">${tabs.map(([k,l],n)=>`<button class="tab" role="tab" type="button" data-tab="${k}" aria-selected="${S.tab===k}">${'①②③④⑤⑥'[n]} ${l}${TAB_HINT[k]?`<small class="tabh">${TAB_HINT[k]}</small>`:''}</button>`).join('')}</div>
@@ -9361,12 +9362,15 @@ function renderSelf(mid){
 }
 
 
+/* チーム評価の担当の名前（peerBy は社員 id。前の形は名前） */
+function peerName(m){const e=m&&m.peerBy&&data.employees.find(x=>x.id===m.peerBy);return e?empName(e.id):(m&&m.peerBy)||'未設定'}
 /* ---------- チーム評価（現地スタッフ）。担当（sheet.peerBy＝社員 id）が、担当の現地スタッフの行動を評価して提出する ----------
    読む・書くのはサーバーの my_team_sheets／save_team_eval（担当本人か管理者だけ）。提出にはチーム評価担当のフィードバックが必要 */
 let TEAM=null,teamP='',teamLoading=false,teamSel=null,teamView='sheet';const teamDirty={};
 async function loadTeam(force){if(TEST){TEAM=[];return TEAM}
-  if(TEAM&&teamP===S.period&&!force)return TEAM;if(teamLoading)return TEAM;teamLoading=true;
-  try{const r=await q(sb.rpc('my_team_sheets',{p_period:S.period||'2026下期'}));teamP=S.period;
+  const key=(S.period||'')+'|'+myEmail();if(TEAM&&teamP===key&&!force)return TEAM;if(teamLoading)return TEAM;teamLoading=true;
+  /* 管理者が「〇〇の画面を見る」で確認しているときは、その人（担当）の分を読む（サーバーは管理者のときだけ p_rater を使う） */
+  try{const r=await q(sb.rpc('my_team_sheets',viewAs&&myEmpId()?{p_period:S.period||'2026下期',p_rater:myEmpId()}:{p_period:S.period||'2026下期'}));teamP=key;
     TEAM=(Array.isArray(r)?r:[]).map(x=>{const sh=x.sheet||{};return{id:x.empId,name:x.name,grade:GCODE(x.grade),dept:x.dept||'',
       sh:{self:sh.self||{},ep:sh.ep||{},submitted:!!sh.submitted,submittedAt:sh.submittedAt||'',goal:sh.goal||'',review:sh.review||'',peer:sh.peer||{},peerFb:sh.peerFb||'',peerSub:!!sh.peerSub,peerAt:sh.peerAt||''}}})}
   catch(e){TEAM=[]}finally{teamLoading=false}return TEAM}
@@ -9410,7 +9414,7 @@ function renderTeam(){const T=TEAM||[];
   app.querySelectorAll('[data-tm]').forEach(b=>b.addEventListener('click',()=>{if(teamDirty[teamSel]&&!confirm('保存していない変更があります。ほかの人に移りますか？（変更はこの画面に残ります）'))return;teamSel=b.dataset.tm;render()}));
   its.forEach((it,j)=>{const e=app.querySelector('#tp-'+j);if(e)e.addEventListener('change',()=>{x.sh.peer=Object.assign({},x.sh.peer,{[it]:selv(e.value)});teamDirty[x.id]=true;const y=window.scrollY;render();window.scrollTo(0,y)})});
   const fb=app.querySelector('#tm-fb');if(fb){fb.addEventListener('input',()=>{x.sh.peerFb=fb.value;teamDirty[x.id]=true});fb.addEventListener('change',()=>{const y=window.scrollY;render();window.scrollTo(0,y)})}
-  const put=async sub=>{try{const r=await q(sb.rpc('save_team_eval',{p_emp:x.id,p_period:S.period,p_patch:{peer:x.sh.peer,peerFb:x.sh.peerFb||''},p_submit:!!sub}));
+  const put=async sub=>{if(viewAs){toast('ほかの人の画面を見ている間は保存できません',true);return}try{const r=await q(sb.rpc('save_team_eval',{p_emp:x.id,p_period:S.period,p_patch:{peer:x.sh.peer,peerFb:x.sh.peerFb||''},p_submit:!!sub}));
       Object.assign(x.sh,{peer:r.peer||x.sh.peer,peerFb:r.peerFb||'',peerSub:!!r.peerSub,peerAt:r.peerAt||''});teamDirty[x.id]=false;toast(sub?'チーム評価を提出しました':'一時保存しました');render()}
     catch(e){const m=String(e.message||e);toast('保存できませんでした：'+(m.indexOf('feedback')>=0?'フィードバックを書いてください':m.indexOf('already')>=0?'提出期限を過ぎています':m),true)}};
   const sv=app.querySelector('#tm-save');if(sv)sv.addEventListener('click',()=>put(false));
@@ -9615,7 +9619,7 @@ function mount(el){
   if(!S.period){const ps=[...new Set(data.evaluations.filter(v=>!isLegacy(v)).map(v=>v.period).filter(Boolean))].sort();S.period=ps[ps.length-1]||'2026下期'}
   S.phase=phaseNow();build();shell();render();
   if(window._hyOpen){const id=window._hyOpen;window._hyOpen=null;if(canOpen(id)){openPerson(id);window.scrollTo(0,0)}}
-  if(window._hySelf==='team'){window._hySelf=null;loadTeam().then(T=>{if(T.length){S.page='team';shell();render();window.scrollTo(0,0)}})}
+  if(String(window._hySelf||'').indexOf('team')===0){const tid=String(window._hySelf).split(':')[1];window._hySelf=null;loadTeam().then(T=>{if(T.length){S.page='team';if(tid)teamSel=tid;teamView='sheet';shell();render();window.scrollTo(0,0)}})}
   else loadTeam().then(T=>{if(T.length&&root&&root.isConnected){shell();render()}});
   if(window._hySelf){const tb=window._hySelf,me=myEmpId();window._hySelf=null;if(me&&S.m[me]){S.page='list';S.viewer='self-'+me;S.stab=tb;shell();render();window.scrollTo(0,0)}}
 }
@@ -9649,9 +9653,10 @@ function dshMine(M){const me=myEmpId(),m=me&&M[me];if(!m)return '';const due=m.k
   if(isKpi(m))t.push({t:'成果目標と実績を書く',sub:'ウェイトの合計 '+kpiCalc(m).ws+'%',ok:(m.kpi||[]).length>0&&kpiCalc(m).ws===100,tab:'seika',due});
   t.push({t:'昇給希望を書く（任意）',ok:!!String(m.raiseAmt||'').trim(),tab:'raise',due,opt:true});
   if(TEAM===null&&!teamLoading)loadTeam().then(T=>{if(T.length&&typeof view!=='undefined'&&view==='dashboard')window.render()});
-  if(teamHas()){const n=TEAM.filter(x=>x.sh.peerSub).length;t.push({t:'チーム評価（現地スタッフ '+TEAM.length+'名）をつけて提出する',sub:'提出 '+n+' / '+TEAM.length+'・フィードバックも必要',ok:n===TEAM.length,tab:'team',due:subDue(3)})}
-  const rows=t.map(x=>`<div class="dsh-r"><i class="dsh-ck ${x.ok?'on':''}">${x.ok?'✓':''}</i><span class="g">${x.t}${x.sub&&!x.ok?'<br><span class="muted">'+x.sub+'</span>':''}</span>${x.ok?'<span class="dsh-p grn">済み</span>':(m.submitted&&x.tab!=='seika'?'<span class="dsh-p gry">提出済み</span>':(x.due?dshDays(x.due):''))}${x.ok&&x.tab==='self'?'':`<button type="button" class="dsh-o" onclick="dshSelf('${x.tab}')">開く</button>`}</div>`).join('');
-  const left=t.filter(x=>!x.ok&&!x.opt&&!(m.submitted&&x.tab!=='seika')).length;
+  if(teamHas())TEAM.forEach(x=>{const ti=items(x.grade),fl=ti.filter(k=>x.sh.peer[k]!=null).length,fb=!!String(x.sh.peerFb||'').trim();
+    t.push({t:x.name+' さんのチーム評価とフィードバックを提出する',sub:'チーム評価 '+fl+' / '+ti.length+'・フィードバック '+(fb?'記入済み':'まだ'),ok:!!x.sh.peerSub,tab:'team:'+x.id,due:subDue(3),team:1})});
+  const rows=t.map(x=>`<div class="dsh-r"><i class="dsh-ck ${x.ok?'on':''}">${x.ok?'✓':''}</i><span class="g">${x.t}${x.sub&&!x.ok?'<br><span class="muted">'+x.sub+'</span>':''}</span>${x.ok?'<span class="dsh-p grn">済み</span>':(m.submitted&&x.tab!=='seika'&&!x.team?'<span class="dsh-p gry">提出済み</span>':(x.due?dshDays(x.due):''))}${x.ok&&x.tab==='self'?'':`<button type="button" class="dsh-o" onclick="dshSelf('${x.tab}')">開く</button>`}</div>`).join('');
+  const left=t.filter(x=>!x.ok&&!x.opt&&!(m.submitted&&x.tab!=='seika'&&!x.team)).length;
   return `<div class="panel dsh"><h2>あなたのやること <span class="en">${dshEsc(S.period)}</span></h2>${left?'':'<p class="dsh-done">いまやることはありません。</p>'}${rows}
     <p class="muted" style="margin:10px 0 0">このあと：代表の査定（${mdS(dueDate(4))}まで）→ フィードバックの公開（${mdS(dueDate(5))}ごろ）。公開されたら「わたしの評価」の「総合」に出ます。</p></div>`}
 function dshLead(M){const me=myEmpId(),L=Object.values(M).filter(m=>isMyLead(m,me)&&m.id!==me);if(!L.length)return '';
