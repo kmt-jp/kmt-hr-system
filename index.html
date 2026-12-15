@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261211.146' -->
+<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261215.148' -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -388,6 +388,7 @@ button.btn.ghost{background:#fff;color:var(--sub);border:1px solid var(--border)
 .hy .selfbar .bx small{font-size:11.5px;color:var(--sub)}
 .hy .btn.bsave{font-size:15px;padding:10px 18px;border:2px solid var(--accent);color:var(--accent);background:var(--panel);font-weight:700;border-radius:10px}
 .hy .btn.bsave.dirty{background:var(--accent-soft)}
+.hy .btn.primary.dirty{box-shadow:0 0 0 3px #f59e0b}
 .hy .btn.bsubmit{font-size:15px;padding:10px 18px;border:2px solid var(--ok);background:var(--ok);color:#fff;font-weight:700;border-radius:10px}
 .hy .btn.bsubmit:disabled{background:var(--line);border-color:var(--line);color:var(--sub);cursor:not-allowed}
 @media(max-width:600px){.hy .selfbar .acts,.hy .selfbar .bx{width:100%}.hy .selfbar .bx .btn{width:100%}}
@@ -1925,10 +1926,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261211.146';
+const APP_VER = 'ver.20261215.148';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
-const APP_NOTIFY = 'ver.20261211.146';
+const APP_NOTIFY = 'ver.20261215.148';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -2062,6 +2063,8 @@ function renderNav(){
 }
 function go(v){
   if(!navAllowed(v)){ toast('このタブを表示する権限がありません', true); return; }
+  /* 評価管理で保存していない変更があれば、ほかのタブへ移る前に確認する */
+  if(v!==view && hasUnsaved()){ if(!confirm(Hyoka.LEAVE_MSG)) return; try{ Hyoka.discard(); }catch(e){} }
   tbOpen=null;
   view=v; if(v!=='employees') currentEmpId=null; render(); window.scrollTo(0,0);
   document.getElementById('sidebar').classList.remove('open');
@@ -8483,7 +8486,12 @@ function foldHeads(heads,store,num){
 
 /* ---------- 基準を変える（見出しごと。全体管理。テスト用では保存せず、テストを終わると元に戻る） ----------
    見出しの「基準を変える」で、その見出しの中に編集の枠が出る。保存するのはその見出しの分だけ（RSEC の f）。 */
-let rlSec='',rulesDirty=false,rlItem='';
+let rlSec='',rulesDirty=false,rlItem='',dlDirty=false,dlSavedAt='',dlDraft={};
+/* 保存していない変更があるか（基準・提出期限・自分の評価）。あれば、ほかの画面へ移る前に確認を出す。消してよいなら変更を捨てる */
+const unsaved=()=>(rulesDirty&&!!rlSec)||dlDirty||!!S.sdirty;
+const LEAVE_MSG='保存していない変更があります。\n\nこのまま移ると、変更は消えます。よろしいですか？\n（残すときは「キャンセル」を押して、画面の「保存する」を押してください）';
+function discard(){rulesDirty=false;rlSec='';dlDirty=false;dlDraft={};S.sdirty=false;applyRules()}
+function leaveOk(){if(!unsaved())return true;if(!confirm(LEAVE_MSG))return false;discard();return true}
 const RSEC={flow:{h:'半期の流れ',f:['flow'],calc:false},sougou:{h:'総合点の出し方',f:['ratio','dig','bmode'],calc:true},seika:{h:'成果の数え方',f:['std','sk'],calc:true},
   mix:{h:'仕事の割合',f:['mix'],calc:false},rec:{h:'記録を付けるとき',f:['rec'],calc:false},pts:{h:'点の意味',f:['pts'],calc:false},
   rank:{h:'ランク',f:['th','gcap','red'],calc:true},base:{h:'会社基準の最低限',f:['defMin'],calc:true},items:{h:'行動の項目',f:['must','pen','desc','imin','memo'],calc:true}};
@@ -8619,15 +8627,22 @@ function readSec(k){
 /* part＝その見出しの新しい値。null なら、その見出しの分を決まりの値に戻す */
 async function saveSec(k,part){
   const msg=app.querySelector('#rl-msg'),prev=data.evalRules;
-  if(!TEST&&myRank()<3){if(msg)msg.textContent='基準を変えられるのは全体管理だけです';return}
-  const r=Object.assign({},data.evalRules||{});
-  if(part)Object.assign(r,part);else RSEC[k].f.forEach(x=>delete r[x]);
-  r._at=new Date().toISOString();r._by=myEmail();
-  data.evalRules=r;
-  if(TEST){rulesDirty=false;rlSec='';applyRules();shell();render();toast('テスト用：この基準でためしています（保存しません）');return}
+  const fail=(t,quiet)=>{if(msg)msg.innerHTML='<b style="color:var(--bad)">⚠ '+esc(t)+'</b>';if(!quiet)toast(t,true);return false},lb=S.page==='deadline'?'提出期限':'「'+RSEC[k].h+'」';
+  if(!TEST&&myRank()<3)return fail('保存できませんでした：基準・提出期限を変えられるのは全体管理だけです');
+  if(TEST){const r=Object.assign({},data.evalRules||{});if(part)Object.assign(r,part);else RSEC[k].f.forEach(x=>delete r[x]);data.evalRules=r;
+    rulesDirty=false;rlSec='';applyRules();shell();render();toast('テスト用：この基準でためしています（保存しません）');return true}
   if(msg)msg.textContent='保存中…';
-  try{await q(sb.from('org_chart').upsert({id:'eval_rules',doc:{rules:r},updated_at:new Date().toISOString(),updated_by:myEmail()}));rulesDirty=false;rlSec='';applyRules();shell();render();toast(part?'「'+RSEC[k].h+'」の基準を保存しました':'「'+RSEC[k].h+'」を決まりの値に戻しました')}
-  catch(e){data.evalRules=prev;if(msg)msg.textContent='保存できませんでした：'+(e.message||e)}}
+  try{
+    /* ほかの人・ほかのタブが先に変えた見出しを消さないよう、保存の直前に最新を読み直してから、この見出しの分だけ入れ替える */
+    const cur=await q(sb.from('org_chart').select('doc').eq('id','eval_rules').maybeSingle());
+    const r=Object.assign({},(cur&&cur.doc&&cur.doc.rules)||data.evalRules||{});
+    if(part)Object.assign(r,part);else RSEC[k].f.forEach(x=>delete r[x]);
+    r._at=new Date().toISOString();r._by=myEmail();
+    const back=await q(sb.from('org_chart').upsert({id:'eval_rules',doc:{rules:r},updated_at:new Date().toISOString(),updated_by:myEmail()}).select('doc'));
+    const row=Array.isArray(back)?back[0]:back;
+    if(!row||!row.doc||!row.doc.rules||row.doc.rules._at!==r._at)throw new Error('保存したはずの内容を読み直せませんでした');
+    data.evalRules=r;rulesDirty=false;rlSec='';applyRules();shell();render();toast(part?lb+'を保存しました':lb+'を決まりの値に戻しました');return true}
+  catch(e){data.evalRules=prev;return fail('保存できませんでした：'+(e.message||e),!!(e&&e.code))}}
 function bindRules(){
   const box=app.querySelector('#rl-box');if(!box)return;const k=box.dataset.sec;
   box.querySelectorAll('.rl-close').forEach(c=>c.addEventListener('click',()=>{if(rulesDirty&&!confirm('保存していない変更があります。閉じると消えます。よろしいですか？'))return;rulesDirty=false;rlSec='';render()}));
@@ -8647,6 +8662,7 @@ function bindRules(){
 /* ---------- 社員のページ（社員情報・入社年数・毎年の前半と後半） ---------- */
 function openPerson(id){
   if(!canOpen(id))return;
+  if(!(S.page==='person'&&S.pid===id)&&!leaveOk())return;
   flush();S.page='person';S.pid=id;
   const inT=!!S.m[id];
   S.pleg=inT?null:((legacyOf(id)[0]||{}).period||null);
@@ -9218,17 +9234,28 @@ function renderDeadline(){
   const rows=FLOW.map((f,i)=>f.sub?i:-1).filter(i=>i>=0);
   app.innerHTML=`<section class="hpanel"><h1>提出期限　<span class="muted">${esc(S.period)}</span></h1>
     <div class="tw" style="margin-top:12px;max-width:760px"><table><thead><tr><th>提出するもの</th><th>提出する人</th><th>提出期限</th><th>あと</th></tr></thead><tbody>
-    ${rows.map(i=>{const d=dueDate(i),l=daysTo(d);return `<tr><td><b>${esc(FLOW[i].sub)}</b></td><td>本人</td><td><input type="date" class="sc dl-in" data-i="${i}" value="${isoD(d)}" aria-label="${esc(FLOW[i].sub)}の提出期限"></td><td class="muted">${l==null?'':l>=0?l+'日':'<span class="late">'+(-l)+'日過ぎ</span>'}</td></tr>`}).join('')}
+    ${rows.map(i=>{const d=dueDate(i),l=daysTo(d);return `<tr><td><b>${esc(FLOW[i].sub)}</b></td><td>本人</td><td><input type="date" class="sc dl-in" data-i="${i}" value="${dlDirty&&dlDraft[i]!=null?esc(dlDraft[i]):isoD(d)}" aria-label="${esc(FLOW[i].sub)}の提出期限"></td><td class="muted">${l==null?'':l>=0?l+'日':'<span class="late">'+(-l)+'日過ぎ</span>'}</td></tr>`}).join('')}
     </tbody></table></div>
-    <div class="addrow"><button class="btn primary" type="button" id="dl-save">保存する</button><span class="muted" id="rl-msg"></span></div>
+    <div class="addrow"><button class="btn primary" type="button" id="dl-save">💾 保存する</button><span id="rl-msg">${dlSt()}</span></div>
+    <p class="note">日付を変えたら、必ず「💾 保存する」を押してください。押さずにほかの画面へ移ろうとすると、確認が出ます。</p>
     <p class="note">日付は「期の始まりから何か月目の何日」として保存するので、次の期にも同じ月日で使われます。画面に出る日付は、この提出期限だけです。</p></section>`;
-  app.querySelector('#dl-save').addEventListener('click',()=>{
-    const px=/^(\d{4})(上期|下期)$/.exec(S.period||'');if(!px)return;
+  const mark=e=>{dlDirty=true;if(e&&e.target&&e.target.dataset)dlDraft[e.target.dataset.i]=e.target.value;const t=app.querySelector('#rl-msg');if(t)t.innerHTML=dlSt();app.querySelector('#dl-save').classList.add('dirty')};
+  app.querySelectorAll('.dl-in').forEach(e=>{e.addEventListener('input',mark);e.addEventListener('change',mark)});
+  if(dlDirty)app.querySelector('#dl-save').classList.add('dirty');
+  app.querySelector('#dl-save').addEventListener('click',async()=>{
+    const px=/^(\d{4})(上期|下期)$/.exec(S.period||'');if(!px){toast('期の名前が「2026下期」の形ではないので保存できません',true);return}
     const f=FLOW.map(x=>({t:x.t,d:x.d,admin:x.admin,self:x.self,due:x.due}));
-    app.querySelectorAll('.dl-in').forEach(e=>{const v=/^(\d{4})-(\d{2})-(\d{2})$/.exec(e.value);if(!v)return;
+    let bad='';
+    app.querySelectorAll('.dl-in').forEach(e=>{const v=/^(\d{4})-(\d{2})-(\d{2})$/.exec(e.value);if(!v){bad=FLOW[+e.dataset.i].sub;return}
       f[+e.dataset.i].due={m:(+v[1]*12+(+v[2]-1))-(+px[1]*12+(px[2]==='上期'?0:6)),d:+v[3]}});
-    saveSec('flow',{flow:f})});
+    if(bad){const t=app.querySelector('#rl-msg');if(t)t.innerHTML='<b style="color:var(--bad)">⚠ 「'+esc(bad)+'」の日付が空です。日付を入れてから保存してください。</b>';return}
+    const ok=await saveSec('flow',{flow:f});
+    if(ok){dlDirty=false;dlDraft={};dlSavedAt=new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});if(S.page==='deadline')render()}});
 }
+function dlSt(){
+  if(dlDirty)return '<b style="color:var(--bad)">⚠ 保存していない変更があります。「💾 保存する」を押してください。</b>';
+  if(TEST)return '<span class="muted">テスト用の画面です。ここで保存しても本番には残りません。</span>';
+  return dlSavedAt?'<b style="color:var(--good,#15803d)">✅ 保存しました（'+dlSavedAt+'）</b>':'<span class="muted"></span>'}
 
 /* ---------- 対象者の設定（管理者） ---------- */
 function renderSettings(){
@@ -9331,14 +9358,14 @@ function shell(){
   app=root.querySelector('#hy-app');
   const vs=root.querySelector('#hy-viewer');
   if(vs){vs.innerHTML='<option value="">—</option>'+VIEWERS.filter(v=>v.role==='self').map(v=>`<option value="${v.id}">${esc(v.name)}</option>`).join('');
-    vs.value=V().role==='self'?S.viewer:'';vs.addEventListener('change',()=>{if(!vs.value)return;flush();S.viewer=vs.value;if(['analysis','rules','settings','deadline'].includes(S.page))S.page='home';shell();render()})}
-  root.querySelectorAll('[data-vw]').forEach(b=>b.addEventListener('click',()=>{flush();S.viewer=b.dataset.vw;if(V().role==='self'&&['analysis','rules','settings','person','deadline'].includes(S.page))S.page='home';shell();render()}));
+    vs.value=V().role==='self'?S.viewer:'';vs.addEventListener('change',()=>{if(!vs.value)return;if(!leaveOk()){syncTop();return}flush();S.viewer=vs.value;if(['analysis','rules','settings','deadline'].includes(S.page))S.page='home';shell();render()})}
+  root.querySelectorAll('[data-vw]').forEach(b=>b.addEventListener('click',()=>{if(!leaveOk())return;flush();S.viewer=b.dataset.vw;if(V().role==='self'&&['analysis','rules','settings','person','deadline'].includes(S.page))S.page='home';shell();render()}));
   const hb=root.querySelector('#hy-help');if(hb)hb.addEventListener('click',showHelp);
-  const st=root.querySelector('#hy-side-test');if(st)st.addEventListener('click',()=>{if(TEST){endTest();build();shell();render()}else startTest()});
-  const hp=root.querySelector('#hy-period');if(hp)hp.addEventListener('change',e=>{flush();S.period=e.target.value;S.pleg=null;build();if(S.page==='person'&&S.m[S.pid])S.sel=S.pid;shell();render()});
-  root.querySelectorAll('[data-menu]').forEach(b=>b.addEventListener('click',()=>{flush();S.page=b.dataset.menu;S.pleg=null;build();shell();render();window.scrollTo(0,0)}));
-  const te=root.querySelector('#hy-testend');if(te)te.addEventListener('click',()=>{endTest();build();shell();render();window.scrollTo(0,0)});
-  const np=root.querySelector('#hy-newp');if(np)np.addEventListener('click',()=>{const p=(prompt('新しい期の名前を入力してください（例：2027上期）')||'').trim();if(!p)return;flush();S.period=p;build();shell();render()});
+  const st=root.querySelector('#hy-side-test');if(st)st.addEventListener('click',()=>{if(!leaveOk())return;if(TEST){endTest();build();shell();render()}else startTest()});
+  const hp=root.querySelector('#hy-period');if(hp)hp.addEventListener('change',e=>{if(!leaveOk()){e.target.value=S.period;return}flush();S.period=e.target.value;S.pleg=null;build();if(S.page==='person'&&S.m[S.pid])S.sel=S.pid;shell();render()});
+  root.querySelectorAll('[data-menu]').forEach(b=>b.addEventListener('click',()=>{if(!leaveOk())return;flush();S.page=b.dataset.menu;S.pleg=null;build();shell();render();window.scrollTo(0,0)}));
+  const te=root.querySelector('#hy-testend');if(te)te.addEventListener('click',()=>{if(!leaveOk())return;endTest();build();shell();render();window.scrollTo(0,0)});
+  const np=root.querySelector('#hy-newp');if(np)np.addEventListener('click',()=>{if(!leaveOk())return;const p=(prompt('新しい期の名前を入力してください（例：2027上期）')||'').trim();if(!p)return;flush();S.period=p;build();shell();render()});
 }
 /* 左のメニュー。番号は見えている順に 1 から付ける */
 function navHTML(){
@@ -9391,7 +9418,7 @@ function mount(el){
 }
 /* ほかの画面（タレントなど）から、新しい形のシートの点とランクを出す */
 function calc(v){applyRules();if(isLegacy(v))return null;const e=empById(v.empId);if(!e)return null;const m=memberFrom(e,v),t=total(m);return{seika:seika(m),koudou:koudou(m).a,total:t,rank:rank(t,capB(m))}}
-return {mount,calc,endTest,dirty:()=>(rulesDirty&&!!rlSec)||!!S.sdirty};
+return {mount,calc,endTest,dirty:unsaved,discard,LEAVE_MSG};
 })();
 
 /* ================= 組織図（評価管理の「② 組織図」） =================
