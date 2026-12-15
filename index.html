@@ -1967,7 +1967,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261216.156';
+const APP_VER = 'ver.20261216.157';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
 const APP_NOTIFY = 'ver.20261215.150';
@@ -8348,7 +8348,8 @@ function prevScore(m,it){const {pv}=prevOf(m);
 const prevTag=(m,it)=>{const t=prevScore(m,it);return t?`<div><span class="prevs" title="前の期の点（前の形のシートは、今の基準に直した目安）">${esc(t)}</span></div>`:''};
 /* 振り返り・目標は3つに分けて書く（会社全体・所属チーム・個人）。前は1つの文（文字列）だったので、文字列は old として残して見せる */
 const GP=[['co','会社全体への貢献目標','会社の方針や目標に対して、自分が取り組むこと'],['team','所属チームへの貢献目標','チームの目標に対して、自分の役割として取り組むこと'],['me','個人目標','自分の成長・スキルアップのために取り組むこと']];
-const gpObj=v=>v&&typeof v==='object'?Object.assign({co:'',team:'',me:'',old:''},v):{co:'',team:'',me:'',old:String(v||'')};
+/* 前の1つの欄（文字列）に一時保存した内容は、そのまま「個人目標」の欄に入れる（消さない） */
+const gpObj=v=>{const o=v&&typeof v==='object'?Object.assign({co:'',team:'',me:'',old:''},v):{co:'',team:'',me:String(v||''),old:''};if(o.old&&!o.me){o.me=o.old;o.old=''}return o};
 const gpText=v=>{const o=gpObj(v);return [o.old].concat(GP.map(([k,l])=>o[k]?'【'+l+'】'+nl0+o[k]:'')).filter(x=>String(x).trim()).join(nl0+nl0)};
 const nl0='\n';
 /* 前の形のシートの目標シートの見出し → 3つの区分 */
@@ -8361,10 +8362,10 @@ function prevGoals(m){const {prevP,pv}=prevOf(m);
   return L?{src:L.period+'の目標シート（前の形のシート）',o:gpLegacy(L.sheet)}:null}
 const gpShow=o=>GP.map(([k,l])=>o[k]?`<div class="gp-r"><b>${l}</b><div>${esc(o[k]).replace(/\n/g,'<br>')}</div></div>`:'').join('')+(o.old?`<div class="gp-r"><b>そのほか</b><div>${esc(o.old).replace(/\n/g,'<br>')}</div></div>`:'');
 function gpFields(m,key,ed,ph){const o=gpObj(m[key]);
-  return (o.old?`<div class="gp-r"><b>前に1つの欄に書いた内容</b><div>${esc(o.old).replace(/\n/g,'<br>')}</div></div>`:'')+GP.map(([k,l,h],n)=>`<div class="gp-f"><label for="gp-${key}-${k}"><b>${n+1}. ${l}</b><span class="muted">${h}</span></label>
+  return (o.old?`<div class="gp-r"><b>前に書いた内容</b><div>${esc(o.old).replace(/\n/g,'<br>')}</div></div>`:'')+GP.map(([k,l,h],n)=>`<div class="gp-f"><label for="gp-${key}-${k}"><b>${n+1}. ${l}</b><span class="muted">${h}</span></label>
     ${ed?`<textarea class="sm" id="gp-${key}-${k}" data-gk="${key}" data-gp="${k}" rows="3" style="width:100%" placeholder="${esc(ph[n])}">${esc(o[k])}</textarea>`:txtBox(o[k])}</div>`).join('')}
-/* ① 成果：前期の振り返り・今期の目標 ＋ 成果の数字 */
-function tabSeikaTop(m,b,ed,skEd){if(skEd===undefined)skEd=ed;
+/* ② 目標・振り返り：前期の目標 → 前期の振り返り → 今期の目標 */
+function tabGoal(m,b,ed){
   const {prevP}=prevOf(m),pg=prevGoals(m);
   b.innerHTML=`${secH('','前期の振り返り',prevP?prevP+'を振り返って':'')}
     ${pg?`<div class="gp-prev"><div class="gp-ph">📌 前期の目標 <span class="muted">${esc(pg.src)}</span></div>${gpShow(pg.o)}</div>`:'<p class="muted" style="margin:0 0 6px">前期の目標は、まだ登録されていません。</p>'}
@@ -8372,9 +8373,12 @@ function tabSeikaTop(m,b,ed,skEd){if(skEd===undefined)skEd=ed;
     ${gpFields(m,'review',ed,['前期の目標に対して、できたこと・できなかったこと・その理由','チームの目標に対して、自分がしたことと結果','自分の目標に対して、できたこと・できなかったこと'])}</div>
     ${secH('','今期の目標','')}
     ${prevBox(m,sh=>gpText(sh.goal))}
-    ${gpFields(m,'goal',ed,['例：新規の企業を3社増やすために、紹介の依頼を毎月○件する','例：チームの申請の期限切れを0にするため、毎週の一覧確認を担当する','例：日本語能力試験N1に合格する／Excelの関数を使えるようにする'])}</div>
-    ${secH('',isKpi(m)?'成果目標':'成果の数字',isKpi(m)?'等級4以上は本人が決める':'')}<div id="sk-main"></div></div>`;
+    ${gpFields(m,'goal',ed,['例：新規の企業を3社増やすために、紹介の依頼を毎月○件する','例：チームの申請の期限切れを0にするため、毎週の一覧確認を担当する','例：日本語能力試験N1に合格する／Excelの関数を使えるようにする'])}</div>`;
   b.querySelectorAll('[data-gp]').forEach(t=>t.addEventListener('input',()=>{const k=t.dataset.gk,o=gpObj(m[k]);o[t.dataset.gp]=t.value;m[k]=o;save()}));
+}
+/* ① 成果：成果目標・成果の数字 */
+function tabSeikaTop(m,b,ed,skEd){if(skEd===undefined)skEd=ed;
+  b.innerHTML=`${secH('',isKpi(m)?'成果目標':'成果の数字',isKpi(m)?'等級4以上は本人が決める':'')}<div id="sk-main"></div></div>`;
   tabSeika(m,b.querySelector('#sk-main'),skEd);
 }
 /* ④ 昇給希望：本人の希望金額と理由 ＋ 代表からのフィードバック */
@@ -8819,7 +8823,7 @@ function bindPast(){
 }
 function renderDetail(){
   const m=S.m[S.sel],el=document.getElementById('detail'),ed=canEditAny(m);
-  const tabs=[['seika','成果'],['koudou','行動'],['sougou','総合・グラフ・管理者フィードバック'],['raise','昇給希望・代表フィードバック']];
+  const tabs=[['seika','成果'],['goal','目標・振り返り'],['koudou','行動'],['sougou','総合・グラフ・管理者フィードバック'],['raise','昇給希望・代表フィードバック']];
   if(!tabs.some(t=>t[0]===S.tab))S.tab='seika';
   el.innerHTML=`<div class="head"><div><h2 style="margin:0">${esc(m.name)}　<span class="muted">${gl(m)}／${esc(m.dept)}${m.title?'　'+esc(m.title):''}／評価：${leadName(m)}</span></h2></div>
     ${ed?'<span class="pill p-acc">編集できます</span>':'<span class="pill p-soft">閲覧のみ</span>'}</div>
@@ -8838,7 +8842,7 @@ function renderDetail(){
       if(pd&&snap[m.id]===JSON.stringify(sheetOf(m)))pd.innerHTML='<b style="color:var(--ok)">✅ 保存しました（'+new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})+'）</b>入力した内容は自動で保存されます。';toast('保存しました')},50)});
   const pdm=el.querySelector('#pd-self');if(pdm)pdm.addEventListener('click',()=>{flush();S.viewer='self-'+m.id;S.stab='self';save();render();window.scrollTo(0,0)});
   const body=el.querySelector('#tabbody');
-  ({seika:tabSeikaTop,koudou:tabKoudou,sougou:tabSougou,raise:tabRaise})[S.tab](m,body,ed);
+  ({seika:tabSeikaTop,goal:tabGoal,koudou:tabKoudou,sougou:tabSougou,raise:tabRaise})[S.tab](m,body,ed);
 }
 
 /* 成果目標の表（等級4以上）。selfEd＝項目・実績を書ける、bossEd＝文の型の点を付けられる */
@@ -9227,7 +9231,7 @@ function renderSelf(mid){
   const showB=evAdm()||m.bossPub||m.published;   /* 管理者の評価とメモを本人に見せるか */
   /* 前の形（Excel）の評価シートは、今期のタブには入れず、いちばん上の切り替えで分ける（S.stab==='old'） */
   const hasOld=legacyOf(mid).length>0,OLD=hasOld&&S.stab==='old',lp=hasOld?legacyOf(mid)[0].period:'';
-  const tabs=[['seika','成果'],['self','行動（自己評価）'],['sougou','総合・グラフ・管理者フィードバック'],['raise','昇給希望・代表フィードバック']];
+  const tabs=[['seika','成果'],['goal','目標・振り返り'],['self','行動（自己評価）'],['sougou','総合・グラフ・管理者フィードバック'],['raise','昇給希望・代表フィードバック']];
   if(!OLD&&!tabs.some(t=>t[0]===S.stab))S.stab=S.stab==='fb'||S.stab==='graph'?'sougou':'self';
   app.innerHTML=`
   <section class="hpanel">
@@ -9277,6 +9281,7 @@ function renderSelf(mid){
   /* 前の形（Excel）の評価シート。見るだけ。管理者の今の点は、公開されるまで比べる表に出さない */
   if(S.stab==='old'){tabLegacy(mid,b,showB?m:null);return}
   if(S.stab==='raise'){b.innerHTML=raiseHTML(m,!lockd,false,!!m.ceoPub,null);bindRaise(m,b);return}
+  if(S.stab==='goal'){tabGoal(m,b,!lockd);return}
   if(S.stab==='seika'&&isKpi(m)){tabSeikaTop(m,b,!lockd,false);const sk=b.querySelector('#sk-main');if(sk)tabKpi(m,sk,!lockd,false);return}
   if(S.stab==='seika'){tabSeikaTop(m,b,!lockd,false);const sk=b.querySelector('#sk-main');if(sk)sk.insertAdjacentHTML('afterbegin','<p class="note" style="margin-top:0">成果の数字は管理者が入力します。違っていると思ったら、評価者に相談してください。</p>');return}
   if(S.stab==='sougou'){
