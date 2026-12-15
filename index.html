@@ -516,6 +516,8 @@ button.btn.ghost{background:#fff;color:var(--sub);border:1px solid var(--border)
 .hy .swt{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin:12px 0 10px}
 .hy .swb{font:inherit;text-align:left;padding:10px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);cursor:pointer;font-weight:700;font-size:14.5px;color:var(--fg)}
 .hy .swb small{display:block;font-weight:400;font-size:12px;color:var(--sub);margin-top:2px}
+.hy .swb small.sw-k{font-size:11px;font-weight:700;color:#1f2937;margin-top:1px}
+.hy .swb small.sw-k.in{color:#d92d20}
 .hy .swb.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
 .hy .swb.old.on{border-color:#8a8f98;background:#eceef1;color:#3d434c}
 .hy .pastwrap{background:#f4f5f7;border:2px dashed #b8bdc5;border-radius:12px;padding:12px 14px;margin-top:6px}
@@ -1989,7 +1991,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261216.164';
+const APP_VER = 'ver.20261216.165';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
 const APP_NOTIFY = 'ver.20261215.150';
@@ -8050,7 +8052,7 @@ function nextTask(m){const me=myEmpId(),lead=isMyLead(m,me)?'あなた':leadName
 const taskCell=x=>x.done?'<span class="pill p-ok">公開済み</span>':`${x.late?'<span class="late">遅れ</span>':''}${esc(x.t)}${x.due?'<span class="muted">（'+mdS(x.due)+'まで）</span>':''}`;
 function flowHTML(mode){const ph=S.phase??1,f=FLOW[ph],g=f.go[mode];
   return `<div class="flow">${FLOW.map((s,i)=>`<button type="button" class="step ${i<ph?'done':i===ph?'now':''}" data-ph="${i}" aria-pressed="${i===ph}"><b>${s.t}</b><span>${subDue(i)?'提出期限 '+mdS(subDue(i)):''}</span></button>`).join('')}</div>
-  <div class="flowdetail"><div><b>${f.t}${subDue(ph)?'（提出期限 '+mdS(subDue(ph))+'）':''}</b><p>${mode==='self'?f.self:f.admin}</p></div>${g?`<button class="btn primary" type="button" id="flowgo">${g[1]}</button>`:''}</div>
+  <div class="flowdetail"><div><b>${f.t}${subDue(ph)?'（提出期限 '+mdS(subDue(ph))+'）':''}</b>${mode==='self'?'':'<p>'+f.admin+'</p>'}</div>${g?`<button class="btn primary" type="button" id="flowgo">${g[1]}</button>`:''}</div>
   <p class="note">段階をクリックすると、その時点でやることの説明が出ます。</p>`}
 function bindFlow(mode){
   document.querySelectorAll('[data-ph]').forEach(b=>b.addEventListener('click',()=>{S.phase=+b.dataset.ph;save();render()}));
@@ -9273,7 +9275,7 @@ function renderSelf(mid){
     <div class="head"><h1>わたしの評価　<span class="muted">${esc(m.name)}／${gl(m)}／${esc(m.dept)}</span></h1><span class="pill ${st[1]}">${st[0]}</span></div>
     ${flowHTML('self')}
     <p class="note">本人の画面では、自分の評価だけが見られます。${evAdm()?'管理者は、本人から聞いた自己評価とエピソードを、ここで代わりに入力できます。':''}</p>
-    ${hasOld?`<div class="swt" role="group" aria-label="今期と前の評価の切り替え"><button type="button" class="swb ${OLD?'':'on'}" data-sw="now" aria-pressed="${!OLD}">✏️ 今期の評価シート（${esc(S.period)}）<small>ここで入力して提出します</small></button><button type="button" class="swb old ${OLD?'on':''}" data-sw="old" aria-pressed="${OLD}">🕘 前の評価（見るだけ）<small>${esc(lp)}まで・前の形のシート</small></button></div>`:''}
+    ${hasOld?`<div class="swt" role="group" aria-label="今期と前の評価の切り替え"><button type="button" class="swb ${OLD?'':'on'}" data-sw="now" aria-pressed="${!OLD}">✏️ 今期の評価シート（${esc(S.period)}）<small class="sw-k in">記入</small></button><button type="button" class="swb old ${OLD?'on':''}" data-sw="old" aria-pressed="${OLD}">🕘 前期の評価シート（${esc(lp)}）<small class="sw-k">閲覧</small></button></div>`:''}
     ${OLD?'':sheetHead(m)}
     ${OLD?'':`<div class="tabs" role="tablist">${tabs.map(([k,l],n)=>`<button class="tab" role="tab" type="button" data-stab="${k}" aria-selected="${S.stab===k}">${'①②③④⑤⑥'[n]} ${l}${TAB_HINT[k]?`<small class="tabh">${TAB_HINT[k]}</small>`:''}</button>`).join('')}</div>`}
     ${OLD?`<div class="pastwrap"><div class="pastban">👁 これは前の期のシートです。見るだけで、ここでは入力しません。<span style="flex:1"></span><button type="button" class="btn small" data-sw="now">今期のシートにもどる</button></div><div id="sbody"></div></div>`:''}
