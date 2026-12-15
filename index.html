@@ -313,8 +313,14 @@ button.btn.ghost{background:#fff;color:var(--sub);border:1px solid var(--border)
 .dsh-r{display:flex;align-items:center;gap:8px;font-size:13px;padding:7px 0;border-top:1px solid var(--border)}
 .dsh-r .g{flex:1;min-width:0}
 .dsh-p{font-size:11.5px;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.hy .bsel{float:left;margin:2px 8px 0 0}.hy .bsel input{width:16px;height:16px;cursor:pointer}
+.hy .bwho{display:inline-block;margin:4px 0 2px;font-size:12px;padding:2px 8px;border-radius:999px;background:#fff1e6;color:#c2410c;font-weight:700}
+.hy .bsplit{margin-top:12px;padding:10px 12px;border-radius:10px;background:#fff7ed;border:1px solid #fed7aa}
+.hy .grph .bgc{width:15px;height:15px;vertical-align:-2px;margin-right:4px;cursor:pointer}
+.hy ul.asg{margin:4px 0 12px;padding-left:20px;line-height:1.8}
 .dsh-grp{margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid var(--border)}
 .dsh-grp h3{margin:0;font-size:14px}.dsh-grp>p{margin:2px 0 4px;font-size:12px}
+.dsh-grp.ask{border-left:4px solid #c2410c;background:#fff7ed}.dsh-grp.asked{border-left:4px solid #64748b}
 .dsh-grp.main{border-left:4px solid var(--accent,#0f766e)}.dsh-grp.sub{border-left:4px solid #cbd5e1;background:#f8fafc}
 .dsh-due{display:inline-flex;align-items:baseline;gap:8px;white-space:nowrap}
 .dsh-due b{font-size:15px;font-weight:800;color:var(--text,#1f2937)}
@@ -2017,7 +2023,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261216.170';
+const APP_VER = 'ver.20261216.171';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
 const APP_NOTIFY = 'ver.20261215.150';
@@ -7910,8 +7916,8 @@ function mk(name,grade,dept,title,lead,mix,kind){
     mix:{tanto:mix[0],eigyo:mix[1],kanri:mix[2]},companies:0,workers:0,moved:{a:0,t:0},
     rates:{newJob:[0,0],oldJob:[0,0],newDec:[0,0],oldDec:[0,0]},decided:0,kaizen:0,
     self:sc([],grade),boss:sc([],grade),peer:{},peerBy:'',peerFb:'',peerSub:false,peerAt:'',loc:newLoc(),
-    cap:false,fb:'',ceo:'',ep:{},memo:{},memoPub:{},gyomu:null,kmin:{},mf:{},goal:'',review:'',raiseAmt:'',raiseWhy:'',ceoPub:false,mendan:'',bossPub:false,kpi:[],kpiP:{}}}
-const SHEET_KEYS=['submitted','published','seikaIn','mix','companies','workers','moved','rates','decided','kaizen','self','boss','peer','peerBy','peerFb','peerSub','peerAt','loc','cap','fb','ceo','ep','memo','memoPub','gyomu','kmin','mf','goal','review','raiseAmt','raiseWhy','ceoPub','mendan','bossPub','kpi','kpiP'];
+    cap:false,fb:'',ceo:'',ep:{},memo:{},memoPub:{},gyomu:null,kmin:{},mf:{},goal:'',review:'',raiseAmt:'',raiseWhy:'',ceoPub:false,mendan:'',bossPub:false,kpi:[],kpiP:{},bossBy:{}}}
+const SHEET_KEYS=['submitted','published','seikaIn','mix','companies','workers','moved','rates','decided','kaizen','self','boss','peer','peerBy','peerFb','peerSub','peerAt','loc','cap','fb','ceo','ep','memo','memoPub','gyomu','kmin','mf','goal','review','raiseAmt','raiseWhy','ceoPub','mendan','bossPub','kpi','kpiP','bossBy'];
 
 /* 業務管理システムの数字を読む。数え方は業務管理のデータベースの eval_stats 関数1か所にまとめてある（マイページ「8. 評価制度」と同じ数字）。
    人は従業員のメールアドレスで結びつける。評価の結果は業務管理には書かない（業務管理はログインなしで読めるため） */
@@ -8038,18 +8044,34 @@ function statusOf(m){if(m.published)return['フィードバック公開済み','
 let saveT=null;
 function save(){clearTimeout(saveT);saveT=setTimeout(()=>{saveT=null;persist(S.m,S.period)},500)}
 function flush(){if(saveT){clearTimeout(saveT);saveT=null;persist(S.m,S.period)}}
+/* ほかの人（メイン／サブの相手）の担当の項目は、データベースの値を使う＝ 同時に書いても相手の点を消さない */
+function takeOthers(m,dbs,br){items(m.grade).forEach(k=>{if(bossOwner(m,k)===br)return;
+  ['boss','memo','mf'].forEach(f=>{const src=(dbs&&dbs[f])||{};m[f]=Object.assign({},m[f]||{});if(src[k]===undefined){if(f==='boss')m[f][k]=null;else delete m[f][k]}else m[f][k]=src[k]})})}
+async function persistLead(mm,period){
+  for(const id of Object.keys(mm)){const m=mm[id],br=bossRole(m);if(!br||!m.lead2)continue;
+    const js=JSON.stringify(sheetOf(m));if(snap[id]===js)continue;const prev=snap[id];snap[id]=js;
+    const base=JSON.parse(prev||'{}'),bbCh=JSON.stringify(base.bossBy||{})!==JSON.stringify(m.bossBy||{});
+    try{const res=await q(sb.rpc('save_boss_items',{p_emp:id,p_period:period,p_boss:m.boss||{},p_memo:m.memo||{},p_mf:m.mf||{},p_bossby:bbCh?(m.bossBy||{}):null}));
+      const ev=data.evaluations.find(v=>v.empId===id&&v.period===period&&!isLegacy(v));if(ev&&res)ev.sheet=res;
+      if(res){m.bossBy=res.bossBy||{};takeOthers(m,res,br)}snap[id]=JSON.stringify(sheetOf(m));
+      const el=document.getElementById('hy-saved');if(el)el.textContent='保存しました '+new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
+    }catch(e){snap[id]=prev;const el=document.getElementById('hy-saved');if(el)el.textContent='保存できませんでした'}}}
 async function persist(mm,period){
   if(TEST){const el=document.getElementById('hy-saved');if(el)el.textContent='テスト用（保存しません）';return}
-  if(!evAdm())return;
+  if(!evAdm()){if(V().role==='lead')await persistLead(mm,period);return}
   for(const id of Object.keys(mm)){
-    const m=mm[id],sheet=sheetOf(m),js=JSON.stringify(sheet);
+    const m=mm[id];let sheet=sheetOf(m),js=JSON.stringify(sheet);
     if(snap[id]===js)continue;
     const st=m.published?'確定':m.submitted?'上長評価中':bavg(m,m.self).n?'自己評価中':'目標設定';
     let ev=data.evaluations.find(v=>v.empId===id&&v.period===period&&!isLegacy(v));
     const prev=snap[id];snap[id]=js;
     try{
       if(!ev){ev=newEvalObj(id,period);ev.sheet=sheet;ev.status=st;data.evaluations.push(ev);await q(sb.from('evaluations').insert(evalToDb(ev)))}
-      else{const full=Object.assign({},ev.sheet&&typeof ev.sheet==='object'?ev.sheet:{},sheet);ev.sheet=full;ev.status=st;await q(sb.from('evaluations').update({sheet:full,status:st}).eq('id',ev.id))}
+      else{const br=bossRole(m);
+        if(br&&m.lead2){const r=await q(sb.from('evaluations').select('sheet').eq('id',ev.id).maybeSingle());const dbs=(r&&r.sheet)||{};
+          const base=JSON.parse(prev||'{}');if(JSON.stringify(base.bossBy||{})===JSON.stringify(m.bossBy||{}))m.bossBy=dbs.bossBy||{};
+          takeOthers(m,dbs,br);sheet=sheetOf(m);snap[id]=JSON.stringify(sheet)}
+        const full=Object.assign({},ev.sheet&&typeof ev.sheet==='object'?ev.sheet:{},sheet);ev.sheet=full;ev.status=st;await q(sb.from('evaluations').update({sheet:full,status:st}).eq('id',ev.id))}
       const tm=new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
       const el=document.getElementById('hy-saved');if(el)el.textContent='保存しました '+tm;
       const pd=document.getElementById('pd-saved');if(pd)pd.innerHTML='<b style="color:var(--ok)">✅ 保存しました（'+tm+'）</b>入力した内容は自動で保存されます。';
@@ -8244,7 +8266,14 @@ function evLead(){return !evAdm()&&myRank()>=2&&!evSelfOnly()}
 function visIds(){const me=myEmpId(),u=myUser(),extra=(u&&u.evalView)||[];
   return evAdm()?Object.keys(S.m):Object.keys(S.m).filter(id=>id===me||isMyLead(S.m[id],me)||(evLead()&&extra.includes(id)))}
 function canOpen(id){return evAdm()||(id!==myEmpId()&&visIds().includes(id))}
-function canEdit(m,item){return V().role==='admin'}
+/* 管理者の評価の担当（メイン／サブ）。bossBy[項目]==='sub' ならサブが評価、それ以外はメイン */
+function bossRole(m){const me=myEmpId();return !me||!m?'':m.lead===me?'main':(m.lead2&&m.lead2===me)?'sub':''}
+function bossOwner(m,it){return m.lead2&&m.bossBy&&m.bossBy[it]==='sub'?'sub':'main'}
+function bossSubItems(m){return m.lead2?items(m.grade).filter(k=>bossOwner(m,k)==='sub'):[]}
+function canSplit(m){return !!m.lead2&&(V().role==='admin'||(V().role==='lead'&&!!bossRole(m)))}
+/* 点・メモ：メインとサブ（サブがいる人）は、自分の担当の項目だけ。ほかの全体管理はすべて */
+function canEdit(m,item){const r=V().role;if(r!=='admin'&&r!=='lead')return false;const br=bossRole(m);
+  if(br&&m.lead2)return bossOwner(m,item)===br;return r==='admin'}
 function canEditAny(m){return V().role==='admin'}
 
 /* ---------- 描画 ---------- */
@@ -8264,6 +8293,7 @@ function render(){
   if(evSelfOnly()&&!['list','org','team'].includes(S.page))S.page='list';
   if(S.page==='team'){renderTeam();return}   /* 本人の分だけの人：自分の評価シートと組織図のみ */
   if(S.page==='overview'){renderOverview();return}
+  if(S.page==='assign'){if(v.role==='self'&&!evAdm())S.page='list';else{renderAssign();return}}
   if(S.page==='org'){ORG.render(app);return}
   if((S.page==='rules'||S.page==='deadline')&&!evAdm())S.page='home';
   if(S.page==='analysis'&&v.role==='self')S.page='home';
@@ -8574,6 +8604,17 @@ function teamHTML(){
     <p class="note">「設定で選べる」は、前の形のまま残してあります。各見出しの「基準を変える」（成果の数え方の「チーム案を入れる」）で採用できます。テスト用で試してから、本番で保存してください。</p></div>`}
 
 /* ---------- 評価制度の概要 ---------- */
+/* 【管理者評価担当の振り分けについて】メイン・サブ・項目のお願い・チェックの説明と、いまの振り分け */
+function renderAssign(){const ids=visIds().filter(id=>S.m[id]);
+  const rows=ids.map(id=>S.m[id]).sort((a,b)=>(a.empNo||'zzz').localeCompare(b.empNo||'zzz')).map(m=>{const n=bossSubItems(m).length;
+    return `<tr><td>${esc(m.name)}</td><td>${esc(leadOne(m.lead))}</td><td>${m.lead2?esc(leadOne(m.lead2)):'<span class="muted">なし</span>'}</td><td class="n">${m.lead2?(n?n+' 項目':'<span class="muted">0</span>'):'—'}</td></tr>`}).join('');
+  app.innerHTML=`<section class="hpanel"><h1>【管理者評価担当の振り分けについて】</h1>
+  <h3>1. メインとサブ</h3><ul class="asg"><li>評価の対象の人には、<b>メインの評価者</b>がいます。人によって<b>サブの評価者</b>もいます。</li><li>管理者の評価（③ 行動評価の点とメモ）は、<b>最初はすべてメイン</b>がつけます。</li><li>だれがメインかサブかは、「対象者」のページで決めます（全体管理だけが変えられます）。</li></ul>
+  <h3>2. 項目をお願いする</h3><ul class="asg"><li>サブがいる人の「③ 行動評価」の上に、<b>管理者の評価の振り分け</b>が出ます。</li><li>各項目の左の<b>チェック</b>を入れると、その項目は<b>サブが評価</b>します。項目の下に「この項目は〇〇が評価」と出ます。チェックしない項目は、メインが評価します。</li><li><b>まとめて選ぶ</b>：「すべて選ぶ」で全部の項目、分類の見出しのチェックで、その分類の項目をまとめて選べます。</li><li>選んだら「〇〇にお願いする」を押します。相手のダッシュボードに「〇〇からのお願い」と出ます。</li><li>戻すときは、チェックを外します。サブの画面では「〇〇にお願いする」で、チェックを外した項目をメインに戻します。</li></ul>
+  <h3>3. 点を入れられる人</h3><ul class="asg"><li>点とメモを入れられるのは、その項目の担当（メインかサブ）だけです。ほかの人の担当の項目は、灰色で選べません。</li><li>メインとサブが同じ人のシートを同時に開いていても、それぞれの担当の項目だけが保存されるので、相手の点は消えません。</li></ul>
+  <h3>4. ダッシュボード</h3><ul class="asg"><li><b>〇〇からのお願い</b>（オレンジ）：お願いされた項目と、済んだ数、期限（管理者の評価の期限）。</li><li><b>〇〇にお願いしている項目</b>（灰色）：お願いした項目と、相手がどこまで済ませたか。</li><li>「あなたが評価する人」は、<b>メインで評価する人</b>と<b>サブで入っている人</b>に分けて出ます。</li></ul>
+  <h3>5. いまの振り分け（${esc(S.period)}）</h3><div class="tw"><table><thead><tr><th>名前</th><th>メイン</th><th>サブ</th><th class="n">サブが評価する項目</th></tr></thead><tbody>${rows||'<tr><td colspan="4" class="muted">まだいません</td></tr>'}</tbody></table></div>
+  </section>`}
 function renderOverview(){
   const gname={'5':'等級5','4M':'等級4M','4S':'等級4S','3':'等級3','2':'等級2','1':'等級1','L':'現地スタッフ','P':'アルバイト'};
   const pct=x=>Math.round(x*100)+'%';
@@ -9066,9 +9107,13 @@ const selv=v=>v===''?null:v===NA?NA:+v;
 
 function tabKoudou(m,b){
   const s=bavg(m,m.self),k=koudou(m),ex=EXTRA[m.grade]||[],PL=m.kind==='local',pa=bavg(m,m.peer||{}),ceA=canEditAny(m);
+  const sp=canSplit(m),subN=m.lead2?leadOne(m.lead2):'',mainN=leadOne(m.lead),br=bossRole(m),askTo=br==='sub'?mainN:subN,its=items(m.grade),nSub=bossSubItems(m).length;
+  const gth=(n,l,cs,list,gi)=>sp?grpTh(n,l,cs).replace('<span class="gno">',`<input type="checkbox" class="bgc" data-bg="${gi}" ${list.every(x=>bossOwner(m,x)==='sub')?'checked':''} aria-label="${esc(l)}をまとめて選ぶ"> <span class="gno">`):grpTh(n,l,cs);
   const row=(it,i)=>{const sv=m.self[it],bv=m.boss[it],d=(numv(sv)!=null&&numv(bv)!=null)?bv-sv:null,na=canNA(it);
     const D=DESC[it],ce=canEdit(m,it),own=m.kmin&&m.kmin[it]!=null,low=numv(bv)!=null&&isWeak(it,numv(bv),m);
-    return `<tr><td class="item"><div class="iname"><span class="ino">${i+1}</span>${esc(it)}${NEW.has(it)?'<span class="new">新</span>':''}${MUST.includes(it)?'<span class="pill p-warn">必須</span>':''}${it.indexOf('企業：')===0?' <span class="muted">（営業部の部長の意見を聞いて付ける）</span>':''}</div>
+    const own2=bossOwner(m,it)==='sub';
+    return `<tr><td class="item">${sp?`<label class="bsel" title="チェックすると、この項目は${esc(subN)}が評価します"><input type="checkbox" data-bk="${i}" ${own2?'checked':''} aria-label="${esc(it)}を${esc(subN)}が評価する"></label>`:''}<div class="iname"><span class="ino">${i+1}</span>${esc(it)}${NEW.has(it)?'<span class="new">新</span>':''}${MUST.includes(it)?'<span class="pill p-warn">必須</span>':''}${it.indexOf('企業：')===0?' <span class="muted">（営業部の部長の意見を聞いて付ける）</span>':''}</div>
+    ${m.lead2&&own2?`<div><span class="bwho">この項目は${esc(subN)}が評価</span></div>`:''}
     ${D?`<div class="idesc">${esc(D[0])}</div><details><summary>5点〜1点の姿</summary><dl class="lv">${[5,4,3,2,1].map((p,j)=>`<dt>${p}点</dt><dd>${esc(D[j+1])}</dd>`).join('')}</dl></details>`:''}</td>
     <td class="n"><select class="sc" id="km-${i}" aria-label="${esc(it)}の基準点数" ${ceA?'':'disabled'} title="この人だけ基準点数を変えるときに選ぶ">${[['',stdMin(it)+'（会社）']].concat([1,2,3,4,5].map(n=>[String(n),n+'（この人）'])).map(([v,l])=>`<option value="${v}" ${(own?String(m.kmin[it]):'')===v?'selected':''}>${l}</option>`).join('')}</select>${own?'<div><span class="pill p-acc">個人</span></div>':''}</td>
     <td class="n">${sv==null?'<span class="muted">未入力</span>':showv(sv)}</td>${PL?`<td class="n">${scoreSel('pr-'+i,m.peer[it],!ceA,na)}</td>`:''}
@@ -9088,9 +9133,11 @@ function tabKoudou(m,b){
       ?`<span class="pill p-ok">公開中</span><span>管理者の評価とメモを、本人に公開しています。</span><span style="flex:1"></span>${ceA?'<button class="btn" type="button" id="bosspub">公開をやめる</button>':''}`
       :`<span class="pill p-soft">非公開</span><span>管理者の評価とメモは、まだ本人に見えません。メモと点は、書くたびに保存されます。</span><span style="flex:1"></span>${ceA?'<button class="btn primary" type="button" id="bosspub">管理者の評価とメモを本人に公開する</button>':''}`}</div>
   ${PL?`<div class="addrow"><label for="peerby" class="muted">チーム評価の担当</label><select class="sc" id="peerby" ${ceA?'':'disabled'}><option value="">未設定</option>${data.employees.filter(e=>e.status==='在籍'&&e.evalTarget&&GCODE(e.grade)!=='L'&&GCODE(e.grade)!=='P').map(e=>`<option value="${e.id}" ${m.peerBy===e.id||m.peerBy===empName(e.id)?'selected':''}>${esc(empName(e.id))}</option>`).join('')}</select><span class="muted">チーム評価の平均：${pa.a==null?'未入力':f1(pa.a)}（総合点には入れず、管理者が評価するときの参考にします）${m.peerSub?'　<span class="pill p-ok">提出済み '+esc(m.peerAt||'')+'</span>':'　<span class="pill p-soft">未提出</span>'}</span></div>`:''}
+  ${sp?`<div class="bsplit"><b>管理者の評価の振り分け</b><span class="muted">メイン：${esc(mainN)} ／ サブ：${esc(subN)}。チェックした項目は、${esc(subN)}が評価します（チェックしない項目は${esc(mainN)}）。</span>
+    <div class="addrow" style="margin:6px 0 0"><label class="chk" for="bk-all" style="margin:0"><input type="checkbox" id="bk-all" ${nSub===its.length?'checked':''}><span><b>すべて選ぶ</b></span></label><span class="muted">チェック ${nSub} / ${its.length} 項目</span><span style="flex:1"></span><button class="btn primary" type="button" id="bk-ask">${esc(askTo)}にお願いする</button></div></div>`:''}
   <div class="tw" style="margin-top:12px"><table><thead><tr><th>項目</th><th class="n" title="これより低い点だと「基準より下」。会社の基準を、この人だけ変えられます">基準点数</th><th class="n">自己評価</th>${PL?'<th class="n">チーム評価</th>':''}<th>本人のエピソード</th><th>管理者メモ</th><th class="n">管理者の評価</th><th class="n">差</th></tr></thead><tbody>
-    ${BEHAVIOR.map((g,gi)=>grpTh(gi+1,g.g,PL?8:7)+g.items.map(it=>row(it,i++)).join('')).join('')}
-    ${ex.length?grpTh(BEHAVIOR.length+1,gl(m)+'の役割の項目',PL?8:7)+ex.map(it=>row(it,i++)).join(''):''}
+    ${BEHAVIOR.map((g,gi)=>gth(gi+1,g.g,PL?8:7,g.items,gi)+g.items.map(it=>row(it,i++)).join('')).join('')}
+    ${ex.length?gth(BEHAVIOR.length+1,gl(m)+'の役割の項目',PL?8:7,ex,BEHAVIOR.length)+ex.map(it=>row(it,i++)).join(''):''}
   </tbody></table></div>
   ${PL?`${secH('','チーム評価担当のフィードバック',m.peerSub?'提出済み '+(m.peerAt||''):'まだ提出されていません')}<textarea id="peerfb" rows="4" style="width:100%" ${ceA?'':'disabled'} aria-label="チーム評価担当のフィードバック" placeholder="チーム評価の担当が、提出の前に書きます">${esc(m.peerFb||'')}</textarea></div>`:''}
   ${m.submitted&&canEditAny(m)?'<div class="addrow"><span class="pill p-acc">自己評価 提出済み</span><button class="btn" type="button" id="sendback">本人に差し戻す</button></div>':''}
@@ -9103,6 +9150,13 @@ function tabKoudou(m,b){
     const km=b.querySelector('#km-'+j);if(km)km.addEventListener('change',()=>{m.kmin=Object.assign({},m.kmin||{});if(km.value==='')delete m.kmin[it];else m.kmin[it]=+km.value;save();render()});
     const pr=b.querySelector('#pr-'+j);if(pr)pr.addEventListener('change',()=>{m.peer[it]=selv(pr.value);save();render()});
   });
+  /* 振り分けのチェック：項目ごと・分類ごと・すべて */
+  const setBy=(list,on)=>{m.bossBy=Object.assign({},m.bossBy||{});list.forEach(x=>{if(on)m.bossBy[x]='sub';else delete m.bossBy[x]});save();render()};
+  b.querySelectorAll('[data-bk]').forEach(c=>c.addEventListener('change',()=>setBy([its[+c.dataset.bk]],c.checked)));
+  b.querySelectorAll('[data-bg]').forEach(c=>{const gi=+c.dataset.bg,list=gi<BEHAVIOR.length?BEHAVIOR[gi].items:ex;const n=list.filter(x=>bossOwner(m,x)==='sub').length;c.indeterminate=n>0&&n<list.length;c.addEventListener('change',()=>setBy(list,c.checked))});
+  const ba=b.querySelector('#bk-all');if(ba){ba.indeterminate=nSub>0&&nSub<its.length;ba.addEventListener('change',()=>setBy(its,ba.checked))}
+  const bk=b.querySelector('#bk-ask');if(bk)bk.addEventListener('click',async()=>{clearTimeout(saveT);await persist(S.m,S.period);const n=bossSubItems(m).length;
+    toast(br==='sub'?(n?'チェックを外した項目を'+mainN+'に戻しました（'+subN+'の担当は '+n+' 項目）':'すべての項目を'+mainN+'に戻しました'):(n?subN+'に '+n+' 項目をお願いしました。'+subN+'のダッシュボードに出ます':'お願いしている項目はありません'))});
   const pb=b.querySelector('#peerby');if(pb)pb.addEventListener('change',()=>{m.peerBy=pb.value;save()});
   const pf=b.querySelector('#peerfb');if(pf)pf.addEventListener('input',()=>{m.peerFb=pf.value;save()});
   const bp=b.querySelector('#bosspub');if(bp)bp.addEventListener('click',()=>{if(!m.bossPub&&!confirm(m.name+'さんに、管理者の評価（点）とメモをすべて公開します。よろしいですか？'))return;m.bossPub=!m.bossPub;save();render();toast(m.bossPub?'管理者の評価とメモを公開しました':'公開をやめました')});
@@ -9614,7 +9668,7 @@ function navHTML(){
   const tm=teamHas()?[['team','チーム評価（現地スタッフ）']]:[];
   const groups=evSelfOnly()?[['',[['list','わたしの評価']].concat(tm)],['知る',[['org','組織図']]]]
     :self?[['',[['list','わたしの評価']].concat(tm)],['知る',[['overview','評価制度'],['org','組織図']]]]
-    :[['評価する',[['list','評価シート'],['analysis','分析']]],['知る',[['overview','評価制度'],['org','組織図']]]].concat(adm?[['管理',[['settings','対象者'],['deadline','提出期限'],['rules','基準']]]]:[]);
+    :[['評価する',[['list','評価シート'],['analysis','分析']]],['知る',[['overview','評価制度'],['org','組織図']]]].concat(adm?[['管理',[['settings','対象者'],['deadline','提出期限'],['rules','基準'],['assign','管理者評価担当の振り分け']]]]:[['管理',[['assign','管理者評価担当の振り分け']]]]);
   let n=0;
   const body=groups.map(([h,its])=>{const l=its.filter(([k])=>!TEST||(k!=='org'&&k!=='settings'));if(!l.length)return '';
     return (h?`<div class="gh">${ic({'評価する':'pen','知る':'book','管理':'gear'}[h]||'')}${h}</div>`:'')+l.map(([k,lb])=>`<button type="button" data-menu="${k}" ${S.page===k||(k==='list'&&S.page==='person')?'aria-current="page"':''}><span class="no">${++n}</span>${lb}</button>`).join('')}).join('');
@@ -9706,12 +9760,21 @@ function dshMine(M){const me=myEmpId(),m=me&&M[me];if(!m)return '';const due=m.k
   const left=t.filter(x=>!x.ok&&!x.opt&&!(m.submitted&&x.tab!=='seika'&&!x.team)).length;
   return `<div class="panel dsh"><h2>あなたのやること <span class="en">${dshEsc(S.period)}</span></h2>${left?'':'<p class="dsh-done">いまやることはありません。</p>'}${rows}
     <p class="muted" style="margin:10px 0 0">このあと：代表の査定（${mdS(dueDate(4))}まで）→ フィードバックの公開（${mdS(dueDate(5))}ごろ）。公開されたら「わたしの評価」の「総合」に出ます。</p></div>`}
+/* メイン／サブの「お願い」：お願いされた項目と、お願いしている項目 */
+function dshAsk(L,me){const inc={},out={};
+  L.forEach(m=>{const S2=bossSubItems(m);if(!S2.length)return;const done=S2.filter(k=>m.boss&&m.boss[k]!=null&&m.boss[k]!=='').length;
+    const r={m,its:S2,done};if(m.lead2===me)(inc[m.lead]=inc[m.lead]||[]).push(r);else if(m.lead===me)(out[m.lead2]=out[m.lead2]||[]).push(r)});
+  const myN=dshEsc(empName(me)||'あなた'),due=dueDate(4);
+  const line=(r,whoN,mine)=>`<div class="dsh-r"><span class="g">${dshEsc(r.m.name)}<br><span class="muted">この項目は${whoN}が評価：${r.its.map(dshEsc).join('／')}${mine?'（済み '+r.done+' / '+r.its.length+'）':''}</span></span>${mine?(r.done===r.its.length?'<span class="dsh-p grn">済み</span>':(due?dshDays(due):'')):`<span class="dsh-p ${r.done===r.its.length?'grn':'yel'}">${whoN} ${r.done} / ${r.its.length}</span>`}<button type="button" class="dsh-o" onclick="dshOpen('${r.m.id}')">開く</button></div>`;
+  const box=(cls,ttl,rs,whoN,mine)=>`<div class="dsh-grp ${cls}"><h3>${ttl} <span class="en">${rs.length}名・${rs.reduce((a,r)=>a+r.its.length,0)}項目</span></h3>${rs.map(r=>line(r,whoN,mine)).join('')}</div>`;
+  return Object.keys(inc).map(f=>box('ask',dshEsc(leadOne(f))+'からのお願い',inc[f],myN,true)).join('')+Object.keys(out).map(t=>box('asked',dshEsc(leadOne(t))+'にお願いしている項目',out[t],dshEsc(leadOne(t)),false)).join('')}
+function dshAskPanel(M){const me=myEmpId(),h=dshAsk(Object.values(M).filter(m=>isMyLead(m,me)&&m.id!==me),me);return h?`<div class="panel dsh"><h2>管理者の評価のお願い <span class="en">メインとサブの振り分け</span></h2>${h}</div>`:''}
 function dshLead(M){const me=myEmpId(),L=Object.values(M).filter(m=>isMyLead(m,me)&&m.id!==me);if(!L.length)return '';
   /* メインで評価する人を先に、サブで入っている人をあとに分けて出す */
   const mainL=L.filter(m=>m.lead===me),subL=L.filter(m=>m.lead!==me);
   const one=m=>{const x=nextTask(m);return `<div class="dsh-r"><span class="g">${dshEsc(m.name)}<br><span class="muted">${x.done?'公開済み':dshEsc(x.t)+'・'+dshEsc(x.who)}</span></span>${x.done?'<span class="dsh-p grn">公開済み</span>':(x.due?dshDays(x.due):'')}<button type="button" class="dsh-o" onclick="dshOpen('${m.id}')">開く</button></div>`};
   const grp=(ttl,note,A,cls)=>A.length?`<div class="dsh-grp ${cls}"><h3>${ttl} <span class="en">${A.length}名・本人の提出 ${A.filter(m=>m.submitted).length} / ${A.length}</span></h3><p class="muted">${note}</p>${A.map(one).join('')}</div>`:'';
-  return `<div class="panel dsh"><h2>あなたが評価する人</h2>${grp('メインで評価する人','あなたが中心になって、管理者の評価をつけます。',mainL,'main')}${grp('サブで入っている人','メインの評価者といっしょに見る人です。',subL,'sub')}</div>`}
+  return `<div class="panel dsh"><h2>あなたが評価する人</h2>${dshAsk(L,me)}${grp('メインで評価する人','あなたが中心になって、管理者の評価をつけます。',mainL,'main')}${grp('サブで入っている人','メインの評価者といっしょに見る人です。',subL,'sub')}</div>`}
 function dshRep(M){const L=Object.values(M),mt=L.filter(m=>!m.mendan).length,wait=L.filter(m=>dshBossDone(m)&&!String(m.ceo||'').trim()).length;
   const dep={};L.forEach(m=>{const d=m.dept||'未設定';dep[d]=dep[d]||[0,0];dep[d][1]++;if(m.submitted)dep[d][0]++});
   const late=L.map(m=>({m,x:nextTask(m)})).filter(o=>!o.x.done&&o.x.late);
@@ -9724,8 +9787,8 @@ function dshRep(M){const L=Object.values(M),mt=L.filter(m=>!m.mendan).length,wai
 function dash(){applyRules();const M=dshMembers();
   if(myRank()>=3){const L=Object.values(M),yet=L.filter(m=>!m.submitted).length,d=subDue(3),late=d&&today0()>d;
     return `<div class="panel dsh"><h2>評価の進み具合 <span class="en">${dshEsc(S.period)}</span></h2><p style="margin:0 0 10px">${dshStage()}</p>${dshCards(M,['self','boss','men','pub'])}
-      ${yet?`<div class="dsh-r" style="margin-top:8px"><span class="dsh-p ${late?'red':'yel'}">${late?'遅れ':'まだ'}</span><span class="g">自己評価がまだの人 ${yet}名</span><button type="button" class="dsh-o" onclick="dshToggle('self',1)">一覧を開く</button></div>`:''}</div>`}
-  if(evAll())return dshRep(M);
+      ${yet?`<div class="dsh-r" style="margin-top:8px"><span class="dsh-p ${late?'red':'yel'}">${late?'遅れ':'まだ'}</span><span class="g">自己評価がまだの人 ${yet}名</span><button type="button" class="dsh-o" onclick="dshToggle('self',1)">一覧を開く</button></div>`:''}</div>`+dshAskPanel(M)}
+  if(evAll())return dshRep(M)+dshAskPanel(M);
   return dshMine(M)+(myRank()>=2?dshLead(M):'')||'<div class="panel"><h2>あなたのやること</h2><p class="muted">いま評価の対象になっていません。やることはありません。</p></div>'}
 window.dshToggle=(k,force)=>{dshOpenK=force?k:(dshOpenK===k?null:k);const y=window.scrollY;window.render();window.scrollTo(0,y);if(force){const e=document.querySelector('.dsh-lst');if(e)e.scrollIntoView({block:'nearest'})}};
 window.dshOpen=id=>{window._hyOpen=id;window.go('evals')};
