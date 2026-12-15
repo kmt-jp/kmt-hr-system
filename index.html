@@ -1959,7 +1959,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261215.154';
+const APP_VER = 'ver.20261215.155';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
 const APP_NOTIFY = 'ver.20261215.150';
@@ -8803,9 +8803,9 @@ function renderDetail(){
     <div class="tabs" role="tablist">${tabs.map(([k,l],n)=>`<button class="tab" role="tab" type="button" data-tab="${k}" aria-selected="${S.tab===k}">${'①②③④⑤⑥'[n]} ${l}</button>`).join('')}</div>
     <div id="tabbody"></div>
     ${ed?`<div class="selfbar" role="region" aria-label="保存">
-      <div class="st" id="pd-saved"><b>💾 入力した内容は自動で保存されます</b>空欄があっても保存できます。念のため保存したいときは「💾 保存する」を押してください。</div>
+      <div class="st" id="pd-saved"><b>💾 入力した内容は自動で保存されます</b>空欄があっても保存できます。右の「💾 保存する」は、自動の保存を待たずに、その場で保存したいときに押します（押さなくても保存されます）。</div>
       <div class="acts">
-        <div class="bx"><button class="btn bsave" type="button" id="pd-save">💾 保存する</button><small>今すぐ保存</small></div>
+        <div class="bx"><button class="btn bsave" type="button" id="pd-save">💾 保存する</button></div>
         ${m.id===myEmpId()&&!m.submitted?`<div class="bx"><button class="btn bsubmit" type="button" id="pd-self">📨 自分の自己評価を提出する画面へ</button><small>「わたしの評価」の画面で提出します</small></div>`:''}
       </div></div>`:''}`;
   el.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{S.tab=b.dataset.tab;save();renderDetail()}));
