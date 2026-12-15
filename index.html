@@ -2023,7 +2023,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261216.171';
+const APP_VER = 'ver.20261216.172';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
 const APP_NOTIFY = 'ver.20261215.150';
@@ -9772,7 +9772,9 @@ function dshAskPanel(M){const me=myEmpId(),h=dshAsk(Object.values(M).filter(m=>i
 function dshLead(M){const me=myEmpId(),L=Object.values(M).filter(m=>isMyLead(m,me)&&m.id!==me);if(!L.length)return '';
   /* メインで評価する人を先に、サブで入っている人をあとに分けて出す */
   const mainL=L.filter(m=>m.lead===me),subL=L.filter(m=>m.lead!==me);
-  const one=m=>{const x=nextTask(m);return `<div class="dsh-r"><span class="g">${dshEsc(m.name)}<br><span class="muted">${x.done?'公開済み':dshEsc(x.t)+'・'+dshEsc(x.who)}</span></span>${x.done?'<span class="dsh-p grn">公開済み</span>':(x.due?dshDays(x.due):'')}<button type="button" class="dsh-o" onclick="dshOpen('${m.id}')">開く</button></div>`};
+  /* 右の期限は、評価者の期限（管理者の評価・フィードバック＝代表の査定の日）。本人の提出期限は、下の小さい字に出す */
+  const bdue=dueDate(4);
+  const one=m=>{const x=nextTask(m),selfT=!m.submitted;return `<div class="dsh-r"><span class="g">${dshEsc(m.name)}<br><span class="muted">${x.done?'公開済み':selfT?'本人の自己評価の提出待ち'+(x.due?'（本人の期限 '+mdS(x.due)+(today0()>x.due?'・遅れ':'')+'）':''):dshEsc(x.t)+'・'+dshEsc(x.who)}</span></span>${x.done?'<span class="dsh-p grn">公開済み</span>':(bdue?'<span class="muted" style="font-size:12px">管理者の評価・フィードバック</span>'+dshDays(bdue):'')}<button type="button" class="dsh-o" onclick="dshOpen('${m.id}')">開く</button></div>`};
   const grp=(ttl,note,A,cls)=>A.length?`<div class="dsh-grp ${cls}"><h3>${ttl} <span class="en">${A.length}名・本人の提出 ${A.filter(m=>m.submitted).length} / ${A.length}</span></h3><p class="muted">${note}</p>${A.map(one).join('')}</div>`:'';
   return `<div class="panel dsh"><h2>あなたが評価する人</h2>${dshAsk(L,me)}${grp('メインで評価する人','あなたが中心になって、管理者の評価をつけます。',mainL,'main')}${grp('サブで入っている人','メインの評価者といっしょに見る人です。',subL,'sub')}</div>`}
 function dshRep(M){const L=Object.values(M),mt=L.filter(m=>!m.mendan).length,wait=L.filter(m=>dshBossDone(m)&&!String(m.ceo||'').trim()).length;
