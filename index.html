@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261215.148' -->
+<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261215.150' -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -1926,10 +1926,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261215.148';
+const APP_VER = 'ver.20261215.150';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
-const APP_NOTIFY = 'ver.20261215.148';
+const APP_NOTIFY = 'ver.20261215.150';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -8154,7 +8154,10 @@ function render(){
   if(v.role==='self'){renderSelf(v.mid);return}
   if(S.page==='person'){renderPerson();return}
   const adm=evAdm(),me=myEmpId(),vis=visIds();
-  if(!vis.length){app.innerHTML=`<section class="hpanel"><div class="lock"><b>${adm?'評価の対象者がまだいません':'見られる評価がまだありません'}</b><p class="muted">${adm?'上の「対象者の設定」で、評価する人と等級・評価者を選んでください。':'評価シートがまだ作られていません。'}</p></div></section>`;return}
+  if(!vis.length){app.innerHTML=`<section class="hpanel"><div class="lock"><b>${adm?'評価の対象者がまだいません':'見られる評価がまだありません'}</b><p class="muted">${adm?'上の「対象者の設定」で、評価する人と等級・評価者を選んでください。':'評価シートがまだ作られていません。'}</p></div></section>`;
+    /* 今の期のシートがなくても、自分の前の評価シート（Excel から取り込んだもの）は見られるようにする */
+    if(!adm&&me&&legacyOf(me).length){renderSelf(me);return}
+    return}
   const ph=FLOW[phaseNow()];
   app.innerHTML=`
   <section class="hpanel">
@@ -9041,7 +9044,7 @@ function tabLegacy(id,b,m){
   const raise=sh.raise&&(sh.raise.amount||sh.raise.reason)?((sh.raise.amount?'希望額：'+sh.raise.amount+'\n\n':'')+(sh.raise.reason||'')):'';
   const goals=parts(sh.goals),review=parts(sh.review);
   const T=[['sum','まとめ']].concat(m?[['cmp','今の項目と比べる']]:[]).concat([['full','前のシートの項目（'+its.length+'問）']])
-    .concat(raise?[['raise','昇給希望']]:[]).concat(goals?[['goals','目標シート']]:[]).concat(review?[['review','振り返り']]:[]).concat(hr?[['hear','個人面談ヒアリング']]:[]);
+    .concat(review?[['review','振り返り']]:[]).concat(goals?[['goals','目標シート']]:[]).concat(raise?[['raise','昇給希望']]:[]).concat(hr?[['hear','個人面談ヒアリング']]:[]);
   if(!T.some(t=>t[0]===S.ltab))S.ltab='sum';
   const body={
     sum:()=>`<div class="warnline" style="background:var(--soft);color:var(--fg)">前のシートは点の付け方が違います（0〜5点、<b>3＝メンバーの見本</b>、2＝行動できている）。今は<b>3＝期待どおり</b>なので、比べるときは前の点に1を足した「今の基準の目安」を使います（5が上限）。この換算は目安です。</div>
@@ -9054,8 +9057,8 @@ function tabLegacy(id,b,m){
     full:()=>`<div class="seg" role="group" aria-label="分類" style="margin-top:10px;flex-wrap:wrap"><button type="button" data-lcat="all" aria-pressed="${S.lcat==='all'}">全部</button>${cats.map((c,k)=>`<button type="button" data-lcat="${esc(c)}" aria-pressed="${S.lcat===c}">${k+1}. ${esc(c)}</button>`).join('')}</div>
       <div class="tw" style="margin-top:10px"><table><thead><tr><th>質問</th><th class="n">自己</th>${team?'<th class="n">チーム</th>':''}<th class="n">上司</th><th class="n">目安</th></tr></thead><tbody>${full}</tbody></table></div>`,
     raise:()=>box(raise),
-    goals:()=>`<p class="muted" style="margin:10px 0 0">${esc(sh.goals&&sh.goals.date||'')}</p>`+box(goals),
-    review:()=>`<p class="muted" style="margin:10px 0 0">${esc(sh.review&&sh.review.date||'')}</p>`+box(review),
+    goals:()=>`<p class="muted" style="margin:10px 0 0">${sh.goals&&sh.goals.date?'記入日：'+esc(sh.goals.date)+'　':''}${esc(ev.period)}の終わりに書いた、次の半期の目標です。</p>`+box(goals),
+    review:()=>`<p class="muted" style="margin:10px 0 0">${sh.review&&sh.review.date?'記入日：'+esc(sh.review.date)+'　':''}${esc(ev.period)}の終わりに書いた、前に立てた目標の振り返りです。</p>`+box(review),
     hear:()=>box(hr)}[S.ltab];
   b.innerHTML=`
   <div class="addrow" style="margin-top:10px">${b.id==='plegbody'?'':`<label class="muted" for="lp-sel">期</label><select class="sc" id="lp-sel">${L.map(v=>`<option ${v.period===S[key]?'selected':''}>${esc(v.period)}</option>`).join('')}</select>`}
@@ -9138,12 +9141,14 @@ function tabGraph(m,b,mode){
 
 /* ---------- 本人の画面 ---------- */
 function renderSelf(mid){
-  if(!S.m[mid]){app.innerHTML=`<section class="hpanel"><h1>わたしの評価</h1><p class="muted">今期（${esc(S.period)}）の評価シートはまだありません。</p></section>`;return}
+  if(!S.m[mid]){app.innerHTML=`<section class="hpanel"><h1>わたしの評価</h1><p class="muted">今期（${esc(S.period)}）の評価シートはまだありません。</p></section>
+    ${legacyOf(mid).length?`<section class="hpanel"><h2>前の評価シート</h2><p class="note">前の形（Excel）の評価シートです。期を選ぶと、振り返り・目標シートなども見られます。見るだけです。</p><div id="sbody"></div></section>`:''}`;
+    const ob=app.querySelector('#sbody');if(ob)tabLegacy(mid,ob,null);return}
   /* 書けるのは、本人か管理者。本人（管理者でない）は「一時保存」「提出」でまとめて保存する（save_self_sheet） */
   const canSelf=evAdm()||mid===myEmpId(),remote=!evAdm();
   const m=S.m[mid],its=items(m.grade),filled=its.filter(k=>m.self[k]!=null).length,lockd=m.submitted||!canSelf,st=statusOf(m);
   const showB=evAdm()||m.bossPub||m.published;   /* 管理者の評価とメモを本人に見せるか */
-  const tabs=[['seika','成果'],['self','行動（自己評価）'],['sougou','総合・グラフ・管理者フィードバック'],['raise','昇給希望・代表フィードバック']];
+  const tabs=[['seika','成果'],['self','行動（自己評価）'],['sougou','総合・グラフ・管理者フィードバック'],['raise','昇給希望・代表フィードバック']].concat(legacyOf(mid).length?[['old','前の評価シート']]:[]);
   if(!tabs.some(t=>t[0]===S.stab))S.stab=S.stab==='fb'||S.stab==='graph'?'sougou':'self';
   app.innerHTML=`
   <section class="hpanel">
@@ -9167,7 +9172,7 @@ function renderSelf(mid){
     return S.sdirty?'<b style="color:var(--bad)">⚠ 保存していない変更があります</b>「💾 一時保存」を押してください。'
       :at?'<b style="color:var(--ok)">✅ 一時保存しました（'+at+'）</b>続きはいつでも書けます。'
       :'<b>📝 書いた内容は、まだ保存されていません</b>途中でも「💾 一時保存」を押せば、次に開いたとき続きから書けます。'}
-  const markDirty=()=>{if(!remote||lockd)return;S.sdirty=true;const t=document.getElementById('selfsave-st');if(t)t.innerHTML=selfSt();const bs=document.getElementById('selfsave');if(bs)bs.classList.add('dirty')};
+  const markDirty=()=>{if(!remote||lockd||S.stab==='old')return;S.sdirty=true;const t=document.getElementById('selfsave-st');if(t)t.innerHTML=selfSt();const bs=document.getElementById('selfsave');if(bs)bs.classList.add('dirty')};
   if(!window._hySelfUnload){window._hySelfUnload=1;window.addEventListener('beforeunload',e=>{if(S.sdirty){e.preventDefault();e.returnValue=''}})}
   const patchOf=()=>({self:m.self,ep:m.ep,review:m.review||'',goal:m.goal||'',raiseAmt:m.raiseAmt||'',raiseWhy:m.raiseWhy||'',kpi:m.kpi||[]});
   const putSelf=async submit=>{
@@ -9187,6 +9192,8 @@ function renderSelf(mid){
   bindFlow('self');
   const b=document.getElementById('sbody');
   b.addEventListener('input',markDirty);b.addEventListener('change',markDirty);
+  /* 前の形（Excel）の評価シート。見るだけ。管理者の今の点は、公開されるまで比べる表に出さない */
+  if(S.stab==='old'){tabLegacy(mid,b,showB?m:null);return}
   if(S.stab==='raise'){b.innerHTML=raiseHTML(m,!lockd,false,!!m.ceoPub,null);bindRaise(m,b);return}
   if(S.stab==='seika'&&isKpi(m)){tabSeikaTop(m,b,!lockd,false);const sk=b.querySelector('#sk-main');if(sk)tabKpi(m,sk,!lockd,false);return}
   if(S.stab==='seika'){tabSeikaTop(m,b,!lockd,false);const sk=b.querySelector('#sk-main');if(sk)sk.insertAdjacentHTML('afterbegin','<p class="note" style="margin-top:0">成果の数字は管理者が入力します。違っていると思ったら、評価者に相談してください。</p>');return}
