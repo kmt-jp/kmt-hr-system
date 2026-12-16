@@ -1082,6 +1082,7 @@ function teamProfiles(){
   }
   return teamProf.key===key ? teamProf.list.filter(t=>!scopeEmps(data.employees).some(e=>e.id===t.id)) : [];
 }
+const relLabel=e=>e._rel==='main'?'評価の担当（メイン）':e._rel==='view'?'評価で見られる人':'チーム評価の担当';
 function teamProfOf(id){ return teamProfiles().find(e=>e.id===id) || null; }
 function denyMsg(){ return `この操作には管理者権限が必要です（現在の権限：${myRole()}）`; }
 
@@ -2023,7 +2024,7 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261216.173';
+const APP_VER = 'ver.20261216.174';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
 const APP_NOTIFY = 'ver.20261215.150';
@@ -3058,7 +3059,7 @@ function viewTalent(){
       <div class="tmeta">${esc(e.department||'部署未設定')}${e.position?` / ${esc(e.position)}`:''}</div>
       <div class="tag-row">
         ${e.isForeign?`<span class="badge b-yellow">${esc(e.nationality)}</span>`:''}
-        ${e._team?`<span class="badge b-purple">${e._rel==='main'?'評価の担当（メイン）':'チーム評価の担当'}</span>`:''}
+        ${e._team?`<span class="badge b-purple">${relLabel(e)}</span>`:''}
         ${grade?`<span class="badge ${grade==='S'||grade==='A'?'b-green':'b-blue'}">評価 ${grade}</span>`:''}
       </div>`;
     if(f.size==='l') body += `
@@ -3068,7 +3069,7 @@ function viewTalent(){
         ${grade?`<span class="badge ${grade==='S'||grade==='A'?'b-green':'b-blue'}">評価 ${grade}</span>`:''}
         ${zd!==null&&zd<=180?`<span class="badge ${zd<=60?'b-red':'b-yellow'}">在留あと${zd}日</span>`:''}
       </div>
-      ${e._team?`<div class="muted" style="margin-top:8px">${e._rel==='main'?'評価の担当（メイン）':'チーム評価の担当'}</div>`:empHasSkills(e.id)?`<div class="radar-wrap">${empRadar(e.id, 150, 8)}</div>`
+      ${e._team?`<div class="muted" style="margin-top:8px">${relLabel(e)}</div>`:empHasSkills(e.id)?`<div class="radar-wrap">${empRadar(e.id, 150, 8)}</div>`
         :`<div class="muted" style="margin-top:8px">スキル未評価</div>`}`;
     return `<div class="tcard" onclick="openEmp('${e.id}')">${body}</div>`;
   }).join('');
@@ -5754,9 +5755,9 @@ function viewTeamProfile(e){
   <div class="panel">
     <div class="detail-head"><div style="display:flex;gap:14px;align-items:center">${avatarOf(e,'lg')}<div>
       <h2>${esc(e.nameKanji||e.nameRoma)} <span class="en">${esc(e.nameRoma||'')}</span></h2>
-      <div class="tag-row" style="margin-top:6px"><span class="badge b-green">${esc(e.status||'')}</span>${e.employmentType?`<span class="badge b-blue">${esc(e.employmentType)}</span>`:''}${e.isForeign?`<span class="badge b-yellow">外国籍：${esc(e.nationality||'')}</span>`:''}<span class="badge b-purple">${e._rel==='main'?'評価の担当（メイン）':'チーム評価の担当'}</span></div>
+      <div class="tag-row" style="margin-top:6px"><span class="badge b-green">${esc(e.status||'')}</span>${e.employmentType?`<span class="badge b-blue">${esc(e.employmentType)}</span>`:''}${e.isForeign?`<span class="badge b-yellow">外国籍：${esc(e.nationality||'')}</span>`:''}<span class="badge b-purple">${relLabel(e)}</span></div>
     </div></div></div>
-    <p class="muted" style="margin:10px 0 0">あなたはこの人の${e._rel==='main'?'メインの評価者':'チーム評価の担当'}なので、基本の情報だけ見られます。</p>
+    <p class="muted" style="margin:10px 0 0">あなたはこの人の${e._rel==='main'?'メインの評価者':e._rel==='view'?'評価を見る人':'チーム評価の担当'}なので、基本の情報だけ見られます。</p>
     <div class="section-title" style="margin-top:14px">基本情報</div>
     <dl class="kv">${kv('社員番号',e.empNo)}${kv('フリガナ',e.nameKana)}${kv('国籍',e.nationality)}${kv('部署 / 役職',(e.department||'—')+' / '+(e.position||'—'))}${kv('所属 / 勤務',(e.affiliation||'—')+' / '+(e.workplace||'—'))}${kv('入社日',e.hireDate?fmtDate(e.hireDate):'')}${kv('メール',e.email)}${kv('会社の電話',e.companyPhone)}</dl>
   </div>`;
