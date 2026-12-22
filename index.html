@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261215.150' -->
+<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261222.176' -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -438,6 +438,11 @@ button.btn.ghost{background:#fff;color:var(--sub);border:1px solid var(--border)
 .hy .selfbar .bx small{font-size:11px;color:var(--sub)}
 .hy .btn.bsave{font-size:13.5px;padding:6px 14px;border:1.5px solid var(--accent);color:var(--accent);background:var(--panel);font-weight:700;border-radius:8px}
 .hy .btn.bsave.dirty{background:var(--accent-soft)}
+/* 社員のページ：評価シートを全画面で見る（上のバーより前・お知らせの窓より後ろ） */
+.hy .psh{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.hy .hpanel.pfull{position:fixed;inset:0;z-index:48;margin:0;max-width:none;width:auto;border-radius:0;overflow:auto;padding:18px 28px 60px;background:var(--panel,#fff)}
+.hy .hpanel.pfull .psh{position:sticky;top:-18px;z-index:6;background:var(--panel,#fff);padding:10px 0;margin:-10px 0 6px;border-bottom:1px solid var(--border)}
+body.pfull-on{overflow:hidden}
 .hy .btn.primary.dirty{box-shadow:0 0 0 3px #f59e0b}
 .hy .btn.bsubmit{font-size:13.5px;padding:6px 14px;border:1.5px solid var(--ok);background:var(--ok);color:#fff;font-weight:700;border-radius:10px}
 .hy .btn.bsubmit:disabled{background:var(--line);border-color:var(--line);color:var(--sub);cursor:not-allowed}
@@ -2025,10 +2030,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261216.175';
+const APP_VER = 'ver.20261222.176';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
-const APP_NOTIFY = 'ver.20261215.150';
+const APP_NOTIFY = 'ver.20261222.176';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -8290,6 +8295,8 @@ function render(){
   if(S.page==='settings'&&!evAdm())S.page='list';
   if(TEST&&(S.page==='settings'||S.page==='org'))S.page='list';
   if(S.page==='person'&&!canOpen(S.pid)){S.page='list';S.pleg=null}
+  if(S.page!=='person')S.pfull=false;
+  document.body.classList.toggle('pfull-on',S.page==='person'&&!!S.pfull);
   if(S.page==='settings'){renderSettings();return}
   if(S.page==='team'&&!teamHas())S.page='list';
   if(evSelfOnly()&&!['list','org','team'].includes(S.page))S.page='list';
@@ -8889,6 +8896,7 @@ function renderPerson(){
   const years=[];for(let y=Math.max(...ys);y>=Math.min(...ys);y--)years.push(y);
   const lead=e.evalLead2?leadOne(e.evalLead)+' / '+leadOne(e.evalLead2):leadOne(e.evalLead);
   const retired=e.status!=='在籍';
+  const hasSheet=!!(S.pleg||inT);if(!hasSheet&&S.pfull){S.pfull=false;document.body.classList.remove('pfull-on')}
   const cell=p=>{
     const v2=evs.find(v=>v.period===p&&!isLegacy(v)),lg=evs.find(v=>v.period===p&&isLegacy(v));
     const on=S.pleg?S.pleg===p:(inT&&S.period===p);
@@ -8901,7 +8909,8 @@ function renderPerson(){
     return `<div class="ycell none">—</div>`};
   app.innerHTML=`
   <section class="hpanel">
-    <button type="button" class="back" id="pback">← 社員の一覧にもどる</button>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px"><button type="button" class="back" id="pback">← 社員の一覧にもどる</button>
+      ${hasSheet?`<button type="button" class="btn small" data-pfull="1" title="下の評価シートを、画面いっぱいに広げて見ます">⛶ 評価シートを全画面で見る</button>`:''}</div>
     <div class="head" style="margin-top:8px"><div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px"><h1>${esc(empName(id))}</h1>
       <ul class="pmeta">${[['社員番号',e.empNo],['雇用形態',e.employmentType],['国籍',e.nationality]].filter(x=>x[1]).map(([l,v])=>`<li><span>${l}</span>${esc(v)}</li>`).join('')}</ul></div>${retired?`<span class="pill p-soft">${esc(e.status)}</span>`:inT?'<span class="pill p-acc">評価の対象</span>':'<span class="pill p-soft">評価の対象外</span>'}</div>
     <h3>社員情報</h3>
@@ -8922,8 +8931,17 @@ function renderPerson(){
     ${years.map(y=>`<tr><td class="name">${y}年</td><td>${cell(y+'上期')}</td><td>${cell(y+'下期')}</td></tr>`).join('')}
     </tbody></table></div>
   </section>
-  ${S.pleg?`<section class="hpanel"><h2>${esc(S.pleg)}の評価（前の形のシート）</h2><div id="plegbody"></div></section>`:inT?`<section class="hpanel"><h2>${esc(S.period)}の評価</h2><div id="detail"></div></section>`:''}`;
-  app.querySelector('#pback').addEventListener('click',()=>{S.page='list';S.pleg=null;shell();render();window.scrollTo(0,0)});
+  ${hasSheet?`<section class="hpanel psheet${S.pfull?' pfull':''}" id="psheet">
+    <div class="psh"><h2>${S.pfull?esc(empName(id))+'　':''}${S.pleg?esc(S.pleg)+'の評価（前の形のシート）':esc(S.period)+'の評価'}</h2>
+      ${S.pfull?'<button type="button" class="btn primary" data-pfull="0">✕ 全画面を閉じる（Esc）</button>':'<button type="button" class="btn small" data-pfull="1">⛶ 全画面で見る</button>'}</div>
+    ${S.pleg?'<div id="plegbody"></div>':'<div id="detail"></div>'}</section>`:''}`;
+  app.querySelector('#pback').addEventListener('click',()=>{S.page='list';S.pleg=null;S.pfull=false;shell();render();window.scrollTo(0,0)});
+  /* 評価シートを全画面で見る（もう一度押す・Esc で戻る）。タブを切り替えても全画面のまま */
+  app.querySelectorAll('[data-pfull]').forEach(b=>b.addEventListener('click',()=>{S.pfull=b.dataset.pfull==='1';render();
+    const ps=document.getElementById('psheet');if(ps){if(S.pfull)ps.scrollTop=0;else ps.scrollIntoView({block:'start'})}}));
+  if(!window._hyFullEsc){window._hyFullEsc=1;document.addEventListener('keydown',e=>{
+    if(e.key!=='Escape'||!S.pfull||S.page!=='person'||document.querySelector('.mxo,.modal-bg.open'))return;
+    S.pfull=false;render();const ps=document.getElementById('psheet');if(ps)ps.scrollIntoView({block:'start'})})}
   const pe=app.querySelector('#pemp');if(pe)pe.addEventListener('click',()=>openEmp(id));
   app.querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>{
     const p=b.dataset.p;
