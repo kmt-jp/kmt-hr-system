@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261222.176' -->
+<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261223.177' -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -479,6 +479,14 @@ body.pfull-on{overflow:hidden}
 .hy .card span{display:block;font-size:11.5px;color:var(--sub);font-weight:700}
 .hy .card b{font-family:var(--mono);font-size:19px;font-variant-numeric:tabular-nums}
 .hy .card small{display:block;font-size:11.5px;color:var(--sub)}
+.hy button.card.cfc{font:inherit;color:inherit;text-align:left;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.hy button.card.cfc:hover{border-color:var(--accent);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.hy button.card.cfc:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hy button.card.cfc.on{border:2px solid var(--accent);box-shadow:0 0 0 3px var(--accent-soft,rgba(13,110,110,.15))}
+.hy .card .cf-h{display:block;font-style:normal;font-weight:400;font-size:10.5px;color:var(--sub);margin-top:1px}
+.hy .card.cfc.on .cf-h{color:var(--accent);font-weight:700}
+.hy .cfbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;padding:8px 12px;border:1px solid var(--accent);border-radius:8px;background:var(--accent-soft,#eef7f6)}
+.hy .cfbar .seg{display:inline-flex;gap:6px;flex-wrap:wrap}
 .hy tr.total td{font-weight:700;border-top:2px solid var(--line)}
 .hy input[type=text]{font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:5px;background:var(--panel);color:var(--fg);min-width:0}
 .hy .addrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
@@ -2030,10 +2038,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261222.176';
+const APP_VER = 'ver.20261223.177';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
-const APP_NOTIFY = 'ver.20261222.176';
+const APP_NOTIFY = 'ver.20261223.177';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -8318,15 +8326,18 @@ function render(){
     if(!adm&&me&&legacyOf(me).length){renderSelf(me);return}
     return}
   const ph=FLOW[phaseNow()];
+  if(S.cf&&!CF[S.cf.k])S.cf=null;
+  const shown=sortVis(vis,adm,me).filter(id=>!S.cf||cfPass(S.m[id],S.cf));
   app.innerHTML=`
   <section class="hpanel">
     <div class="head"><h1>評価シート　<span class="muted">${esc(S.period)}・${vis.length}名</span></h1>
       <span class="pill p-soft">いまの段階：${esc(ph.t)}${mdS(dueDate(phaseNow()))?'（'+mdS(dueDate(phaseNow()))+'まで）':''}</span></div>
-    ${countCards(vis)}
+    ${countCards(vis,1)}
+    ${cfBar(vis)}
     <p class="note">${adm?'':'自分と、自分が評価者になっている人だけが出ます（見るだけ）。自分の点は、フィードバックが公開されると出ます。'}名前をクリックすると、その人のページ（社員情報・入社年数・毎年の前半と後半の評価）が開きます。点とランクは上で選んでいる期（${esc(S.period)}）のものです。</p>
     <div class="tw"><table id="list"><thead><tr>
       ${sortHeads(LCOLS,S.lsort)}
-    </tr></thead><tbody>${sortVis(vis,adm,me).map(id=>{const m=S.m[id],t=total(m),k=koudou(m),r=rank(t,capB(m));
+    </tr></thead><tbody>${(r=>r.length?'':`<tr><td colspan="${LCOLS.length}" class="muted" style="text-align:center;padding:18px">この条件の人はいません。</td></tr>`)(shown)}${shown.map(id=>{const m=S.m[id],t=total(m),k=koudou(m),r=rank(t,capB(m));
       /* 自分の行は、公開されるまで点を出さない（全体管理を除く） */
       const hide=!adm&&id===me&&!m.published;
       return `<tr data-id="${id}" tabindex="0"><td class="muted" style="white-space:nowrap">${esc(m.empNo||'—')}</td><td><button type="button" class="linkname" data-open="${id}">${esc(m.name)}</button>${!adm&&id===me?' <span class="muted">（自分）</span>':''}</td><td>${m.grade==='L'?'現地':m.grade==='P'?'アルバイト':m.grade}</td><td>${esc(m.dept)}${m.title?'　'+esc(m.title):''}</td><td>${leadName(m)}</td>
@@ -8337,6 +8348,7 @@ function render(){
   `;
   /* 見出しをクリック：昇順（A→Z・小さい順）→ 降順 → 元の並び */
   bindSort('#list','lsort');
+  bindCf();
   bindMendan('#list');
   document.querySelectorAll('#list tbody tr').forEach(tr=>{
     /* 自分の行は「本人の画面」を開く */
@@ -8375,9 +8387,28 @@ function sortVis(vis,adm,me,c){c=c===undefined?S.lsort:c;if(!c)return vis;
   return vis.slice().sort((a,b)=>{const x=val(a),y=val(b);if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;   /* 空は いつも下 */
     return (typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),'ja',{numeric:true}))*c.d})}
 /* ---------- 進み具合の数（ホームと評価シートの一覧） ---------- */
-function countCards(ids){const ms=ids.map(id=>S.m[id]),n=ms.length,ts=ms.map(nextTask);
-  const c=(l,v,bad)=>`<div class="card" ${bad?'style="background:var(--bad-soft)"':''}><span ${bad?'style="color:var(--bad)"':''}>${l}</span><b ${bad?'style="color:var(--bad)"':''}>${v}</b></div>`;
-  return `<div class="cards" style="margin:8px 0 12px">${c('自己評価の提出',ms.filter(m=>m.submitted).length+' / '+n)}${c('管理者の評価',ms.filter(m=>bavg(m,m.boss).miss===0).length+' / '+n)}${c('公開',ms.filter(m=>m.published).length+' / '+n)}${c('期限を過ぎた',ts.filter(t=>t.late).length+'名',ts.some(t=>t.late))}</div>`}
+/* カードの条件。押すと一覧をしぼりこむ（済み／まだ を切り替えられる。期限を過ぎた は該当の人だけ） */
+const CF={sub:{l:'自己評価の提出',ok:m=>!!m.submitted,yes:'提出した人',no:'まだ提出していない人'},
+  boss:{l:'管理者の評価',ok:m=>bavg(m,m.boss).miss===0,yes:'管理者の評価が済んだ人',no:'管理者の評価がまだの人'},
+  pub:{l:'公開',ok:m=>!!m.published,yes:'公開した人',no:'まだ公開していない人'},
+  late:{l:'期限を過ぎた',ok:m=>!!nextTask(m).late,yes:'期限を過ぎた人',one:1}};
+const cfPass=(m,f)=>{const c=CF[f.k];return !c||(c.one?c.ok(m):c.ok(m)===f.yes)};
+function countCards(ids,click){const ms=ids.map(id=>S.m[id]),n=ms.length,f=click?S.cf:null;
+  const c=(k,v,bad)=>{const on=f&&f.k===k,st=bad?'style="color:var(--bad)"':'';
+    const inner=`<span ${st}>${CF[k].l}${click?'<em class="cf-h">'+(on?'しぼりこみ中':'押すと一覧をしぼる')+'</em>':''}</span><b ${st}>${v}</b>`;
+    return click?`<button type="button" class="card cfc${on?' on':''}" data-cf="${k}" aria-pressed="${on?'true':'false'}" ${bad?'style="background:var(--bad-soft)"':''}>${inner}</button>`
+      :`<div class="card" ${bad?'style="background:var(--bad-soft)"':''}>${inner}</div>`};
+  const cnt=k=>ms.filter(CF[k].ok).length,late=cnt('late');
+  return `<div class="cards" style="margin:8px 0 12px">${c('sub',cnt('sub')+' / '+n)}${c('boss',cnt('boss')+' / '+n)}${c('pub',cnt('pub')+' / '+n)}${c('late',late+'名',late>0)}</div>`}
+/* しぼりこみ中の帯：済み／まだ の切り替えと解除 */
+function cfBar(vis){const f=S.cf;if(!f||!CF[f.k])return '';const c=CF[f.k],n=k=>vis.filter(id=>cfPass(S.m[id],{k:f.k,yes:k})).length;
+  return `<div class="cfbar" role="region" aria-label="しぼりこみ"><b>しぼりこみ：${esc(c.l)}</b>
+    ${c.one?`<span class="pill p-soft">${esc(c.yes)}（${n(true)}名）</span>`:`<span class="seg"><button type="button" class="btn small${f.yes?'':' primary'}" data-cfy="0">${esc(c.no)}（${n(false)}名）</button><button type="button" class="btn small${f.yes?' primary':''}" data-cfy="1">${esc(c.yes)}（${n(true)}名）</button></span>`}
+    <button type="button" class="btn small" data-cfx="1">✕ しぼりこみをやめる（全員を表示）</button></div>`}
+function bindCf(){document.querySelectorAll('[data-cf]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.cf;
+    S.cf=S.cf&&S.cf.k===k?null:{k,yes:!!CF[k].one};render()}));
+  document.querySelectorAll('[data-cfy]').forEach(b=>b.addEventListener('click',()=>{S.cf={k:S.cf.k,yes:b.dataset.cfy==='1'};render()}));
+  document.querySelectorAll('[data-cfx]').forEach(b=>b.addEventListener('click',()=>{S.cf=null;render()}))}
 /* ---------- 1. ホーム（いまやること） ---------- */
 function renderHome(){
   const v=V(),i=phaseNow(),f=FLOW[i],d=subDue(i),left=daysTo(d);
