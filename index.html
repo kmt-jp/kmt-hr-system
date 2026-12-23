@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261224.184' -->
+<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261224.185' -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -2078,10 +2078,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261224.184';
+const APP_VER = 'ver.20261224.185';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
-const APP_NOTIFY = 'ver.20261224.184';
+const APP_NOTIFY = 'ver.20261224.185';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -7975,7 +7975,7 @@ function mk(name,grade,dept,title,lead,mix,kind){
     cap:false,fb:'',ceo:'',ep:{},memo:{},memoPub:{},gyomu:null,kmin:{},mf:{},goal:'',review:'',raiseAmt:'',raiseWhy:'',ceoPub:false,mendan:'',bossPub:false,kpi:[],kpiP:{},bossBy:{},dueX:{}}}
 /* この人だけの提出期限（差し戻したときに延ばす）。dueX.self＝本人の自己評価、dueX.peer＝チーム評価。'YYYY-MM-DD'。空なら全体の期限 */
 const dueXOf=(m,k)=>{const s=m&&m.dueX&&m.dueX[k];if(!s||!/^\d{4}-\d{2}-\d{2}$/.test(s))return null;const[y,mo,d]=s.split('-').map(Number);return new Date(y,mo-1,d)};
-const selfDueM=m=>dueXOf(m,'self')||(noSelfDue(m)?null:m&&m.kind==='local'?lDue():subDue(3));
+const selfDueM=m=>dueXOf(m,'self')||(noSelfDue(m)?dueDate(4):m&&m.kind==='local'?lDue():subDue(3));
 const peerDueM=m=>dueXOf(m,'peer')||subDue(3);
 const SHEET_KEYS=['dueX','submittedAt','submitted','published','seikaIn','mix','companies','workers','moved','rates','decided','kaizen','self','boss','peer','peerBy','peerFb','peerSub','peerAt','loc','cap','fb','ceo','ep','memo','memoPub','gyomu','kmin','mf','goal','review','raiseAmt','raiseWhy','ceoPub','mendan','bossPub','kpi','kpiP','bossBy'];
 
@@ -9320,13 +9320,13 @@ function tabKoudou(m,b){
    自己評価（昇給希望・目標・振り返りも同じ提出）と、チーム評価（現地スタッフ）を、それぞれ差し戻せる。
    差し戻したら、この人だけ期限を延ばせる（空なら全体の期限）。サーバーの self_due_for / save_team_eval も同じ期限で止める */
 const isoOf=d=>d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'):'';
-function sbPanel(m,PL){const base={self:noSelfDue(m)?null:m.kind==='local'?lDue():subDue(3),peer:subDue(3)},rows=[['self','自己評価',m.submitted,m.submittedAt,'本人','自己評価・エピソード・目標・振り返り・昇給希望']];
+function sbPanel(m,PL){const base={self:noSelfDue(m)?dueDate(4):m.kind==='local'?lDue():subDue(3),peer:subDue(3)},rows=[['self','自己評価',m.submitted,m.submittedAt,'本人','自己評価・エピソード・目標・振り返り・昇給希望']];
   if(PL)rows.push(['peer','チーム評価',m.peerSub,m.peerAt,'チーム評価担当（'+peerName(m)+'）','チーム評価の点・フィードバック']);
   const r=([k,l,sub,at,who,what])=>{const x=dueXOf(m,k),d=x||base[k],late=d&&today0()>d;
     return `<tr><td><b>${l}</b><div class="muted" style="font-size:12px">${esc(what)}</div></td>
       <td>${sub?'<span class="pill p-acc">提出済み</span> <span class="muted">'+esc(at||'')+'</span>':'<span class="pill p-soft">未提出</span>'}</td>
       <td style="white-space:nowrap"><input type="date" class="sb-due" data-sbk="${k}" value="${x?isoOf(x):''}" aria-label="${l}の、この人だけの提出期限">
-        <div class="muted" style="font-size:12px">${x?'この人だけの期限':'全体の期限'}：${d?mdS(d):k==='self'&&noSelfDue(m)?'なし（等級'+esc(m.grade)+'は対象外）':'なし'}${late?' <span class="late">過ぎています</span>':''}${x?` <button type="button" class="linkbtn" data-sbclr="${k}">全体の期限に戻す</button>`:''}</div></td>
+        <div class="muted" style="font-size:12px">${x?'この人だけの期限':'全体の期限'}：${d?mdS(d):'なし'}${late?' <span class="late">過ぎています</span>':''}${x?` <button type="button" class="linkbtn" data-sbclr="${k}">全体の期限に戻す</button>`:''}</div></td>
       <td>${sub?`<button class="btn small" type="button" data-sbk-back="${k}">${esc(who)}に差し戻す</button>`:'<span class="muted">—</span>'}</td></tr>`};
   const any=m.submitted||(PL&&m.peerSub);
   return `<div class="sbpanel">${secH('','提出の差し戻しと、この人の提出期限','差し戻すと、もう一度書いて提出できます')}
@@ -9723,7 +9723,7 @@ function renderDeadline(){
     ${(()=>{const d=lDue(),l=daysTo(d);return `<tr><td><b>現地スタッフの評価提出</b></td><td>本人（現地スタッフ）</td><td><input type="date" class="sc dl-lin" data-i="L" value="${dlDirty&&dlDraft.L!=null?esc(dlDraft.L):isoD(d)}" aria-label="現地スタッフの評価提出の期限"></td><td class="muted">${d==null?'今期は期限なし':l==null?'':l>=0?l+'日':'<span class="late">'+(-l)+'日過ぎ</span>'}</td></tr>
     <tr><td><b>チーム評価（現地スタッフ）</b></td><td>チーム評価の担当</td><td class="muted">自己評価・昇給希望と同じ日</td><td></td></tr>`})()}
     </tbody></table></div>
-    <div class="addrow"><b>自己評価の提出期限の対象外にする等級：</b>${GORDER.filter(g=>g!=='L'&&g!=='P').map(g=>{const on=dlDirty&&dlDraft.nd?dlDraft.nd.includes(g):NODUE.g.includes(g);return `<label class="chk" style="margin:0"><input type="checkbox" class="dl-nd" value="${g}" ${on?'checked':''}><span>等級${g}</span></label>`}).join('')}</div>
+    <div class="addrow"><b>自己評価の提出期限を「代表の査定・確定」の日（下期は12/31）まで延ばす等級：</b>${GORDER.filter(g=>g!=='L'&&g!=='P').map(g=>{const on=dlDirty&&dlDraft.nd?dlDraft.nd.includes(g):NODUE.g.includes(g);return `<label class="chk" style="margin:0"><input type="checkbox" class="dl-nd" value="${g}" ${on?'checked':''}><span>等級${g}</span></label>`}).join('')}</div>
     <p class="note">チェックした等級の人は、自己評価の提出期限がありません（遅れにならず、提出したあとも結果の公開までは直せます）。その人だけ期限を決めたいときは、社員のページの「この人だけの提出期限」で入れます。</p>
     <div class="addrow"><button class="btn primary" type="button" id="dl-save">💾 保存する</button><span id="rl-msg">${dlSt()}</span></div>
     <p class="note">日付を変えたら、必ず「💾 保存する」を押してください。押さずにほかの画面へ移ろうとすると、確認が出ます。</p>
@@ -9986,7 +9986,7 @@ function dshRep(M){const L=Object.values(M),mt=L.filter(m=>!m.mendan).length,wai
   <div class="panel dsh"><h2>部ごとの提出状況</h2>${Object.entries(dep).sort((a,b)=>b[1][1]-a[1][1]).map(([d,[a,n]])=>`<div class="dsh-r"><span class="g">${dshEsc(d)}</span><span class="dsh-bar"><i style="width:${n?Math.round(a/n*100):0}%"></i></span><span class="muted">${a}/${n}</span></div>`).join('')}</div>
   <div class="panel dsh"><h2>遅れている人 <span class="en">期限を過ぎて、まだの人 ${late.length}名</span></h2>${late.map(o=>`<div class="dsh-r"><span class="g">${dshEsc(o.m.name)}<br><span class="muted">${dshEsc(o.x.t)}・${dshEsc(o.x.who)}</span></span>${dshDays(o.x.due)}<button type="button" class="dsh-o" onclick="dshOpen('${o.m.id}')">開く</button></div>`).join('')||'<p class="muted">遅れている人はいません。</p>'}</div>`}
 function dash(){applyRules();const M=dshMembers();
-  if(myRank()>=3){const L=Object.values(M),yet=L.filter(m=>!m.submitted).length,d=subDue(3),late=d&&today0()>d;
+  if(myRank()>=3){const L=Object.values(M),yet=L.filter(m=>!m.submitted).length,late=L.some(m=>{const d=!m.submitted&&selfDueM(m);return d&&today0()>d});
     return `<div class="panel dsh"><h2>評価の進み具合 <span class="en">${dshEsc(S.period)}</span></h2><p style="margin:0 0 10px">${dshStage()}</p>${dshCards(M,['self','boss','men','pub'])}
       ${yet?`<div class="dsh-r" style="margin-top:8px"><span class="dsh-p ${late?'red':'yel'}">${late?'遅れ':'まだ'}</span><span class="g">自己評価がまだの人 ${yet}名</span><button type="button" class="dsh-o" onclick="dshToggle('self',1)">一覧を開く</button></div>`:''}</div>`+dshAskPanel(M)}
   if(evAll())return dshRep(M)+dshAskPanel(M);
