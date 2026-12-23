@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261224.185' -->
+<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261224.186' -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -2078,10 +2078,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261224.185';
+const APP_VER = 'ver.20261224.186';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
-const APP_NOTIFY = 'ver.20261224.185';
+const APP_NOTIFY = 'ver.20261224.186';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -8105,13 +8105,13 @@ let saveT=null;
 function save(){clearTimeout(saveT);saveT=setTimeout(()=>{saveT=null;persist(S.m,S.period)},500)}
 function flush(){if(saveT){clearTimeout(saveT);saveT=null;persist(S.m,S.period)}}
 /* ほかの人（メイン／サブの相手）の担当の項目は、データベースの値を使う＝ 同時に書いても相手の点を消さない */
-function takeOthers(m,dbs,br){items(m.grade).forEach(k=>{if(bossOwner(m,k)===br)return;
+function takeOthers(m,dbs,br){if(m.lead2&&fbOwner(m)!==br)m.fb=(dbs&&dbs.fb)||'';items(m.grade).forEach(k=>{if(bossOwner(m,k)===br)return;
   ['boss','memo','mf'].forEach(f=>{const src=(dbs&&dbs[f])||{};m[f]=Object.assign({},m[f]||{});if(src[k]===undefined){if(f==='boss')m[f][k]=null;else delete m[f][k]}else m[f][k]=src[k]})})}
 async function persistLead(mm,period){
   for(const id of Object.keys(mm)){const m=mm[id],br=bossRole(m);if(!br||!m.lead2)continue;
     const js=JSON.stringify(sheetOf(m));if(snap[id]===js)continue;const prev=snap[id];snap[id]=js;
     const base=JSON.parse(prev||'{}'),bbCh=JSON.stringify(base.bossBy||{})!==JSON.stringify(m.bossBy||{});
-    try{const res=await q(sb.rpc('save_boss_items',{p_emp:id,p_period:period,p_boss:m.boss||{},p_memo:m.memo||{},p_mf:m.mf||{},p_bossby:bbCh?(m.bossBy||{}):null}));
+    try{const res=await q(sb.rpc('save_boss_items',{p_emp:id,p_period:period,p_boss:m.boss||{},p_memo:m.memo||{},p_mf:m.mf||{},p_bossby:bbCh?(m.bossBy||{}):null,p_fb:br==='sub'&&fbOwner(m)==='sub'?(m.fb||''):null}));
       const ev=data.evaluations.find(v=>v.empId===id&&v.period===period&&!isLegacy(v));if(ev&&res)ev.sheet=res;
       if(res){m.bossBy=res.bossBy||{};takeOthers(m,res,br)}snap[id]=JSON.stringify(sheetOf(m));
       const el=document.getElementById('hy-saved');if(el)el.textContent='保存しました '+new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
@@ -8384,6 +8384,9 @@ function canOpen(id){return evAdm()||(id!==myEmpId()&&visIds().includes(id))}
 /* 管理者の評価の担当（メイン／サブ）。bossBy[項目]==='sub' ならサブが評価、それ以外はメイン */
 function bossRole(m){const me=myEmpId();return !me||!m?'':m.lead===me?'main':(m.lead2&&m.lead2===me)?'sub':''}
 function bossOwner(m,it){return m.lead2&&m.bossBy&&m.bossBy[it]==='sub'?'sub':'main'}
+/* 管理者からのフィードバックの担当：bossBy.__fb==='sub' ならサブが書く */
+const FBK='__fb';function fbOwner(m){return m.lead2&&m.bossBy&&m.bossBy[FBK]==='sub'?'sub':'main'}
+function canFb(m){const br=bossRole(m);if(m.lead2&&br)return (V().role==='admin'||V().role==='lead')&&fbOwner(m)===br;return V().role==='admin'||(V().role==='lead'&&!!m.lead2&&bossRole(m)==='sub'&&fbOwner(m)==='sub')}
 function bossSubItems(m){return m.lead2?items(m.grade).filter(k=>bossOwner(m,k)==='sub'):[]}
 function canSplit(m){return !!m.lead2&&(V().role==='admin'||(V().role==='lead'&&!!bossRole(m)))}
 /* 点・メモ：メインとサブ（サブがいる人）は、自分の担当の項目だけ。ほかの全体管理はすべて */
@@ -9288,7 +9291,7 @@ function tabKoudou(m,b){
       :`<span class="pill p-soft">非公開</span><span>管理者の評価とメモは、まだ本人に見えません。メモと点は、書くたびに保存されます。</span><span style="flex:1"></span>${ceA?'<button class="btn primary" type="button" id="bosspub">管理者の評価とメモを本人に公開する</button>':''}`}</div>
   ${PL?`<div class="addrow"><label for="peerby" class="muted">チーム評価の担当</label><select class="sc" id="peerby" ${ceA?'':'disabled'}><option value="">未設定</option>${data.employees.filter(e=>e.status==='在籍'&&e.evalTarget&&GCODE(e.grade)!=='L'&&GCODE(e.grade)!=='P').map(e=>`<option value="${e.id}" ${m.peerBy===e.id||m.peerBy===empName(e.id)?'selected':''}>${esc(empName(e.id))}</option>`).join('')}</select><span class="muted">チーム評価の平均：${pa.a==null?'未入力':f1(pa.a)}（総合点には入れず、管理者が評価するときの参考にします）${m.peerSub?'　<span class="pill p-ok">提出済み '+esc(m.peerAt||'')+'</span>':'　<span class="pill p-soft">未提出</span>'}</span></div>`:''}
   ${sp?`<div class="bsplit"><b>管理者の評価の振り分け</b><span class="muted">メイン：${esc(mainN)} ／ サブ：${esc(subN)}。チェックした項目は、${esc(subN)}が評価します（チェックしない項目は${esc(mainN)}）。</span>
-    <div class="addrow" style="margin:6px 0 0"><label class="chk" for="bk-all" style="margin:0"><input type="checkbox" id="bk-all" ${nSub===its.length?'checked':''}><span><b>すべて選ぶ</b></span></label><span class="muted">チェック ${nSub} / ${its.length} 項目</span><span style="flex:1"></span><button class="btn primary" type="button" id="bk-ask">${esc(askTo)}にお願いする</button></div></div>`:''}
+    <div class="addrow" style="margin:6px 0 0"><label class="chk" for="bk-all" style="margin:0"><input type="checkbox" id="bk-all" ${nSub===its.length?'checked':''}><span><b>すべて選ぶ</b></span></label><span class="muted">チェック ${nSub} / ${its.length} 項目</span><label class="chk" for="bk-fb" style="margin:0"><input type="checkbox" id="bk-fb" ${fbOwner(m)==='sub'?'checked':''}><span>管理者からのフィードバックも${esc(subN)}が書く</span></label><span style="flex:1"></span><button class="btn primary" type="button" id="bk-ask">${esc(askTo)}にお願いする</button></div></div>`:''}
   <div class="tw" style="margin-top:12px"><table><thead><tr><th>項目</th><th class="n" title="これより低い点だと「基準より下」。会社の基準を、この人だけ変えられます">基準点数</th><th class="n">自己評価</th>${PL?'<th class="n">チーム評価</th>':''}<th>本人のエピソード</th><th>管理者メモ</th><th class="n">管理者の評価</th><th class="n">差</th></tr></thead><tbody>
     ${BEHAVIOR.map((g,gi)=>gth(gi+1,g.g,PL?8:7,g.items,gi)+g.items.map(it=>row(it,i++)).join('')).join('')}
     ${ex.length?gth(BEHAVIOR.length+1,gl(m)+'の役割の項目',PL?8:7,ex,BEHAVIOR.length)+ex.map(it=>row(it,i++)).join(''):''}
@@ -9308,6 +9311,7 @@ function tabKoudou(m,b){
   const setBy=(list,on)=>{m.bossBy=Object.assign({},m.bossBy||{});list.forEach(x=>{if(on)m.bossBy[x]='sub';else delete m.bossBy[x]});save();render()};
   b.querySelectorAll('[data-bk]').forEach(c=>c.addEventListener('change',()=>setBy([its[+c.dataset.bk]],c.checked)));
   b.querySelectorAll('[data-bg]').forEach(c=>{const gi=+c.dataset.bg,list=gi<BEHAVIOR.length?BEHAVIOR[gi].items:ex;const n=list.filter(x=>bossOwner(m,x)==='sub').length;c.indeterminate=n>0&&n<list.length;c.addEventListener('change',()=>setBy(list,c.checked))});
+  const bf=b.querySelector('#bk-fb');if(bf)bf.addEventListener('change',()=>{m.bossBy=Object.assign({},m.bossBy||{});if(bf.checked)m.bossBy[FBK]='sub';else delete m.bossBy[FBK];save();render()});
   const ba=b.querySelector('#bk-all');if(ba){ba.indeterminate=nSub>0&&nSub<its.length;ba.addEventListener('change',()=>setBy(its,ba.checked))}
   const bk=b.querySelector('#bk-ask');if(bk)bk.addEventListener('click',async()=>{clearTimeout(saveT);await persist(S.m,S.period);const n=bossSubItems(m).length;
     toast(br==='sub'?(n?'チェックを外した項目を'+mainN+'に戻しました（'+subN+'の担当は '+n+' 項目）':'すべての項目を'+mainN+'に戻しました'):(n?subN+'に '+n+' 項目をお願いしました。'+subN+'のダッシュボードに出ます':'お願いしている項目はありません'))});
@@ -9360,7 +9364,7 @@ function tabSougou(m,b,ed){
   ${secH('','グラフ','')}<div id="sg-graph"></div></div>
   ${secH('','管理者からのフィードバック','')}
       ${prevBox(m,sh=>sh.fb)}
-      <textarea id="fb" rows="6" style="width:100%" aria-label="管理者からのフィードバック" ${ed?'':'disabled'} placeholder="よかった点、次の半期に伸ばしてほしい点">${esc(m.fb)}</textarea>
+      ${m.lead2&&fbOwner(m)==='sub'?'<div><span class="bwho">フィードバックは'+esc(leadOne(m.lead2))+'が書きます</span></div>':''}<textarea id="fb" rows="6" style="width:100%" aria-label="管理者からのフィードバック" ${canFb(m)?'':'disabled'} placeholder="よかった点、次の半期に伸ばしてほしい点">${esc(m.fb)}</textarea>
       <label class="chk" for="pub"><input type="checkbox" id="pub" ${m.published?'checked':''} ${ed?'':'disabled'}><span><b>本人に公開する</b>（公開すると、本人の画面に総合点・ランク・管理者からのフィードバックが出ます）</span></label></div>
   ${secH('','前回との比較','')}<div id="sg-cmp"></div></div>`;
   tabGraph(m,b.querySelector('#sg-graph'),'admin');
@@ -9961,7 +9965,7 @@ function dshMine(M){const me=myEmpId(),m=me&&M[me];if(!m)return '';const due=sel
     <p class="muted" style="margin:10px 0 0">このあと：代表の査定（${mdS(dueDate(4))}まで）→ フィードバックの公開（${mdS(dueDate(5))}ごろ）。公開されたら「わたしの評価」の「総合」に出ます。</p></div>`}
 /* メイン／サブの「お願い」：お願いされた項目と、お願いしている項目 */
 function dshAsk(L,me){const inc={},out={};
-  L.forEach(m=>{const S2=bossSubItems(m);if(!S2.length)return;const done=S2.filter(k=>m.boss&&m.boss[k]!=null&&m.boss[k]!=='').length;
+  L.forEach(m=>{const fbS=fbOwner(m)==='sub',S2=bossSubItems(m).concat(fbS?['管理者からのフィードバック']:[]);if(!S2.length)return;const done=S2.filter(k=>k==='管理者からのフィードバック'?!!String(m.fb||'').trim():m.boss&&m.boss[k]!=null&&m.boss[k]!=='').length;
     const r={m,its:S2,done};if(m.lead2===me)(inc[m.lead]=inc[m.lead]||[]).push(r);else if(m.lead===me)(out[m.lead2]=out[m.lead2]||[]).push(r)});
   const myN=dshEsc(empName(me)||'あなた'),due=dueDate(4);
   const line=(r,whoN,mine)=>`<div class="dsh-r"><span class="g">${dshEsc(r.m.name)}<br><span class="muted">この項目は${whoN}が評価：${r.its.map(dshEsc).join('／')}${mine?'（済み '+r.done+' / '+r.its.length+'）':''}</span></span>${mine?(r.done===r.its.length?'<span class="dsh-p grn">済み</span>':(due?dshDays(due):'')):`<span class="dsh-p ${r.done===r.its.length?'grn':'yel'}">${whoN} ${r.done} / ${r.its.length}</span>`}<button type="button" class="dsh-o" onclick="dshOpen('${r.m.id}')">開く</button></div>`;
