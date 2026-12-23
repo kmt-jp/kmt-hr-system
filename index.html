@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261223.182' -->
+<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261223.183' -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -2078,10 +2078,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261223.182';
+const APP_VER = 'ver.20261223.183';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
-const APP_NOTIFY = 'ver.20261223.182';
+const APP_NOTIFY = 'ver.20261223.183';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -8261,7 +8261,7 @@ function kpiGuide(m){
   </div>
 
   <h3>②③ 成果の点 ＝ 点 × ウェイト の合計 ÷ 100</h3>
-  <p>ウェイトは項目の大事さの割合で、<b>合計を100%</b>にします。成果の点は<b>重みづけした平均</b>なので、いつも <b>1〜5点</b> です。</p>
+  <p>項目は<b>3〜5つ</b>。ウェイトは項目の大事さの割合で、<b>合計を100%</b>にします。成果の点は<b>重みづけした平均</b>なので、いつも <b>1〜5点</b> です。</p>
   <div class="kg-note">❌ 5項目が全部5点 → 25点　　✅ 5項目が全部5点 → <b>5.0点</b>（5点 × ウェイトの合計100% ÷ 100 ＝ 5）</div>
   <p class="kg-mut" style="margin-top:8px">例：5項目のとき（バーの幅＝ウェイト）</p>
   <div class="kg-bar">${ex.map((x,i)=>`<div style="flex:${x[1]};background:${col[(x[2]-1)]}"><b>${x[2]}点</b><small>${x[1]}%</small></div>`).join('')}</div>
@@ -8280,6 +8280,8 @@ function kpiGuide(m){
   <p>例：成果の点 ${f2(exT)}、行動点 3.0 → ${f2(exT)}×${r} ＋ 3.0×${f2(1-r).replace(/0$/,'')} ＝ <b>${f2(exT*r+3*(1-r))}</b></p>
   <div class="kg-rk">${[['S',TH.S],['A',TH.A],['B',TH.B],['C',TH.C]].map(([k,v])=>`<span><b class="rank r-${k}">${k}</b>${v}以上</span>`).join('')}<span><b class="rank r-D">D</b>${TH.C}未満</span></div>
   <p class="kg-mut">ランクには、行動評価の必須項目や赤点による上限がかかることがあります。割合とランクの線は、全体管理が「基準」で変えられます。</p>
+  <h3>今期（はじめての期）の進め方</h3>
+  <p>期末に本人が書いて、そのまま評価します（代表の承認はなし）。面談のあと、次の期の目標を直します。</p>
   </div>`;
   modal(html)}
 function seika(m){if(isKpi(m))return kpiCalc(m).total;if(!m.seikaIn)return null;if(m.kind==='local')return locCalc(m).total;
@@ -9140,11 +9142,12 @@ function tabKpi(m,b,selfEd,bossEd){
         <div style="grid-column:1/-1"><label class="muted">実績と根拠（何をして、どうなったか）</label><textarea class="sm kf" data-f="ev" rows="2" ${dis} style="width:100%" placeholder="例：決定報告 18件（7〜12月）。うち新規企業 6件">${esc(it.ev||'')}</textarea></div>
       </div>
       <div class="kpif muted">評点 ${x.pt==null||!it.w?'—':(x.pt*(+it.w)/100).toFixed(2)}（点 × ウェイト）</div></div>`};
-  b.innerHTML=`<div class="kpinote">等級4以上は、業務内容と役割によって成果の中身が人ごとに異なります。そのため、成果の項目は<b>業務内容と役割に合わせて本人に決めてもらい、それを成果の基準として評価に反映します</b>。3〜5項目を書き、ウェイトの合計を100%にします。数字の項目は目標と比べて点が出ます（150%以上＝5／120%以上＝4／100%以上＝3／70%以上＝2／それ未満＝1）。文の項目は、5点・3点・1点の状態を書いておき、評価者が1〜5点から選びます（4点＝3点と5点のあいだ、2点＝1点と3点のあいだ）。くわしくは右上の「📘 等級4以上の成果の計算ガイド」。<br><span class="muted">今期（はじめての期）は、期末に本人が書いて、そのまま評価します（代表の承認はなし）。面談のあと、次の期の目標を直します。</span></div>
+  b.innerHTML=`<div class="kpinote">等級4以上は、業務内容と役割によって成果の中身が人ごとに異なります。<br>そのため、成果の項目は<b>業務内容と役割に合わせて本人に決めてもらい、それを成果の基準として評価に反映します</b>。<br>くわしくは <button type="button" class="btn small" data-kg2="1">📘 等級4以上の成果の計算ガイド</button></div>
     ${c.rows.map(card).join('')||'<p class="muted" style="margin:10px 0">まだ成果目標がありません。</p>'}
     <div class="addrow">${selfEd&&m.kpi.length<5?'<button class="btn" type="button" id="kadd">＋ 項目を足す</button>':''}
       <span class="${c.ws===100?'':'pill p-soft'}">ウェイトの合計 ${c.ws}%${c.ws===100?'':'（空欄のままでも保存できます。点を付けるまでに100%にします）'}</span>
       <span style="flex:1"></span><span>成果の点 <span class="score">${c.total==null?'—':c.total.toFixed(2)}</span></span></div>`;
+  b.querySelectorAll('[data-kg2]').forEach(x=>x.addEventListener('click',()=>kpiGuide(m)));
   const re=()=>{const y=window.scrollY;render();window.scrollTo(0,y)};
   b.querySelectorAll('.kpic').forEach(cd=>{const it=m.kpi[+cd.dataset.k];
     cd.querySelectorAll('.kf').forEach(e=>{const f=e.dataset.f,live=['n','how','ev','l5','l3','l1'].includes(f);
