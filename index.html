@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261223.177' -->
+<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261223.178' -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -487,6 +487,9 @@ body.pfull-on{overflow:hidden}
 .hy .card.cfc.on .cf-h{color:var(--accent);font-weight:700}
 .hy .cfbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;padding:8px 12px;border:1px solid var(--accent);border-radius:8px;background:var(--accent-soft,#eef7f6)}
 .hy .cfbar .seg{display:inline-flex;gap:6px;flex-wrap:wrap}
+.hy .sbpanel{margin-top:14px}
+.hy .sbpanel input[type=date]{font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:5px;background:var(--panel);color:var(--fg)}
+.hy .linkbtn{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer;font:inherit;font-size:12px}
 .hy tr.total td{font-weight:700;border-top:2px solid var(--line)}
 .hy input[type=text]{font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:5px;background:var(--panel);color:var(--fg);min-width:0}
 .hy .addrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
@@ -2038,10 +2041,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261223.177';
+const APP_VER = 'ver.20261223.178';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
-const APP_NOTIFY = 'ver.20261223.177';
+const APP_NOTIFY = 'ver.20261223.178';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -7931,8 +7934,12 @@ function mk(name,grade,dept,title,lead,mix,kind){
     mix:{tanto:mix[0],eigyo:mix[1],kanri:mix[2]},companies:0,workers:0,moved:{a:0,t:0},
     rates:{newJob:[0,0],oldJob:[0,0],newDec:[0,0],oldDec:[0,0]},decided:0,kaizen:0,
     self:sc([],grade),boss:sc([],grade),peer:{},peerBy:'',peerFb:'',peerSub:false,peerAt:'',loc:newLoc(),
-    cap:false,fb:'',ceo:'',ep:{},memo:{},memoPub:{},gyomu:null,kmin:{},mf:{},goal:'',review:'',raiseAmt:'',raiseWhy:'',ceoPub:false,mendan:'',bossPub:false,kpi:[],kpiP:{},bossBy:{}}}
-const SHEET_KEYS=['submitted','published','seikaIn','mix','companies','workers','moved','rates','decided','kaizen','self','boss','peer','peerBy','peerFb','peerSub','peerAt','loc','cap','fb','ceo','ep','memo','memoPub','gyomu','kmin','mf','goal','review','raiseAmt','raiseWhy','ceoPub','mendan','bossPub','kpi','kpiP','bossBy'];
+    cap:false,fb:'',ceo:'',ep:{},memo:{},memoPub:{},gyomu:null,gs:null,kmin:{},mf:{},goal:'',review:'',raiseAmt:'',raiseWhy:'',ceoPub:false,mendan:'',bossPub:false,kpi:[],kpiP:{},bossBy:{},dueX:{}}}
+/* この人だけの提出期限（差し戻したときに延ばす）。dueX.self＝本人の自己評価、dueX.peer＝チーム評価。'YYYY-MM-DD'。空なら全体の期限 */
+const dueXOf=(m,k)=>{const s=m&&m.dueX&&m.dueX[k];if(!s||!/^\d{4}-\d{2}-\d{2}$/.test(s))return null;const[y,mo,d]=s.split('-').map(Number);return new Date(y,mo-1,d)};
+const selfDueM=m=>dueXOf(m,'self')||(m&&m.kind==='local'?lDue():subDue(3));
+const peerDueM=m=>dueXOf(m,'peer')||subDue(3);
+const SHEET_KEYS=['dueX','submittedAt','submitted','published','seikaIn','mix','companies','workers','moved','rates','decided','kaizen','self','boss','peer','peerBy','peerFb','peerSub','peerAt','loc','cap','fb','ceo','ep','memo','memoPub','gyomu','gs','kmin','mf','goal','review','raiseAmt','raiseWhy','ceoPub','mendan','bossPub','kpi','kpiP','bossBy'];
 
 /* 業務管理システムの数字を読む。数え方は業務管理のデータベースの eval_stats 関数1か所にまとめてある（マイページ「8. 評価制度」と同じ数字）。
    人は従業員のメールアドレスで結びつける。評価の結果は業務管理には書かない（業務管理はログインなしで読めるため） */
@@ -7946,6 +7953,19 @@ async function gyomuStats(p){
     headers:{apikey:GYOMU_KEY,Authorization:'Bearer '+GYOMU_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_from:r[0],p_to:r[1]})});
   if(!res.ok)throw new Error('業務管理システムから読めませんでした（'+res.status+'）');
   return gyomuCache[p]=await res.json()}
+/* 業務管理の評価制度で［人事管理システムへ保存］した点数（hr_eval_stats の stats.score／stats.company）。人は eval_stats の user_id とメールで結ぶ */
+const gsCache={};
+async function gyomuScores(p){
+  if(gsCache[p])return gsCache[p];
+  const res=await fetch(GYOMU_URL+'/rest/v1/hr_eval_stats?select=user_id,user_name,saved_at,score:stats->score,company:stats->company&period=eq.'+encodeURIComponent(p),
+    {headers:{apikey:GYOMU_KEY,Authorization:'Bearer '+GYOMU_KEY}});
+  if(!res.ok)throw new Error('業務管理システムの点数を読めませんでした（'+res.status+'）');
+  return gsCache[p]=await res.json()}
+function applyScore(m,rows,sc){const r=rows&&sc.find(x=>x.user_id===rows.user_id);
+  if(!r||(!r.score&&!r.company)){m.gs=null;return}
+  const s=r.score||{},c=r.company||{};
+  m.gs={at:r.saved_at,name:r.user_name,ind:s.total??null,secs:(s.secs||[]).map(x=>({l:x.l,score:x.score,cnt:x.cnt})),
+    co:c.total??null,coItems:(c.items||[]).map(x=>({l:x.l,v:x.v,pt:x.pt,w:x.w,txt:x.txt}))}}
 function gyomuRow(rows,id){const e=data.employees.find(x=>x.id===id),em=(e&&e.email||'').trim().toLowerCase();
   return em?rows.find(r=>(r.email||'').trim().toLowerCase()===em)||null:null}
 /* 業務管理の数字を成果シートの欄に入れる。入れ方はここ1か所だけ。
@@ -7980,8 +8000,9 @@ function applyGyomu(m,row){
     if(g.list||g.found||g.orgs||g.sns>0||g.proposals||Object.keys(nk).length)m.seikaIn=true}}
 async function importGyomu(ids,btn,quiet){
   const lbl=btn?btn.textContent:'';if(btn){btn.disabled=true;btn.textContent='読み込み中…'}
-  try{if(quiet)delete gyomuCache[S.period];const rows=await gyomuStats(S.period),miss=[];let n=0;
-    ids.forEach(id=>{const m=S.m[id];if(!m||m.kind==='part'||isKpi(m)||(quiet&&m.published))return;const row=gyomuRow(rows,id);if(!row){miss.push(m.name);return}applyGyomu(m,row);n++});
+  try{if(quiet){delete gyomuCache[S.period];delete gsCache[S.period]}const rows=await gyomuStats(S.period),sc=await gyomuScores(S.period).catch(()=>[]),miss=[];let n=0;
+    ids.forEach(id=>{const m=S.m[id];if(!m||m.kind==='part'||(quiet&&m.published))return;const row=gyomuRow(rows,id);if(!row){miss.push(m.name);return}
+      if(!isKpi(m))applyGyomu(m,row);applyScore(m,row,sc);n++});
     if(n){save();render()}
     if(!quiet)alert(n+'名分を取り込みました。'+(miss.length?'\n業務管理システムにメールアドレスが一致する人がいなかった人：'+miss.join('、'):''))}
   catch(err){if(!quiet)alert(err.message);if(btn){btn.disabled=false;btn.textContent=lbl}}}
@@ -7989,9 +8010,9 @@ async function importGyomu(ids,btn,quiet){
    成果のページを開いたとき、確定（本人に公開）前で、取り込みが古い（前の形／GYOMU_AUTO_H 時間より前）なら、だまって取り込み直す。1人1期に1回だけ */
 const GYOMU_AUTO_H=6,gyomuTried=new Set();
 function gyomuAuto(m,ed){
-  if(!ed||!m||m.published||m.kind==='part'||isKpi(m))return;
+  if(!ed||!m||m.published||m.kind==='part')return;
   const k=S.period+'|'+m.id;if(gyomuTried.has(k))return;gyomuTried.add(k);
-  const g=m.gyomu;if(g&&g.v>=3&&Date.now()-new Date(g.at).getTime()<GYOMU_AUTO_H*3600e3)return;
+  const g=isKpi(m)?m.gs:m.gyomu;if(g&&(isKpi(m)||g.v>=3)&&Date.now()-new Date(g.at).getTime()<GYOMU_AUTO_H*3600e3)return;
   importGyomu([m.id],null,true)}
 function gyomuBox(m,ed){
   const g=m.gyomu,n=Object.values(S.m).filter(x=>x.kind!=='part').length,L=m.kind==='local';
@@ -8016,6 +8037,20 @@ function gyomuBox(m,ed){
     ${g?`<dl class="kv">${rows}</dl>${warn}
       <p class="note">${esc(when)} に取り込み（業務管理の名前：${esc(g.name)}）。等級3以下は、この画面を開くと業務管理の今の数字を自動で取り込みます（確定前だけ）。実績の欄に入れました。目標と全社の標準は手で入れます。${L?'自分の国籍の数・フォロワーの増減は、業務管理のユーザーに「担当する国」が入っている人だけ出ます。':'企業数・人材数は取り込んだ時点の数なので、期末にもう一度取り込んでください。'}入れた数字はあとから手で直せます。</p>`
     :`<p class="note">まだ取り込んでいません。業務管理システムの記録から数えた実績を、下の欄に入れます（${L?'リスト追加・新規企業の発掘・集客・提案率・決まった数':'担当の企業数と人数・動いた数・獲得率・決まった数・改善の件数'}）。目標と全社の標準は入れません。入れた数字はあとから手で直せます。</p>`}</div>`}
+function gsBox(m,ed){
+  if(m.kind==='part')return '';
+  const kp=isKpi(m),g=m.gs,sx=seikaSrc(m),lbl=kp?'社内全体の点':'個人成果の点数';
+  /* 本人の画面には点数を出さない（説明だけ） */
+  if(V().role==='self')return `<div class="kpinote">${kp?'等級4以上の成果点は、会社全体の結果（業務管理システムの「社内全体の点」）から出します。下の成果目標は、面談で振り返るための参考です。':'成果点は、業務管理システムの記録から出した個人の結果（「個人成果の点数」）から出します。'}</div>`;
+  const bar=v=>v==null?'<span class="muted">点なし</span>':`<span style="display:inline-block;width:110px;height:7px;background:var(--line,#e5eaf1);border-radius:4px;vertical-align:middle;margin-right:6px"><span style="display:block;width:${Math.max(0,Math.min(100,v))}%;height:100%;background:var(--accent);border-radius:4px"></span></span><b>${v}点</b>`;
+  const rows=!g?'':kp?(g.coItems||[]).map(x=>`<tr><td>${esc(x.l)}</td><td class="muted">${esc(x.txt||'')}</td><td class="n">${x.v==null?'—':x.v+'%'}</td><td class="n">${x.w??''}%</td><td>${bar(x.pt)}</td></tr>`).join('')
+    :(g.secs||[]).map(x=>`<tr><td>${esc(x.l)}</td><td>${bar(x.score)}</td><td class="muted">${x.cnt?x.cnt+'項目':''}</td></tr>`).join('');
+  const when=g?new Date(g.at).toLocaleString('ja-JP',{dateStyle:'short',timeStyle:'short'}):'';
+  return `<div class="box" style="margin-top:12px;border-width:2px"><div class="box-h"><b>成果点（業務管理システムの${lbl}・${esc(S.period)}）</b><span class="score">${sx?f1(sx.p):'—'}<small> 点</small></span></div>
+    ${sx?`<div class="formula" style="margin-top:6px">${lbl} <b>${sx.s}点</b>（100点満点）→ 成果点 <b>${f1(sx.p)}</b>（${sx.b}点＝3点・0点＝1点・100点＝5点。そのあいだは直線）</div>
+      <div class="tw" style="margin-top:8px"><table><tbody>${rows}</tbody></table></div>
+      <p class="note">${kp?'等級4以上は、会社全体の結果（全体目標の達成率・毎月の売上・求人の見込み充足率・支援人数）を成果として評価します。':'等級3以下は、業務管理システムの記録から出した個人の結果（目標への貢献・営業・支援・効率化・業務の確実さを社内の順位で点にしたもの）を成果として評価します。'}${esc(when)} に業務管理で保存した点数です。${kp?'下の成果目標は参考です（成果点には入りません）。':'下の担当・営業・管理は参考です（成果点には入りません）。'}</p>`
+    :`<p class="note">${g&&!kp&&g.ind==null?'業務管理システムの個人成果の点数がありません（順位の対象＝営業・GLT 以外の人）。下の担当・営業・管理で成果点を出します。':g&&kp&&g.co==null?'業務管理システムの社内全体の点がありません。下の成果目標で成果点を出します。':'まだ業務管理システムの点数が入っていません。業務管理のマイページ「評価制度」で期間を「'+esc(S.period)+'」にして［人事管理システムへ保存］を押すと、ここに入ります（この画面を開くと自動で読みます）。それまでは下の'+(kp?'成果目標':'担当・営業・管理')+'で成果点を出します。'}</p>`}</div>`}
 function bindGyomu(b,m){
   const o=b.querySelector('#gy-one'),a=b.querySelector('#gy-all');
   if(o)o.addEventListener('click',()=>importGyomu([m.id],o));
@@ -8125,12 +8160,12 @@ const daysTo=d=>d?Math.round((d-today0())/86400000):null;
 function nextTask(m){const me=myEmpId(),lead=isMyLead(m,me)?'あなた':leadName(m)+'（評価管理）',self=m.id===me?'あなた':'本人';
   let t;
   if(!m.submitted)t={t:'自己評価の提出',who:self,ph:3};
-  else if(isKpi(m)&&!kpiDone(m))t=(m.kpi||[]).length&&kpiCalc(m).ws===100?{t:'成果目標の点をつける',who:lead,ph:4,tab:'seika'}:{t:'成果目標と実績を書く',who:self,ph:3,tab:'seika'};
-  else if(!isKpi(m)&&m.kind!=='part'&&!m.seikaIn)t={t:'成果の数字を入れる',who:'管理者',ph:1,tab:'seika'};
+  else if(isKpi(m)&&!kpiDone(m)&&!seikaSrc(m))t=(m.kpi||[]).length&&kpiCalc(m).ws===100?{t:'成果目標の点をつける',who:lead,ph:4,tab:'seika'}:{t:'成果目標と実績を書く',who:self,ph:3,tab:'seika'};
+  else if(!isKpi(m)&&m.kind!=='part'&&!m.seikaIn&&!seikaSrc(m))t={t:'成果の数字を入れる',who:'管理者',ph:1,tab:'seika'};
   else if(bavg(m,m.boss).miss>0)t={t:'管理者の評価をつける',who:lead,ph:4,tab:'koudou'};
   else if(!m.published)t={t:'フィードバックを書いて公開する',who:lead,ph:5,tab:'sougou'};
   else return{t:'公開済み',done:true,who:'—'};
-  t.due=(t.ph===3&&m.kind==='local'&&typeof lDue==='function')?lDue():subDue(t.ph);t.late=t.due?today0()>t.due:false;t.mine=t.who==='あなた'||(t.who==='管理者'&&evAdm());return t}
+  t.due=t.ph===3?selfDueM(m):subDue(t.ph);t.late=t.due?today0()>t.due:false;t.mine=t.who==='あなた'||(t.who==='管理者'&&evAdm());return t}
 const taskCell=x=>x.done?'<span class="pill p-ok">公開済み</span>':`${x.late?'<span class="late">遅れ</span>':''}${esc(x.t)}${x.due?'<span class="muted">（'+mdS(x.due)+'まで）</span>':''}`;
 function flowHTML(mode){const ph=S.phase??1,f=FLOW[ph],g=f.go[mode];
   return `<div class="flow">${FLOW.map((s,i)=>`<button type="button" class="step ${i<ph?'done':i===ph?'now':''}" data-ph="${i}" aria-pressed="${i===ph}"><b>${s.t}</b><span>${subDue(i)?'提出期限 '+mdS(subDue(i)):''}</span></button>`).join('')}</div>
@@ -8184,7 +8219,18 @@ function kpiCalc(m){const L=m.kpi||[],rows=L.map(it=>Object.assign({it},kpiRow(m
   const ok=L.length>0&&ws===100&&rows.every(x=>x.pt!=null);
   return{rows,ws,ok,total:ok?rows.reduce((a,x)=>a+x.pt*(+x.it.w||0),0)/100:null}}
 const kpiDone=m=>kpiCalc(m).ok;
-function seika(m){if(isKpi(m))return kpiCalc(m).total;if(!m.seikaIn)return null;if(m.kind==='local')return locCalc(m).total;
+/* ---------- 成果点は業務管理システムの点数から（2026/12/09〜） ----------
+   ・等級4以上（4M・4S・5）＝ 社内全体の点（業務管理の評価制度「0. 社内全体の点」。0〜100点、目標どおり＝60点）
+   ・等級3以下（社員・現地）＝ 個人成果の点数（業務管理の評価制度「個人成果の点数」。0〜100点、社内の順位から出すので真ん中＝50点）
+   業務管理の評価制度で［人事管理システムへ保存］を押すと hr_eval_stats に入り、ここで m.gs に取り込む。
+   100点を5点に直すのは to5() の1か所だけ：基準の点（SEIKA100）で3点、0点で1点、100点で5点。そのあいだは直線
+   点が無いとき（まだ保存していない・順位の対象外）は、前の出し方（担当・営業・管理／成果目標）を使う */
+const SEIKA100={ind:50,co:60};
+const to5=(x,b)=>Math.round((x<=b?1+2*x/b:3+2*(x-b)/(100-b))*100)/100;
+function seikaSrc(m){const g=m&&m.gs;if(!g||m.kind==='part')return null;
+  if(isKpi(m))return g.co!=null?{k:'co',l:'社内全体の点',s:g.co,p:to5(g.co,SEIKA100.co),b:SEIKA100.co}:null;
+  return g.ind!=null?{k:'ind',l:'個人成果の点数',s:g.ind,p:to5(g.ind,SEIKA100.ind),b:SEIKA100.ind}:null}
+function seika(m){const sx=seikaSrc(m);if(sx)return sx.p;if(isKpi(m))return kpiCalc(m).total;if(!m.seikaIn)return null;if(m.kind==='local')return locCalc(m).total;
   const ep=eigyoP(m);if(ep==null&&m.mix.eigyo)return null;
   return(tantoP(m).p*m.mix.tanto+(ep||0)*m.mix.eigyo+kanriP(m)*m.mix.kanri)/100}
 function avg(o){const v=Object.values(o).filter(x=>x!=null&&x!=='');return v.length?{a:v.reduce((s,x)=>s+ +x,0)/v.length,n:v.length,miss:Object.keys(o).length-v.length}:{a:null,n:0,miss:Object.keys(o).length}}
@@ -8472,7 +8518,7 @@ function renderRules(){
 /* ---------- 社員のページ ①：評価シート（成果と行動を1枚で） ---------- */
 /* 評価シートの見出し（進み具合と次にやること）。中身はタブ */
 function sheetHead(m){
-  const steps=[['自己評価の提出',m.submitted],[isKpi(m)?'成果目標':'成果の数字',m.kind==='part'||(isKpi(m)?kpiDone(m):m.seikaIn)],['管理者の評価',bavg(m,m.boss).miss===0],['公開',m.published]];
+  const steps=[['自己評価の提出',m.submitted],[isKpi(m)?'成果目標':'成果の数字',m.kind==='part'||!!seikaSrc(m)||(isKpi(m)?kpiDone(m):m.seikaIn)],['管理者の評価',bavg(m,m.boss).miss===0],['公開',m.published]];
   const ev=data.evaluations.find(v=>v.empId===m.id&&v.period===S.period&&!isLegacy(v)),x=nextTask(m);
   return `<div class="sheeth"><span class="sheett">評価シート</span>${steps.map((s,i)=>`<span class="pill ${s[1]?'p-ok':'p-soft'}">${i+1} ${s[0]}${s[1]?'　済み':''}</span>`).join('')}
     <span style="flex:1"></span><span class="muted">次にやること：${taskCell(x)}${x.done?'':'（'+esc(x.who)+'）'}${ev&&ev.updatedAt?'　最後に変えた日 '+esc(new Date(ev.updatedAt).toLocaleString('ja-JP')):''}</span></div>`}
@@ -9040,11 +9086,12 @@ function tabKpi(m,b,selfEd,bossEd){
         <div style="grid-column:1/-1"><label class="muted">実績と根拠（何をして、どうなったか）</label><textarea class="sm kf" data-f="ev" rows="2" ${dis} style="width:100%" placeholder="例：決定報告 18件（7〜12月）。うち新規企業 6件">${esc(it.ev||'')}</textarea></div>
       </div>
       <div class="kpif muted">評点 ${x.pt==null||!it.w?'—':(x.pt*(+it.w)/100).toFixed(2)}（点 × ウェイト）</div></div>`};
-  b.innerHTML=`<div class="kpinote">等級4以上は、仕事の中身と責任が人によって違うので、成果は<b>本人が決める成果目標</b>で見ます。3〜5項目を書き、ウェイトの合計を100%にします。数字の項目は目標と比べて点が出ます（150%以上＝5／120%以上＝4／100%以上＝3／70%以上＝2／それ未満＝1）。文の項目は、5点・3点・1点の状態を書いておき、評価者が点を選びます。<br><span class="muted">今期（はじめての期）は、期末に本人が書いて、そのまま評価します（代表の承認はなし）。面談のあと、次の期の目標を直します。</span></div>
+  b.innerHTML=`${gsBox(m,bossEd)}<div class="kpinote">${seikaSrc(m)&&V().role!=='self'?'<b>（参考）</b>':''}等級4以上は、仕事の中身と責任が人によって違うので、成果は<b>本人が決める成果目標</b>で見ます。3〜5項目を書き、ウェイトの合計を100%にします。数字の項目は目標と比べて点が出ます（150%以上＝5／120%以上＝4／100%以上＝3／70%以上＝2／それ未満＝1）。文の項目は、5点・3点・1点の状態を書いておき、評価者が点を選びます。<br><span class="muted">今期（はじめての期）は、期末に本人が書いて、そのまま評価します（代表の承認はなし）。面談のあと、次の期の目標を直します。</span></div>
     ${c.rows.map(card).join('')||'<p class="muted" style="margin:10px 0">まだ成果目標がありません。</p>'}
     <div class="addrow">${selfEd&&m.kpi.length<5?'<button class="btn" type="button" id="kadd">＋ 項目を足す</button>':''}
       <span class="${c.ws===100?'':'pill p-soft'}">ウェイトの合計 ${c.ws}%${c.ws===100?'':'（空欄のままでも保存できます。点を付けるまでに100%にします）'}</span>
       <span style="flex:1"></span><span>成果の点 <span class="score">${c.total==null?'—':c.total.toFixed(2)}</span></span></div>`;
+  gyomuAuto(m,bossEd);
   const re=()=>{const y=window.scrollY;render();window.scrollTo(0,y)};
   b.querySelectorAll('.kpic').forEach(cd=>{const it=m.kpi[+cd.dataset.k];
     cd.querySelectorAll('.kf').forEach(e=>{const f=e.dataset.f,live=['n','how','ev','l5','l3','l1'].includes(f);
@@ -9065,7 +9112,7 @@ function tabSeika(m,b,ed){
   if(m.kind==='part'){b.innerHTML='<p class="note" style="margin-top:10px">アルバイトは、行動だけで評価します（成果の数字はありません）。</p>';return}
   if(m.kind==='local')return tabSeikaLocal(m,b,ed);
   const E=m.seikaIn,t=tantoP(m),mv=movedP(m),dc=decidedP(m),sum=m.mix.tanto+m.mix.eigyo+m.mix.kanri;
-  b.innerHTML=`${gyomuBox(m,ed)}
+  b.innerHTML=`${gsBox(m,ed)}${gyomuBox(m,ed)}
   <h3>仕事の割合（期初に評価者が案を作り、本人と話して決める）</h3>
   <div class="mix">
     <label for="mx-tanto">担当 ${mixSel('mx-tanto',m.mix.tanto,!ed)}</label>
@@ -9075,7 +9122,7 @@ function tabSeika(m,b,ed){
   </div>
   <div class="bar-mix" aria-hidden="true"><i style="width:${m.mix.tanto}%;background:var(--accent)"></i><i style="width:${m.mix.eigyo}%;background:var(--ok)"></i><i style="width:${m.mix.kanri}%;background:var(--warn)"></i></div>
   ${sum!==100?'<div class="warnline">割合の合計を100%にしてください。</div>':''}
-  ${E?`<div class="formula" style="margin-top:12px">成果点 ＝ 担当 ${t.p} × ${m.mix.tanto}% ＋ 営業 ${f1(eigyoP(m))} × ${m.mix.eigyo}% ＋ 管理 ${kanriP(m)} × ${m.mix.kanri}% ＝ <b>${f1(seika(m))}</b></div>`:'<div class="warnline">成果の数字はまだ入っていません。下の欄に数字を入れると、点が出ます。</div>'}
+  ${E?`<div class="formula" style="margin-top:12px">${seikaSrc(m)?'（参考）':''}成果点 ＝ 担当 ${t.p} × ${m.mix.tanto}% ＋ 営業 ${f1(eigyoP(m))} × ${m.mix.eigyo}% ＋ 管理 ${kanriP(m)} × ${m.mix.kanri}% ＝ <b>${f1(seika(m))}</b></div>`:'<div class="warnline">成果の数字はまだ入っていません。下の欄に数字を入れると、点が出ます。</div>'}
 
   <div class="grid2" style="margin-top:14px">
     <div class="box"><div class="box-h"><b>① 担当</b><span class="score">${E?t.p:'—'}<small> 点</small></span></div>
@@ -9119,7 +9166,7 @@ function tabSeika(m,b,ed){
 function tabSeikaLocal(m,b,ed){
   const L=m.loc,c=locCalc(m),E=m.seikaIn,P=x=>x==null?'—':x,dis=!ed,isSns=L.main==='sns';
   const mvRows=[['1. 元技能実習生のリスト追加','list',L.list,'件'],['2. 新規企業の発掘','hak',L.hakkutsu,'件'],['3. '+(isSns?'フォロワー数の追加':'提携先数の追加'),'mainv',L.mainv,isSns?'人':'件']];
-  b.innerHTML=`${gyomuBox(m,ed)}
+  b.innerHTML=`${gsBox(m,ed)}${gyomuBox(m,ed)}
   ${E?`<div class="formula" style="margin-top:12px">成果点 ＝ 動いた数 ${fx(c.g[0])} × ${SK.w[0]}% ＋ 確率 ${fx(c.g[1])} × ${SK.w[1]}% ＋ 決まった数 ${fx(c.g[2])} × ${SK.w[2]}% ＝ <b>${fx(c.total)}</b></div>`:'<div class="warnline">成果の数字はまだ入っていません。下の欄に数字を入れると、点が出ます。</div>'}
   <p class="note">現地スタッフの成果は、動いた数・確率・決まった数の3つで見ます。目標や標準が入っていないグループは、計算から外します。</p>
   <div class="box" style="margin-top:12px"><div class="box-h"><b>① 動いた数（${SK.w[0]}%）</b><span class="score">${E?fx(c.g[0]):'—'}<small> 点</small></span></div>
@@ -9191,7 +9238,7 @@ function tabKoudou(m,b){
     ${ex.length?gth(BEHAVIOR.length+1,gl(m)+'の役割の項目',PL?8:7,ex,BEHAVIOR.length)+ex.map(it=>row(it,i++)).join(''):''}
   </tbody></table></div>
   ${PL?`${secH('','チーム評価担当のフィードバック',m.peerSub?'提出済み '+(m.peerAt||''):'まだ提出されていません')}<textarea id="peerfb" rows="4" style="width:100%" ${ceA?'':'disabled'} aria-label="チーム評価担当のフィードバック" placeholder="チーム評価の担当が、提出の前に書きます">${esc(m.peerFb||'')}</textarea></div>`:''}
-  ${m.submitted&&canEditAny(m)?'<div class="addrow"><span class="pill p-acc">自己評価 提出済み</span><button class="btn" type="button" id="sendback">本人に差し戻す</button></div>':''}
+  ${canEditAny(m)?sbPanel(m,PL):''}
   <p class="note">自己評価とエピソードは本人が「本人の画面」で入力します。管理者の評価とメモは、上の「本人に公開する」を押すと、すべての項目が本人に見えます（結果を公開したときも見えます）。メモはいつ書いてもよく、書くたびに保存されます。差が大きい項目は、フィードバックで話し合う材料にします。休暇は回数や長さで点にせず、「勤怠の報連相・申請」で申請・報告と、連休のときの引継ぎ・調整を見ます。行動点は、${BMODE==='item'?'全部の項目をそのまま平均します':'分類ごとに平均してから合わせます'}。顧客対応の項目は、担当していない人は「対象外」を選ぶと平均から外れます。「必須」の項目に1点・2点を付けるときは、先に管理者メモに事実（日付・回数）を書いてください（2点＝${penText('2')}、1点＝${penText('1')}）。</p>`;
   items(m.grade).forEach((it,j)=>{const e=b.querySelector('#bs-'+j);if(e)e.addEventListener('change',()=>{const v=selv(e.value);
       const mw=memoWhy(m,it,v);if(mw){alert(mw);e.value=m.boss[it]==null?'':m.boss[it];return}
@@ -9211,8 +9258,39 @@ function tabKoudou(m,b){
   const pb=b.querySelector('#peerby');if(pb)pb.addEventListener('change',()=>{m.peerBy=pb.value;save()});
   const pf=b.querySelector('#peerfb');if(pf)pf.addEventListener('input',()=>{m.peerFb=pf.value;save()});
   const bp=b.querySelector('#bosspub');if(bp)bp.addEventListener('click',()=>{if(!m.bossPub&&!confirm(m.name+'さんに、管理者の評価（点）とメモをすべて公開します。よろしいですか？'))return;m.bossPub=!m.bossPub;save();render();toast(m.bossPub?'管理者の評価とメモを公開しました':'公開をやめました')});
-  const sb=b.querySelector('#sendback');if(sb)sb.addEventListener('click',()=>{m.submitted=false;m.published=false;save();render()});
+  bindSb(b,m);
 }
+/* ---------- 提出の差し戻しと、この人だけの提出期限 ----------
+   自己評価（昇給希望・目標・振り返りも同じ提出）と、チーム評価（現地スタッフ）を、それぞれ差し戻せる。
+   差し戻したら、この人だけ期限を延ばせる（空なら全体の期限）。サーバーの self_due_for / save_team_eval も同じ期限で止める */
+const isoOf=d=>d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'):'';
+function sbPanel(m,PL){const base={self:m.kind==='local'?lDue():subDue(3),peer:subDue(3)},rows=[['self','自己評価',m.submitted,m.submittedAt,'本人','自己評価・エピソード・目標・振り返り・昇給希望']];
+  if(PL)rows.push(['peer','チーム評価',m.peerSub,m.peerAt,'チーム評価担当（'+peerName(m)+'）','チーム評価の点・フィードバック']);
+  const r=([k,l,sub,at,who,what])=>{const x=dueXOf(m,k),d=x||base[k],late=d&&today0()>d;
+    return `<tr><td><b>${l}</b><div class="muted" style="font-size:12px">${esc(what)}</div></td>
+      <td>${sub?'<span class="pill p-acc">提出済み</span> <span class="muted">'+esc(at||'')+'</span>':'<span class="pill p-soft">未提出</span>'}</td>
+      <td style="white-space:nowrap"><input type="date" class="sb-due" data-sbk="${k}" value="${x?isoOf(x):''}" aria-label="${l}の、この人だけの提出期限">
+        <div class="muted" style="font-size:12px">${x?'この人だけの期限':'全体の期限'}：${d?mdS(d):'なし'}${late?' <span class="late">過ぎています</span>':''}${x?` <button type="button" class="linkbtn" data-sbclr="${k}">全体の期限に戻す</button>`:''}</div></td>
+      <td>${sub?`<button class="btn small" type="button" data-sbk-back="${k}">${esc(who)}に差し戻す</button>`:'<span class="muted">—</span>'}</td></tr>`};
+  const any=m.submitted||(PL&&m.peerSub);
+  return `<div class="sbpanel">${secH('','提出の差し戻しと、この人の提出期限','差し戻すと、もう一度書いて提出できます')}
+    <div class="tw"><table><thead><tr><th>提出</th><th>いまの状態</th><th>この人だけの提出期限</th><th>差し戻し</th></tr></thead><tbody>${rows.map(r).join('')}</tbody></table></div>
+    <div class="addrow">${any?'<button class="btn" type="button" id="sb-all">全部差し戻して、期限を今日までにする</button>':''}<span class="muted">期限の日の終わりまで、本人（担当）が書いて提出できます。提出したあとも、その日までは直せます。期限を過ぎて差し戻したときは、期限も延ばしてください。</span></div></div></div>`}
+function bindSb(b,m){const PL=m.kind==='local';
+  const setDue=(k,v)=>{m.dueX=Object.assign({},m.dueX||{});if(v)m.dueX[k]=v;else delete m.dueX[k]};
+  const back=k=>{if(k==='self'){m.submitted=false;m.published=false}else{m.peerSub=false}};
+  b.querySelectorAll('.sb-due').forEach(i=>i.addEventListener('change',()=>{setDue(i.dataset.sbk,i.value);save();render();toast(i.value?'この人だけの期限を '+i.value.slice(5).replace('-','/')+' にしました':'全体の期限に戻しました')}));
+  b.querySelectorAll('[data-sbclr]').forEach(x=>x.addEventListener('click',()=>{setDue(x.dataset.sbclr,'');save();render();toast('全体の期限に戻しました')}));
+  b.querySelectorAll('[data-sbk-back]').forEach(x=>x.addEventListener('click',()=>{const k=x.dataset.sbkBack,l=k==='self'?'自己評価':'チーム評価';
+    if(!confirm(m.name+'さんの'+l+'を差し戻します。もう一度書いて提出できるようになります。よろしいですか？'))return;
+    back(k);const d=dueXOf(m,k)||(k==='self'?(PL?lDue():subDue(3)):subDue(3));
+    if(d&&today0()>d&&confirm('期限（'+mdS(d)+'）を過ぎています。この人だけ、期限を今日までにしますか？'))setDue(k,isoOf(today0()));
+    save();render();toast(l+'を差し戻しました')}));
+  const all=b.querySelector('#sb-all');if(all)all.addEventListener('click',()=>{
+    if(!confirm(m.name+'さんの提出を全部差し戻して、この人だけ期限を今日（'+mdS(today0())+'）までにします。よろしいですか？'))return;
+    if(m.submitted){back('self');setDue('self',isoOf(today0()))}
+    if(PL&&m.peerSub){back('peer');setDue('peer',isoOf(today0()))}
+    save();render();toast('差し戻して、期限を今日までにしました')})}
 
 function tabSougou(m,b,ed){
   const r=RATIO[m.grade],sk=seika(m),k=koudou(m),t=total(m),rk=rank(t,capB(m)),raw=rank(t,false);
@@ -9415,7 +9493,7 @@ function renderSelf(mid){
   const canSelf=evAdm()||mid===myEmpId(),remote=!evAdm();
   const m=S.m[mid],its=items(m.grade),filled=its.filter(k=>m.self[k]!=null).length,st=statusOf(m);
   /* 提出したあとも、提出期限の日（その日の終わり）までは本人が直して再提出できる（サーバーの save_self_sheet も同じ日で止める） */
-  const sdue=m.kind==='local'?lDue():subDue(3),reEd=!!m.submitted&&canSelf&&!!sdue&&today0()<=sdue,lockd=(m.submitted&&!reEd)||!canSelf;
+  const sdue=selfDueM(m),reEd=!!m.submitted&&canSelf&&!!sdue&&today0()<=sdue,lockd=(m.submitted&&!reEd)||!canSelf;
   const showB=evAdm()||m.bossPub||m.published;   /* 管理者の評価とメモを本人に見せるか */
   /* 前の形（Excel）の評価シートは、今期のタブには入れず、いちばん上の切り替えで分ける（S.stab==='old'） */
   const hasOld=legacyOf(mid).length>0,OLD=hasOld&&S.stab==='old',lp=hasOld?legacyOf(mid)[0].period:'';
@@ -9522,7 +9600,7 @@ async function loadTeam(force){if(TEST){TEAM=[];return TEAM}
   /* 管理者が「〇〇の画面を見る」で確認しているときは、その人（担当）の分を読む（サーバーは管理者のときだけ p_rater を使う） */
   try{const r=await q(sb.rpc('my_team_sheets',viewAs&&myEmpId()?{p_period:S.period||'2026下期',p_rater:myEmpId()}:{p_period:S.period||'2026下期'}));teamP=key;
     TEAM=(Array.isArray(r)?r:[]).map(x=>{const sh=x.sheet||{};return{id:x.empId,name:x.name,grade:GCODE(x.grade),dept:x.dept||'',
-      sh:{self:sh.self||{},ep:sh.ep||{},submitted:!!sh.submitted,submittedAt:sh.submittedAt||'',goal:sh.goal||'',review:sh.review||'',peer:sh.peer||{},peerFb:sh.peerFb||'',peerSub:!!sh.peerSub,peerAt:sh.peerAt||''}}})}
+      sh:{self:sh.self||{},ep:sh.ep||{},submitted:!!sh.submitted,submittedAt:sh.submittedAt||'',goal:sh.goal||'',review:sh.review||'',peer:sh.peer||{},peerFb:sh.peerFb||'',peerSub:!!sh.peerSub,peerAt:sh.peerAt||'',dueX:sh.dueX||{}}}})}
   catch(e){TEAM=[]}finally{teamLoading=false}return TEAM}
 const teamHas=()=>!!(TEAM&&TEAM.length);
 /* 担当が見る、現地スタッフ本人の評価シート（本人が書いた欄だけ・見るだけ） */
@@ -9538,7 +9616,7 @@ function teamSheet(x,its){const rv=gpObj(x.sh.review),gl=gpObj(x.sh.goal),emp=o=
 function renderTeam(){const T=TEAM||[];
   if(!T.length){app.innerHTML='<section class="hpanel"><h1>チーム評価（現地スタッフ）</h1><p class="muted">担当する現地スタッフはいません。</p></section>';return}
   if(!T.some(x=>x.id===teamSel))teamSel=T[0].id;
-  const x=T.find(y=>y.id===teamSel),its=items(x.grade),sdue=subDue(3),open=!sdue||today0()<=sdue,lock=x.sh.peerSub&&!open;
+  const x=T.find(y=>y.id===teamSel),its=items(x.grade),sdue=peerDueM(x.sh),open=!sdue||today0()<=sdue,lock=x.sh.peerSub&&!open;
   const filled=its.filter(k=>x.sh.peer[k]!=null).length,fbOk=!!String(x.sh.peerFb||'').trim(),can=!lock&&filled===its.length&&fbOk;
   const why=filled<its.length?'チーム評価があと '+(its.length-filled)+' 項目':!fbOk?'下の「チーム評価担当のフィードバック」を書いてください':(sdue?mdS(sdue)+'までは提出後も直せます':'');
   app.innerHTML=`<section class="hpanel"><h1>チーム評価（現地スタッフ）　<span class="muted">${esc(S.period)}</span></h1>
@@ -9795,18 +9873,18 @@ function dshCards(M,keys){const L=Object.values(M),n=L.length;
   const c=keys.map(k=>{const K=DSH_K[k],d=L.filter(K.ok).length;return `<button type="button" class="dsh-m ${dshOpenK===k?'on':''}" onclick="dshToggle('${k}')"><span>${K.l}</span><b>${d}</b> <span style="display:inline">/ ${n}</span><small>${dshOpenK===k?'▲ 閉じる':'▼ 一覧を見る'}</small></button>`}).join('');
   let list='<p class="muted" style="margin:8px 0 0">カードを押すと、まだの人と済みの人の一覧が出ます。</p>';
   if(keys.includes(dshOpenK)){const K=DSH_K[dshOpenK],due=dshDue(K.ph),yet=L.filter(m=>!K.ok(m)),done=L.filter(K.ok);
-    const row=(m,ok)=>`<div class="dsh-r"><span class="g">${dshEsc(m.name)}<br><span class="muted">${ok?'':dshEsc(K.who(m))}</span></span>${ok?`<span class="dsh-p grn">済み${K.date&&K.date(m)?' '+dshEsc(String(K.date(m)).slice(5).replace('-','/')):''}</span>`:(due?dshDays(due):'')}<button type="button" class="dsh-o" onclick="dshOpen('${m.id}')">開く</button></div>`;
+    const row=(m,ok)=>`<div class="dsh-r"><span class="g">${dshEsc(m.name)}<br><span class="muted">${ok?'':dshEsc(K.who(m))}</span></span>${ok?`<span class="dsh-p grn">済み${K.date&&K.date(m)?' '+dshEsc(String(K.date(m)).slice(5).replace('-','/')):''}</span>`:((d=>d?dshDays(d):'')(K.ph===3&&dueXOf(m,'self')?dueXOf(m,'self'):due))}<button type="button" class="dsh-o" onclick="dshOpen('${m.id}')">開く</button></div>`;
     list=`<div class="dsh-cols"><div><h4>まだ（${yet.length}名）</h4>${yet.map(m=>row(m,false)).join('')||'<p class="muted">いません</p>'}</div><div><h4>済み（${done.length}名）</h4>${done.map(m=>row(m,true)).join('')||'<p class="muted">まだいません</p>'}</div></div>`}
   return `<div class="dsh-mt">${c}</div><div class="dsh-lst">${list}</div>`}
 function dshStage(){const ph=phaseNow(),f=FLOW[ph],nx=FLOW[ph+1],d=subDue(ph)||dueDate(ph);
   return `いまの段階：${dshEsc(f.t)}${d?'（'+mdS(d)+'まで）':''}${nx?'<span class="muted">　次：'+dshEsc(nx.t)+(dueDate(ph+1)?'（'+mdS(dueDate(ph+1))+'まで）':'')+'</span>':''}`}
-function dshMine(M){const me=myEmpId(),m=me&&M[me];if(!m)return '';const due=m.kind==='local'?lDue():subDue(3),its=items(m.grade),filled=its.filter(k=>m.self[k]!=null).length;
+function dshMine(M){const me=myEmpId(),m=me&&M[me];if(!m)return '';const due=selfDueM(m),its=items(m.grade),filled=its.filter(k=>m.self[k]!=null).length;
   const t=[];t.push({t:'自己評価を入力して提出する',sub:'入力 '+filled+' / '+its.length,ok:!!m.submitted,tab:'self',due});
   if(isKpi(m))t.push({t:'成果目標と実績を書く',sub:'ウェイトの合計 '+kpiCalc(m).ws+'%',ok:(m.kpi||[]).length>0&&kpiCalc(m).ws===100,tab:'seika',due});
   t.push({t:'昇給希望を書く',ok:!!String(m.raiseAmt||'').trim(),tab:'raise',due,opt:true});
   if(TEAM===null&&!teamLoading)loadTeam().then(T=>{if(T.length&&typeof view!=='undefined'&&view==='dashboard')window.render()});
   if(teamHas())TEAM.forEach(x=>{const ti=items(x.grade),fl=ti.filter(k=>x.sh.peer[k]!=null).length,fb=!!String(x.sh.peerFb||'').trim();
-    t.push({t:x.name+' さんのチーム評価とフィードバックを提出する',sub:'チーム評価 '+fl+' / '+ti.length+'・フィードバック '+(fb?'記入済み':'まだ'),ok:!!x.sh.peerSub,tab:'team:'+x.id,due:subDue(3),team:1})});
+    t.push({t:x.name+' さんのチーム評価とフィードバックを提出する',sub:'チーム評価 '+fl+' / '+ti.length+'・フィードバック '+(fb?'記入済み':'まだ'),ok:!!x.sh.peerSub,tab:'team:'+x.id,due:peerDueM(x.sh),team:1})});
   const rows=t.map(x=>`<div class="dsh-r"><i class="dsh-ck ${x.ok?'on':''}">${x.ok?'✓':''}</i><span class="g">${x.t}${x.sub&&!x.ok?'<br><span class="muted">'+x.sub+'</span>':''}</span>${x.ok?'<span class="dsh-p grn">済み</span>':(m.submitted&&x.tab!=='seika'&&!x.team?'<span class="dsh-p gry">提出済み</span>':(x.due?dshDays(x.due):''))}${x.ok&&x.tab==='self'?'':`<button type="button" class="dsh-o" onclick="dshSelf('${x.tab}')">開く</button>`}</div>`).join('');
   const left=t.filter(x=>!x.ok&&!x.opt&&!(m.submitted&&x.tab!=='seika'&&!x.team)).length;
   return `<div class="panel dsh"><h2>あなたのやること <span class="en">${dshEsc(S.period)}</span></h2>${left?'':'<p class="dsh-done">いまやることはありません。</p>'}${rows}
