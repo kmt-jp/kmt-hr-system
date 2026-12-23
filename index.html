@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261223.180' -->
+<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261223.181' -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -289,6 +289,38 @@ button.btn.ghost{background:#fff;color:var(--sub);border:1px solid var(--border)
 .toolbar .spacer{flex:1}
 .modal-bg{position:fixed;inset:0;background:rgba(15,23,42,.5);display:none;align-items:flex-start;justify-content:center;padding:30px 12px;overflow:auto;z-index:50}
 .modal-bg.open{display:flex}
+/* 等級4以上の成果の計算ガイド（モーダルの中） */
+.kg{font-size:14px;line-height:1.7;color:#1f2937}
+.kg-h{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:2px solid #0b7a84;padding-bottom:8px;margin-bottom:10px}
+.kg-h h2{margin:0;font-size:19px;color:#0b7a84}
+.kg h3{font-size:16px;color:#0b7a84;margin:20px 0 8px;padding-left:8px;border-left:4px solid #0b7a84}
+.kg h4{margin:0 0 6px;font-size:14.5px}
+.kg p{margin:4px 0}
+.kg-lead{background:#eef7f6;border-radius:8px;padding:10px 12px}
+.kg-mut{color:#667085;font-size:12.5px}
+.kg-flow{display:flex;align-items:stretch;gap:6px;flex-wrap:wrap;margin:12px 0}
+.kg-flow i{align-self:center;font-style:normal;font-size:20px;color:#0b7a84;font-weight:800}
+.kg-st{flex:1;min-width:120px;border:1.5px solid #0b7a84;border-radius:10px;padding:8px 10px;text-align:center;background:#fff;display:flex;flex-direction:column;gap:2px}
+.kg-st>b{color:#0b7a84;font-size:17px}
+.kg-st.kg-hl{background:#0b7a84;color:#fff}.kg-st.kg-hl>b{color:#fff}
+.kg-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.kg-card{border:1px solid #d0d5dd;border-radius:10px;padding:12px;background:#fcfcfd}
+.kg-band,.kg-bar,.kg-mix{display:flex;border-radius:8px;overflow:hidden;margin:8px 0;min-height:46px}
+.kg-band>div,.kg-bar>div{color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 2px;border-right:2px solid #fff;text-align:center;min-width:0}
+.kg-band>div:last-child,.kg-bar>div:last-child{border-right:0}
+.kg-band b,.kg-bar b{font-size:14px;line-height:1.2}.kg-band small,.kg-bar small{font-size:11px;opacity:.95;line-height:1.2}
+.kg-mix>div{color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;padding:4px}
+.kg-lad{display:flex;flex-direction:column;gap:4px;margin:6px 0}
+.kg-lad>div{display:flex;align-items:center;gap:8px;border-radius:6px;padding:4px 8px;font-size:13px}
+.kg-lad>div b{width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.kg-lad .w{background:#eef7f6;border:1px solid #0b7a84}.kg-lad .w b{background:#0b7a84;color:#fff}
+.kg-lad .b{border:1px dashed #98a2b3;color:#475467}.kg-lad .b b{background:#fff;border:1.5px dashed #98a2b3;color:#475467}
+.kg-note{background:#fff8e6;border:1px solid #f5c26b;border-radius:8px;padding:8px 12px;font-size:13.5px}
+.kg-t{width:100%;border-collapse:collapse;font-size:13.5px;margin:6px 0}.kg-t th,.kg-t td{border-bottom:1px solid #eaecf0;padding:5px 8px;text-align:left}
+.kg-t th{background:#f2f4f7;font-size:12.5px}.kg-t .n{text-align:right;white-space:nowrap}.kg-t .kg-sum td{background:#eef7f6;font-weight:700}
+.kg-rk{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}.kg-rk span{display:inline-flex;align-items:center;gap:5px;border:1px solid #d0d5dd;border-radius:8px;padding:3px 10px;font-size:13px}
+.kg .rank{display:inline-block;min-width:24px;text-align:center;border-radius:5px;font-weight:800;padding:0 5px;background:#eaecf0}
+.kg .r-S{background:#fef0c7;color:#b54708}.kg .r-A{background:#d1fadf;color:#027a48}.kg .r-B{background:#d1e9ff;color:#175cd3}.kg .r-C{background:#fee4e2;color:#b42318}.kg .r-D{background:#f2f4f7;color:#475467}
 .modal{background:#fff;border-radius:12px;max-width:1000px;width:100%;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
 .center{text-align:center}
 .modal h3{font-size:16px;margin-bottom:14px}
@@ -2041,10 +2073,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261223.180';
+const APP_VER = 'ver.20261223.181';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
-const APP_NOTIFY = 'ver.20261223.180';
+const APP_NOTIFY = 'ver.20261223.181';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -8195,6 +8227,56 @@ function kpiCalc(m){const L=m.kpi||[],rows=L.map(it=>Object.assign({it},kpiRow(m
   const ok=L.length>0&&ws===100&&rows.every(x=>x.pt!=null);
   return{rows,ws,ok,total:ok?rows.reduce((a,x)=>a+x.pt*(+x.it.w||0),0)/100:null}}
 const kpiDone=m=>kpiCalc(m).ok;
+/* ---------- 等級4以上の成果の計算ガイド（図つき）。数字は今の基準（KPI_BAND・RATIO・TH）から出す ---------- */
+function kpiGuide(m){
+  const B=KPI_BAND,pc=x=>Math.round(x*100),r=RATIO[m&&m.grade]!=null?RATIO[m.grade]:.7,rs=Math.round(r*100),rb=100-rs,f2=x=>(Math.round(x*100)/100).toFixed(2);
+  const bandSeg=[[0,pc(B[3]),1],[pc(B[3]),pc(B[2]),2],[pc(B[2]),pc(B[1]),3],[pc(B[1]),pc(B[0]),4],[pc(B[0]),null,5]];
+  const ex=[['支援人数の純増',30,5],['売上',20,4],['経費削減',20,3],['定着率',20,3],['業務品質（文）',10,2]],exT=ex.reduce((a,x)=>a+x[1]*x[2],0)/100;
+  const col=['#d92d20','#f79009','#0b7a84','#12b76a','#1570ef'];
+  const mine=m&&(m.kpi||[]).length?kpiCalc(m):null;
+  const html=`<div class="kg">
+  <div class="kg-h"><h2>📘 等級4以上の成果の計算ガイド</h2><button type="button" class="btn small" onclick="closeModal()">✕ 閉じる</button></div>
+  <p class="kg-lead">等級4以上は、業務内容と役割によって成果の中身が人ごとに異なります。成果の項目は本人に決めてもらい、それを成果の基準として評価に反映します。点の出し方は、次の4つのステップです。</p>
+  <div class="kg-flow">
+    <div class="kg-st"><b>①</b><span>項目ごとに<br><b>1〜5点</b>を出す</span></div><i>→</i>
+    <div class="kg-st"><b>②</b><span>点 × ウェイト<br>を足す</span></div><i>→</i>
+    <div class="kg-st kg-hl"><b>③</b><span><b>成果の点</b><br>（1〜5点）</span></div><i>→</i>
+    <div class="kg-st"><b>④</b><span>成果${rs}％＋行動${rb}％<br>＝ 総合点 → ランク</span></div>
+  </div>
+
+  <h3>① 項目ごとの点（1〜5点）</h3>
+  <div class="kg-2">
+    <div class="kg-card"><h4>数字で測る項目 → 自動で点が出る</h4>
+      <p>達成率 ＝ 実績 ÷ 目標（「少ないほどよい」は 目標 ÷ 実績）</p>
+      <div class="kg-band">${bandSeg.map(([a,b,p],i)=>`<div style="flex:${i===4?1.2:1};background:${col[i]}"><b>${p}点</b><small>${b==null?a+'%以上':(a?a+'%〜':'')+(a?'':b+'%未満')}</small></div>`).join('')}</div>
+      <p class="kg-mut">目標どおり（100%）で <b>3点＝期待どおり</b>。例：目標50人・実績12人 → 24% → 1点</p></div>
+    <div class="kg-card"><h4>文で決める項目 → 評価者が選ぶ</h4>
+      <div class="kg-lad">${[[5,'5点の状態（書いておく）',1],[4,'3点の状態を超えたが、5点には届かない',0],[3,'3点の状態（書いておく）＝期待どおり',1],[2,'1点の状態は超えたが、3点には届かない',0],[1,'1点の状態（書いておく）',1]].map(([p,t,w])=>`<div class="${w?'w':'b'}"><b>${p}</b><span>${t}</span></div>`).join('')}</div>
+      <p class="kg-mut">書くのは5・3・1点の3つだけ（本人の書く手間を減らすため）。<b>4点と2点は「あいだ」</b>として選べます。</p></div>
+  </div>
+
+  <h3>②③ 成果の点 ＝ 点 × ウェイト の合計 ÷ 100</h3>
+  <p>ウェイトは項目の大事さの割合で、<b>合計を100%</b>にします。成果の点は<b>重みづけした平均</b>なので、いつも <b>1〜5点</b> です。</p>
+  <div class="kg-note">❌ 5項目が全部5点 → 25点　　✅ 5項目が全部5点 → <b>5.0点</b>（5点 × ウェイトの合計100% ÷ 100 ＝ 5）</div>
+  <p class="kg-mut" style="margin-top:8px">例：5項目のとき（バーの幅＝ウェイト）</p>
+  <div class="kg-bar">${ex.map((x,i)=>`<div style="flex:${x[1]};background:${col[(x[2]-1)]}"><b>${x[2]}点</b><small>${x[1]}%</small></div>`).join('')}</div>
+  <div class="tw"><table class="kg-t"><thead><tr><th>項目</th><th class="n">点</th><th class="n">ウェイト</th><th class="n">点 × ウェイト</th></tr></thead><tbody>
+    ${ex.map(x=>`<tr><td>${x[0]}</td><td class="n">${x[2]}</td><td class="n">${x[1]}%</td><td class="n">${x[2]*x[1]}</td></tr>`).join('')}
+    <tr class="kg-sum"><td colspan="3">合計 ÷ 100 ＝ 成果の点</td><td class="n">${ex.reduce((a,x)=>a+x[1]*x[2],0)} ÷ 100 ＝ <b>${f2(exT)}</b></td></tr></tbody></table></div>
+  <p class="kg-mut">ウェイトの大きい項目ほど、成果の点に強く効きます。ウェイトの合計が100%でないときや、点がまだない項目があるときは、成果の点は出ません（「—」）。</p>
+
+  ${mine?`<h3>いまの ${esc(m.name)} さんの計算</h3><div class="tw"><table class="kg-t"><thead><tr><th>項目</th><th class="n">点</th><th class="n">ウェイト</th><th class="n">点 × ウェイト</th></tr></thead><tbody>
+    ${mine.rows.map(x=>`<tr><td>${esc(x.it.n||'（名前なし）')}</td><td class="n">${x.pt==null?'—':x.pt}</td><td class="n">${+x.it.w||0}%</td><td class="n">${x.pt==null||!x.it.w?'—':x.pt*(+x.it.w)}</td></tr>`).join('')}
+    <tr class="kg-sum"><td colspan="2">ウェイトの合計 ${mine.ws}%</td><td colspan="2" class="n">成果の点 <b>${mine.total==null?'—（'+(mine.ws!==100?'ウェイトを100%に':'点がまだの項目あり')+'）':f2(mine.total)}</b></td></tr></tbody></table></div>`:''}
+
+  <h3>④ 総合点とランク</h3>
+  <div class="kg-mix"><div style="flex:${rs};background:#0b7a84">成果の点 × ${rs}%</div><div style="flex:${rb};background:#7a5af8">行動点 × ${rb}%</div></div>
+  <p>総合点 ＝ 成果の点 × ${r} ＋ 行動点 × ${f2(1-r).replace(/0$/,'')}　（等級${esc(m&&m.grade||'4')}の割合）</p>
+  <p>例：成果の点 ${f2(exT)}、行動点 3.0 → ${f2(exT)}×${r} ＋ 3.0×${f2(1-r).replace(/0$/,'')} ＝ <b>${f2(exT*r+3*(1-r))}</b></p>
+  <div class="kg-rk">${[['S',TH.S],['A',TH.A],['B',TH.B],['C',TH.C]].map(([k,v])=>`<span><b class="rank r-${k}">${k}</b>${v}以上</span>`).join('')}<span><b class="rank r-D">D</b>${TH.C}未満</span></div>
+  <p class="kg-mut">ランクには、行動評価の必須項目や赤点による上限がかかることがあります。割合とランクの線は、全体管理が「基準」で変えられます。</p>
+  </div>`;
+  modal(html)}
 function seika(m){if(isKpi(m))return kpiCalc(m).total;if(!m.seikaIn)return null;if(m.kind==='local')return locCalc(m).total;
   const ep=eigyoP(m);if(ep==null&&m.mix.eigyo)return null;
   return(tantoP(m).p*m.mix.tanto+(ep||0)*m.mix.eigyo+kanriP(m)*m.mix.kanri)/100}
@@ -8537,7 +8619,9 @@ function tabGoal(m,b,ed){
 }
 /* ① 成果：成果目標・成果の数字 */
 function tabSeikaTop(m,b,ed,skEd){if(skEd===undefined)skEd=ed;
-  b.innerHTML=`${secH('',isKpi(m)?'成果目標':'成果の数字',isKpi(m)?'等級4以上は本人が決める':'')}<div id="sk-main"></div></div>`;
+  b.innerHTML=isKpi(m)?`<div class="sec"><div class="sech">成果目標<span class="ssub">等級4以上は業務内容と役割によって内容が異なる</span><button type="button" class="btn small kg-open" data-kg="1" style="margin-left:auto">📘 等級4以上の成果の計算ガイド</button></div><div id="sk-main"></div></div>`
+    :`${secH('','成果の数字','')}<div id="sk-main"></div></div>`;
+  b.querySelectorAll('[data-kg]').forEach(x=>x.addEventListener('click',()=>kpiGuide(m)));
   tabSeika(m,b.querySelector('#sk-main'),skEd);
 }
 /* ④ 昇給希望：本人の希望金額と理由 ＋ 代表からのフィードバック */
@@ -9051,7 +9135,7 @@ function tabKpi(m,b,selfEd,bossEd){
         <div style="grid-column:1/-1"><label class="muted">実績と根拠（何をして、どうなったか）</label><textarea class="sm kf" data-f="ev" rows="2" ${dis} style="width:100%" placeholder="例：決定報告 18件（7〜12月）。うち新規企業 6件">${esc(it.ev||'')}</textarea></div>
       </div>
       <div class="kpif muted">評点 ${x.pt==null||!it.w?'—':(x.pt*(+it.w)/100).toFixed(2)}（点 × ウェイト）</div></div>`};
-  b.innerHTML=`<div class="kpinote">等級4以上は、仕事の中身と責任が人によって違うので、成果は<b>本人が決める成果目標</b>で見ます。3〜5項目を書き、ウェイトの合計を100%にします。数字の項目は目標と比べて点が出ます（150%以上＝5／120%以上＝4／100%以上＝3／70%以上＝2／それ未満＝1）。文の項目は、5点・3点・1点の状態を書いておき、評価者が点を選びます。<br><span class="muted">今期（はじめての期）は、期末に本人が書いて、そのまま評価します（代表の承認はなし）。面談のあと、次の期の目標を直します。</span></div>
+  b.innerHTML=`<div class="kpinote">等級4以上は、業務内容と役割によって成果の中身が人ごとに異なります。そのため、成果の項目は<b>業務内容と役割に合わせて本人に決めてもらい、それを成果の基準として評価に反映します</b>。3〜5項目を書き、ウェイトの合計を100%にします。数字の項目は目標と比べて点が出ます（150%以上＝5／120%以上＝4／100%以上＝3／70%以上＝2／それ未満＝1）。文の項目は、5点・3点・1点の状態を書いておき、評価者が1〜5点から選びます（4点＝3点と5点のあいだ、2点＝1点と3点のあいだ）。くわしくは右上の「📘 等級4以上の成果の計算ガイド」。<br><span class="muted">今期（はじめての期）は、期末に本人が書いて、そのまま評価します（代表の承認はなし）。面談のあと、次の期の目標を直します。</span></div>
     ${c.rows.map(card).join('')||'<p class="muted" style="margin:10px 0">まだ成果目標がありません。</p>'}
     <div class="addrow">${selfEd&&m.kpi.length<5?'<button class="btn" type="button" id="kadd">＋ 項目を足す</button>':''}
       <span class="${c.ws===100?'':'pill p-soft'}">ウェイトの合計 ${c.ws}%${c.ws===100?'':'（空欄のままでも保存できます。点を付けるまでに100%にします）'}</span>
