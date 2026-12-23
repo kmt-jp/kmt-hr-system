@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261223.181' -->
+<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261223.182' -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -1893,7 +1893,11 @@ let updToastClosed = false;
 let updShowAll = false;
 /* アップデート欄は普段は閉じておき、見出しをクリックしたときだけ中身を出す（画面を占領しないため） */
 let updPanelOpen = false;
+/* アップデートの中身（更新履歴・お知らせのトースト）は全体管理だけに見せる。
+   ほかの人には「新しいバージョン ver.〇〇 があります」（updateBannerHtml・右上のバージョン）だけを出す */
+const updCanSee = () => myRank() >= 3;
 function updUnread(){
+  if(!updCanSee()) return [];
   const em = myEmail();
   return (data.appUpdates||[]).filter(u =>
     !(data.updReads||[]).some(r => r.update_id===u.id && (r.email||'').toLowerCase()===em));
@@ -1904,6 +1908,7 @@ function updItemsHtml(u){
 }
 /* 画面上部に出す「このシステムのアップデート」パネル */
 function updPanelHtml(){
+  if(!updCanSee()) return '';
   const all = (data.appUpdates||[]).slice()
     .sort((a,b)=> (b.released_on||'').localeCompare(a.released_on||'') || (b.version||'').localeCompare(a.version||''));
   if(!all.length) return '';
@@ -2073,10 +2078,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261223.181';
+const APP_VER = 'ver.20261223.182';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
-const APP_NOTIFY = 'ver.20261223.181';
+const APP_NOTIFY = 'ver.20261223.182';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
