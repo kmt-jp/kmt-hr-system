@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261223.179' -->
+<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261223.180' -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -2041,10 +2041,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261223.179';
+const APP_VER = 'ver.20261223.180';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
-const APP_NOTIFY = 'ver.20261223.179';
+const APP_NOTIFY = 'ver.20261223.180';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -7682,6 +7682,7 @@ function applyRules(){
   if(!DEF2)DEF2=JSON.parse(JSON.stringify({flow:FLOW.map(f=>({t:f.t,d:f.d,admin:f.admin,self:f.self,due:f.due})),std:STD,mix:SEIKA_MIX,rec:REC,pts:PTS}));
   FLOW.forEach((f,i)=>{const o=(Array.isArray(r.flow)&&r.flow[i])||DEF2.flow[i];['t','d','admin','self','due'].forEach(x=>f[x]=o[x]!=null?o[x]:DEF2.flow[i][x]);f.off=Array.isArray(o.off)?o.off.slice():[]});
   {const lo=r.ldue||{};LDUE.due=lo.due||{m:5,d:21};LDUE.off=Array.isArray(lo.off)?lo.off.slice():[]}
+  NODUE.g=Array.isArray(r.nodue)?r.nodue.slice():['4M','4S'];
   Object.assign(STD,DEF2.std,r.std||{});
   SEIKA_MIX.splice(0,SEIKA_MIX.length,...JSON.parse(JSON.stringify(Array.isArray(r.mix)?r.mix:DEF2.mix)));
   REC.splice(0,REC.length,...(Array.isArray(r.rec)?r.rec:DEF2.rec));
@@ -7937,7 +7938,7 @@ function mk(name,grade,dept,title,lead,mix,kind){
     cap:false,fb:'',ceo:'',ep:{},memo:{},memoPub:{},gyomu:null,kmin:{},mf:{},goal:'',review:'',raiseAmt:'',raiseWhy:'',ceoPub:false,mendan:'',bossPub:false,kpi:[],kpiP:{},bossBy:{},dueX:{}}}
 /* この人だけの提出期限（差し戻したときに延ばす）。dueX.self＝本人の自己評価、dueX.peer＝チーム評価。'YYYY-MM-DD'。空なら全体の期限 */
 const dueXOf=(m,k)=>{const s=m&&m.dueX&&m.dueX[k];if(!s||!/^\d{4}-\d{2}-\d{2}$/.test(s))return null;const[y,mo,d]=s.split('-').map(Number);return new Date(y,mo-1,d)};
-const selfDueM=m=>dueXOf(m,'self')||(m&&m.kind==='local'?lDue():subDue(3));
+const selfDueM=m=>dueXOf(m,'self')||(noSelfDue(m)?null:m&&m.kind==='local'?lDue():subDue(3));
 const peerDueM=m=>dueXOf(m,'peer')||subDue(3);
 const SHEET_KEYS=['dueX','submittedAt','submitted','published','seikaIn','mix','companies','workers','moved','rates','decided','kaizen','self','boss','peer','peerBy','peerFb','peerSub','peerAt','loc','cap','fb','ceo','ep','memo','memoPub','gyomu','kmin','mf','goal','review','raiseAmt','raiseWhy','ceoPub','mendan','bossPub','kpi','kpiP','bossBy'];
 
@@ -8105,6 +8106,9 @@ async function persist(mm,period){
 /* ---------- 半期の流れ（クリックで段階を切り替える） ---------- */
 /* 現地スタッフの本人の提出期限（基準の ldue。期の始まりから m か月目の d 日。off の期は期限なし） */
 const LDUE={due:{m:5,d:21},off:[]};
+/* 自己評価の提出期限の対象外の等級（期限なし・遅れにならない。提出後も、結果の公開までは直せる）。サーバーの self_due_for / save_self_sheet も同じ */
+const NODUE={g:['4M','4S']};
+const noSelfDue=m=>!!m&&NODUE.g.includes(m.grade);
 function lDue(period){const x=/^(\d{4})(上期|下期)$/.exec(period||S.period||'');if(!x||LDUE.off.includes(x[0]))return null;
   const y=+x[1],m0=(x[2]==='上期'?0:6)+(+LDUE.due.m||0),last=new Date(y,m0+1,0).getDate();return new Date(y,m0,Math.min(+LDUE.due.d||1,last))}
 const FLOW=[
@@ -9224,13 +9228,13 @@ function tabKoudou(m,b){
    自己評価（昇給希望・目標・振り返りも同じ提出）と、チーム評価（現地スタッフ）を、それぞれ差し戻せる。
    差し戻したら、この人だけ期限を延ばせる（空なら全体の期限）。サーバーの self_due_for / save_team_eval も同じ期限で止める */
 const isoOf=d=>d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'):'';
-function sbPanel(m,PL){const base={self:m.kind==='local'?lDue():subDue(3),peer:subDue(3)},rows=[['self','自己評価',m.submitted,m.submittedAt,'本人','自己評価・エピソード・目標・振り返り・昇給希望']];
+function sbPanel(m,PL){const base={self:noSelfDue(m)?null:m.kind==='local'?lDue():subDue(3),peer:subDue(3)},rows=[['self','自己評価',m.submitted,m.submittedAt,'本人','自己評価・エピソード・目標・振り返り・昇給希望']];
   if(PL)rows.push(['peer','チーム評価',m.peerSub,m.peerAt,'チーム評価担当（'+peerName(m)+'）','チーム評価の点・フィードバック']);
   const r=([k,l,sub,at,who,what])=>{const x=dueXOf(m,k),d=x||base[k],late=d&&today0()>d;
     return `<tr><td><b>${l}</b><div class="muted" style="font-size:12px">${esc(what)}</div></td>
       <td>${sub?'<span class="pill p-acc">提出済み</span> <span class="muted">'+esc(at||'')+'</span>':'<span class="pill p-soft">未提出</span>'}</td>
       <td style="white-space:nowrap"><input type="date" class="sb-due" data-sbk="${k}" value="${x?isoOf(x):''}" aria-label="${l}の、この人だけの提出期限">
-        <div class="muted" style="font-size:12px">${x?'この人だけの期限':'全体の期限'}：${d?mdS(d):'なし'}${late?' <span class="late">過ぎています</span>':''}${x?` <button type="button" class="linkbtn" data-sbclr="${k}">全体の期限に戻す</button>`:''}</div></td>
+        <div class="muted" style="font-size:12px">${x?'この人だけの期限':'全体の期限'}：${d?mdS(d):k==='self'&&noSelfDue(m)?'なし（等級'+esc(m.grade)+'は対象外）':'なし'}${late?' <span class="late">過ぎています</span>':''}${x?` <button type="button" class="linkbtn" data-sbclr="${k}">全体の期限に戻す</button>`:''}</div></td>
       <td>${sub?`<button class="btn small" type="button" data-sbk-back="${k}">${esc(who)}に差し戻す</button>`:'<span class="muted">—</span>'}</td></tr>`};
   const any=m.submitted||(PL&&m.peerSub);
   return `<div class="sbpanel">${secH('','提出の差し戻しと、この人の提出期限','差し戻すと、もう一度書いて提出できます')}
@@ -9453,7 +9457,8 @@ function renderSelf(mid){
   const canSelf=evAdm()||mid===myEmpId(),remote=!evAdm();
   const m=S.m[mid],its=items(m.grade),filled=its.filter(k=>m.self[k]!=null).length,st=statusOf(m);
   /* 提出したあとも、提出期限の日（その日の終わり）までは本人が直して再提出できる（サーバーの save_self_sheet も同じ日で止める） */
-  const sdue=selfDueM(m),reEd=!!m.submitted&&canSelf&&!!sdue&&today0()<=sdue,lockd=(m.submitted&&!reEd)||!canSelf;
+  const sdue=selfDueM(m),nd=!sdue&&noSelfDue(m),reEd=!!m.submitted&&canSelf&&(sdue?today0()<=sdue:nd&&!m.published),lockd=(m.submitted&&!reEd)||!canSelf;
+  const sdL=sdue?mdS(sdue):nd?'結果の公開':'';   /* 「〇〇までは直せます」の〇〇。期限の対象外の等級は、結果の公開まで */
   const showB=evAdm()||m.bossPub||m.published;   /* 管理者の評価とメモを本人に見せるか */
   /* 前の形（Excel）の評価シートは、今期のタブには入れず、いちばん上の切り替えで分ける（S.stab==='old'） */
   const hasOld=legacyOf(mid).length>0,OLD=hasOld&&S.stab==='old',lp=hasOld?legacyOf(mid)[0].period:'';
@@ -9468,13 +9473,13 @@ function renderSelf(mid){
     ${OLD?'':sheetHead(m)}
     ${OLD?'':`<div class="tabs" role="tablist">${tabs.map(([k,l],n)=>`<button class="tab" role="tab" type="button" data-stab="${k}" aria-selected="${S.stab===k}">${'①②③④⑤⑥'[n]} ${l}${TAB_HINT[k]?`<small class="tabh">${TAB_HINT[k]}</small>`:''}</button>`).join('')}</div>`}
     ${OLD?`<div class="pastwrap"><div class="pastban">👁 これは前の期のシートです。見るだけで、ここでは入力しません。<span style="flex:1"></span><button type="button" class="btn small" data-sw="now">今期のシートにもどる</button></div><div id="sbody"></div></div>`:''}
-    ${OLD||lockd?'':`<p class="note" style="margin:8px 0 0">書いた内容は、画面の下の <b>「💾 一時保存」</b> を押すと保存されます（何度でも直せます）。${reEd?'<b>提出済みです。'+mdS(sdue)+'までは直せます。</b>直したら <b>「📨 直した内容で再提出する」</b> を押してください。':'全部書けたら <b>「📨 自己評価を提出する」</b>。提出したあとも、提出期限（'+(mdS(sdue)||'—')+'）までは直して再提出できます。'}</p>`}
+    ${OLD||lockd?'':`<p class="note" style="margin:8px 0 0">書いた内容は、画面の下の <b>「💾 一時保存」</b> を押すと保存されます（何度でも直せます）。${reEd?'<b>提出済みです。'+sdL+'までは直せます。</b>直したら <b>「📨 直した内容で再提出する」</b> を押してください。':'全部書けたら <b>「📨 自己評価を提出する」</b>。'+(nd?'この等級は提出期限の対象外です。提出したあとも、結果の公開までは直して再提出できます。':'提出したあとも、提出期限（'+(mdS(sdue)||'—')+'）までは直して再提出できます。')}</p>`}
     ${OLD?'':'<div id="sbody"></div>'}
     ${OLD||lockd?'':`<div class="selfbar" role="region" aria-label="保存と提出">
       <div class="st" id="selfsave-st">${selfSt()}</div>
       <div class="acts">
         <div class="bx"><button class="btn bsave${S.sdirty?' dirty':''}" type="button" id="selfsave">💾 一時保存</button><small>途中まで保存（あとで直せる）</small></div>
-        <div class="bx"><button class="btn bsubmit" type="button" id="submit" ${filled<its.length?'disabled':''}>📨 ${reEd?'直した内容で再提出する':'自己評価を提出する'}</button><small>${filled<its.length?'行動（自己評価）があと '+(its.length-filled)+' 項目':(sdue?mdS(sdue)+'までは再提出できます':'提出すると直せません')}</small></div>
+        <div class="bx"><button class="btn bsubmit" type="button" id="submit" ${filled<its.length?'disabled':''}>📨 ${reEd?'直した内容で再提出する':'自己評価を提出する'}</button><small>${filled<its.length?'行動（自己評価）があと '+(its.length-filled)+' 項目':(sdL?sdL+'までは再提出できます':'提出すると直せません')}</small></div>
       </div></div>`}
   </section>`;
   /* 本人の変更は、一時保存を押すまでこの画面の中だけ */
@@ -9497,7 +9502,7 @@ function renderSelf(mid){
   const ssv=document.getElementById('selfsave');if(ssv)ssv.addEventListener('click',()=>{document.activeElement&&document.activeElement.blur&&document.activeElement.blur();
     if(remote)putSelf(false);else{flush();S.sdirty=false;S.savedAt=S.savedAt||{};S.savedAt[mid]=new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});toast('一時保存しました');render()}});
   const sbm=document.getElementById('submit');if(sbm)sbm.addEventListener('click',()=>{document.activeElement&&document.activeElement.blur&&document.activeElement.blur();
-    if(!confirm(reEd?'直した内容で再提出します。よろしいですか？（'+mdS(sdue)+'までは、また直せます）':'自己評価を提出します。'+(sdue?mdS(sdue)+'までは直して再提出できます。':'提出すると直せません。')+'よろしいですか？'))return;
+    if(!confirm(reEd?'直した内容で再提出します。よろしいですか？（'+sdL+'までは、また直せます）':'自己評価を提出します。'+(sdL?sdL+'までは直して再提出できます。':'提出すると直せません。')+'よろしいですか？'))return;
     if(remote)putSelf(true);else{m.submitted=true;S.sdirty=false;save();render()}});
   app.querySelectorAll('[data-stab]').forEach(t=>t.addEventListener('click',()=>{S.stab=t.dataset.stab;save();render()}));
   app.querySelectorAll('[data-sw]').forEach(t=>t.addEventListener('click',()=>{const o=t.dataset.sw==='old';if(o===(S.stab==='old'))return;if(o&&S.sdirty&&!confirm('保存していない変更があります。前の評価を見ると、まだ保存していない内容は残りますが、ページを閉じると消えます。先に「💾 一時保存」を押すことをおすすめします。前の評価を見ますか？'))return;S.stab=o?'old':(S.stabNow||'self');if(o)S.stabNow=null;save();render();window.scrollTo(0,0)}));
@@ -9531,7 +9536,7 @@ function renderSelf(mid){
     return}
   b.innerHTML=`
   <p class="note" style="margin-top:10px">各項目を、自分の等級に期待される水準と比べて1〜5点で選びます。「5点〜1点の姿」を開くと目安が見られます。休暇の回数や長さは点になりません。顧客対応の項目は、担当していない場合は「対象外」を選びます（平均から外れます）。</p>
-  <div class="cards"><div class="card"><span>入力した項目</span><b>${filled} / ${its.length}</b></div><div class="card"><span>自己評価の平均</span><b>${bavg(m,m.self).a==null?'—':f1(bavg(m,m.self).a)}</b></div><div class="card"><span>提出期限</span><b>${mdS(sdue)||'—'}</b><small>${sdue?'この日までは提出後も直せます':'提出すると修正できません'}</small></div></div>
+  <div class="cards"><div class="card"><span>入力した項目</span><b>${filled} / ${its.length}</b></div><div class="card"><span>自己評価の平均</span><b>${bavg(m,m.self).a==null?'—':f1(bavg(m,m.self).a)}</b></div><div class="card"><span>提出期限</span><b>${nd?'なし':mdS(sdue)||'—'}</b><small>${nd?'この等級は期限の対象外。結果の公開までは直せます':sdue?'この日までは提出後も直せます':'提出すると修正できません'}</small></div></div>
   ${!evAdm()&&m.bossPub&&!m.published?'<p class="note" style="margin-top:8px">管理者の評価とメモが公開されています。右の列で見られます。</p>':''}
   <div class="tw" style="margin-top:12px"><table><thead><tr><th>項目</th><th>具体的なエピソード（自由記入）</th><th class="n">自己評価</th>${showB?'<th class="n">管理者の評価</th><th>管理者メモ</th>':''}</tr></thead><tbody>
   ${(()=>{let i=0;const row=it=>{const D=DESC[it],j=i++;return `<tr><td class="item"><div class="iname"><span class="ino">${j+1}</span>${esc(it)}${NEW.has(it)?'<span class="new">新</span>':''}${MUST.includes(it)?'<span class="pill p-warn">必須</span>':''}</div>
@@ -9541,10 +9546,10 @@ function renderSelf(mid){
     const ex=EXTRA[m.grade]||[],cs=showB?5:3;   /* 本人の画面には基準点数を出さない（全体管理が開いても）。管理者の評価の列は全体管理だけ */
     return BEHAVIOR.map((g,gi)=>grpTh(gi+1,g.g,cs)+g.items.map(row).join('')).join('')+(ex.length?grpTh(BEHAVIOR.length+1,gl(m)+'の役割の項目',cs)+ex.map(row).join(''):'')})()}
   </tbody></table></div>
-  <div class="addrow">${reEd?'<span class="pill p-acc">提出済み</span><span class="muted">'+mdS(sdue)+'までは直せます。直したら画面の下の「📨 直した内容で再提出する」を押してください。</span>'
+  <div class="addrow">${reEd?'<span class="pill p-acc">提出済み</span><span class="muted">'+sdL+'までは直せます。直したら画面の下の「📨 直した内容で再提出する」を押してください。</span>'
     :m.submitted?'<span class="pill p-acc">提出済み</span><span class="muted">提出期限を過ぎたので、自分では直せません。修正したいときは、評価者に差し戻しをお願いしてください。</span>'
     :lockd?'<span class="muted">自己評価は本人が入力します。</span>'
-    :`<span class="muted">${filled<its.length?'すべての項目を選ぶと提出できます（あと'+(its.length-filled)+'項目）。途中でも画面の下の「💾 一時保存」で保存できます':'全部入力できました。画面の下の「📨 自己評価を提出する」で提出できます（'+(mdS(sdue)||'提出期限')+'までは、提出後も直せます）'}</span>`}</div>`;
+    :`<span class="muted">${filled<its.length?'すべての項目を選ぶと提出できます（あと'+(its.length-filled)+'項目）。途中でも画面の下の「💾 一時保存」で保存できます':'全部入力できました。画面の下の「📨 自己評価を提出する」で提出できます（'+(sdL||'提出期限')+'までは、提出後も直せます）'}</span>`}</div>`;
   its.forEach((it,j)=>{const e=document.getElementById('ss-'+j);if(e)e.addEventListener('change',()=>{m.self[it]=selv(e.value);save();render()});
     const ep=document.getElementById('ep-'+j);if(ep)ep.addEventListener('change',()=>{m.ep[it]=ep.value;save()})});
 }
@@ -9617,12 +9622,16 @@ function renderDeadline(){
     ${(()=>{const d=lDue(),l=daysTo(d);return `<tr><td><b>現地スタッフの評価提出</b></td><td>本人（現地スタッフ）</td><td><input type="date" class="sc dl-lin" data-i="L" value="${dlDirty&&dlDraft.L!=null?esc(dlDraft.L):isoD(d)}" aria-label="現地スタッフの評価提出の期限"></td><td class="muted">${d==null?'今期は期限なし':l==null?'':l>=0?l+'日':'<span class="late">'+(-l)+'日過ぎ</span>'}</td></tr>
     <tr><td><b>チーム評価（現地スタッフ）</b></td><td>チーム評価の担当</td><td class="muted">自己評価・昇給希望と同じ日</td><td></td></tr>`})()}
     </tbody></table></div>
+    <div class="addrow"><b>自己評価の提出期限の対象外にする等級：</b>${GORDER.filter(g=>g!=='L'&&g!=='P').map(g=>{const on=dlDirty&&dlDraft.nd?dlDraft.nd.includes(g):NODUE.g.includes(g);return `<label class="chk" style="margin:0"><input type="checkbox" class="dl-nd" value="${g}" ${on?'checked':''}><span>等級${g}</span></label>`}).join('')}</div>
+    <p class="note">チェックした等級の人は、自己評価の提出期限がありません（遅れにならず、提出したあとも結果の公開までは直せます）。その人だけ期限を決めたいときは、社員のページの「この人だけの提出期限」で入れます。</p>
     <div class="addrow"><button class="btn primary" type="button" id="dl-save">💾 保存する</button><span id="rl-msg">${dlSt()}</span></div>
     <p class="note">日付を変えたら、必ず「💾 保存する」を押してください。押さずにほかの画面へ移ろうとすると、確認が出ます。</p>
     <p class="note">日付は「期の始まりから何か月目の何日」として保存するので、次の期にも同じ月日で使われます。画面に出る日付は、この提出期限だけです。</p>
     <p class="note">日付を空にして保存すると、<b>この期だけ</b>期限なしになります（遅れの表示も出ません）。次の期からは、前に決めた月日が使われるので、日付を入れてください。</p></section>`;
   const mark=e=>{dlDirty=true;if(e&&e.target&&e.target.dataset)dlDraft[e.target.dataset.i]=e.target.value;const t=app.querySelector('#rl-msg');if(t)t.innerHTML=dlSt();app.querySelector('#dl-save').classList.add('dirty')};
   app.querySelectorAll('.dl-in,.dl-lin').forEach(e=>{e.addEventListener('input',mark);e.addEventListener('change',mark)});
+  const ndNow=()=>[...app.querySelectorAll('.dl-nd')].filter(c=>c.checked).map(c=>c.value);
+  app.querySelectorAll('.dl-nd').forEach(c=>c.addEventListener('change',()=>{mark();dlDraft.nd=ndNow()}));
   if(dlDirty)app.querySelector('#dl-save').classList.add('dirty');
   app.querySelector('#dl-save').addEventListener('click',async()=>{
     const px=/^(\d{4})(上期|下期)$/.exec(S.period||'');if(!px){toast('期の名前が「2026下期」の形ではないので保存できません',true);return}
@@ -9632,7 +9641,7 @@ function renderDeadline(){
       f[i].due={m:(+v[1]*12+(+v[2]-1))-(+px[1]*12+(px[2]==='上期'?0:6)),d:+v[3]}});
     const le=app.querySelector('.dl-lin'),lv=le&&/^(\d{4})-(\d{2})-(\d{2})$/.exec(le.value),ld={due:Object.assign({},LDUE.due),off:LDUE.off.filter(x=>x!==S.period)};
     if(le){if(lv)ld.due={m:(+lv[1]*12+(+lv[2]-1))-(+px[1]*12+(px[2]==='上期'?0:6)),d:+lv[3]};else ld.off.push(S.period)}
-    const ok=await saveSec('flow',{flow:f,ldue:ld});
+    const ok=await saveSec('flow',{flow:f,ldue:ld,nodue:ndNow()});
     if(ok){dlDirty=false;dlDraft={};dlSavedAt=new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});if(S.page==='deadline')render()}});
 }
 function dlSt(){
@@ -9833,7 +9842,7 @@ function dshCards(M,keys){const L=Object.values(M),n=L.length;
   const c=keys.map(k=>{const K=DSH_K[k],d=L.filter(K.ok).length;return `<button type="button" class="dsh-m ${dshOpenK===k?'on':''}" onclick="dshToggle('${k}')"><span>${K.l}</span><b>${d}</b> <span style="display:inline">/ ${n}</span><small>${dshOpenK===k?'▲ 閉じる':'▼ 一覧を見る'}</small></button>`}).join('');
   let list='<p class="muted" style="margin:8px 0 0">カードを押すと、まだの人と済みの人の一覧が出ます。</p>';
   if(keys.includes(dshOpenK)){const K=DSH_K[dshOpenK],due=dshDue(K.ph),yet=L.filter(m=>!K.ok(m)),done=L.filter(K.ok);
-    const row=(m,ok)=>`<div class="dsh-r"><span class="g">${dshEsc(m.name)}<br><span class="muted">${ok?'':dshEsc(K.who(m))}</span></span>${ok?`<span class="dsh-p grn">済み${K.date&&K.date(m)?' '+dshEsc(String(K.date(m)).slice(5).replace('-','/')):''}</span>`:((d=>d?dshDays(d):'')(K.ph===3&&dueXOf(m,'self')?dueXOf(m,'self'):due))}<button type="button" class="dsh-o" onclick="dshOpen('${m.id}')">開く</button></div>`;
+    const row=(m,ok)=>`<div class="dsh-r"><span class="g">${dshEsc(m.name)}<br><span class="muted">${ok?'':dshEsc(K.who(m))}</span></span>${ok?`<span class="dsh-p grn">済み${K.date&&K.date(m)?' '+dshEsc(String(K.date(m)).slice(5).replace('-','/')):''}</span>`:((d=>d?dshDays(d):'')(K.ph===3?selfDueM(m):due))}<button type="button" class="dsh-o" onclick="dshOpen('${m.id}')">開く</button></div>`;
     list=`<div class="dsh-cols"><div><h4>まだ（${yet.length}名）</h4>${yet.map(m=>row(m,false)).join('')||'<p class="muted">いません</p>'}</div><div><h4>済み（${done.length}名）</h4>${done.map(m=>row(m,true)).join('')||'<p class="muted">まだいません</p>'}</div></div>`}
   return `<div class="dsh-mt">${c}</div><div class="dsh-lst">${list}</div>`}
 function dshStage(){const ph=phaseNow(),f=FLOW[ph],nx=FLOW[ph+1],d=subDue(ph)||dueDate(ph);
