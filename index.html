@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261223.178' -->
+<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261223.179' -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -2041,10 +2041,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261223.178';
+const APP_VER = 'ver.20261223.179';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
-const APP_NOTIFY = 'ver.20261223.178';
+const APP_NOTIFY = 'ver.20261223.179';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -7934,12 +7934,12 @@ function mk(name,grade,dept,title,lead,mix,kind){
     mix:{tanto:mix[0],eigyo:mix[1],kanri:mix[2]},companies:0,workers:0,moved:{a:0,t:0},
     rates:{newJob:[0,0],oldJob:[0,0],newDec:[0,0],oldDec:[0,0]},decided:0,kaizen:0,
     self:sc([],grade),boss:sc([],grade),peer:{},peerBy:'',peerFb:'',peerSub:false,peerAt:'',loc:newLoc(),
-    cap:false,fb:'',ceo:'',ep:{},memo:{},memoPub:{},gyomu:null,gs:null,kmin:{},mf:{},goal:'',review:'',raiseAmt:'',raiseWhy:'',ceoPub:false,mendan:'',bossPub:false,kpi:[],kpiP:{},bossBy:{},dueX:{}}}
+    cap:false,fb:'',ceo:'',ep:{},memo:{},memoPub:{},gyomu:null,kmin:{},mf:{},goal:'',review:'',raiseAmt:'',raiseWhy:'',ceoPub:false,mendan:'',bossPub:false,kpi:[],kpiP:{},bossBy:{},dueX:{}}}
 /* この人だけの提出期限（差し戻したときに延ばす）。dueX.self＝本人の自己評価、dueX.peer＝チーム評価。'YYYY-MM-DD'。空なら全体の期限 */
 const dueXOf=(m,k)=>{const s=m&&m.dueX&&m.dueX[k];if(!s||!/^\d{4}-\d{2}-\d{2}$/.test(s))return null;const[y,mo,d]=s.split('-').map(Number);return new Date(y,mo-1,d)};
 const selfDueM=m=>dueXOf(m,'self')||(m&&m.kind==='local'?lDue():subDue(3));
 const peerDueM=m=>dueXOf(m,'peer')||subDue(3);
-const SHEET_KEYS=['dueX','submittedAt','submitted','published','seikaIn','mix','companies','workers','moved','rates','decided','kaizen','self','boss','peer','peerBy','peerFb','peerSub','peerAt','loc','cap','fb','ceo','ep','memo','memoPub','gyomu','gs','kmin','mf','goal','review','raiseAmt','raiseWhy','ceoPub','mendan','bossPub','kpi','kpiP','bossBy'];
+const SHEET_KEYS=['dueX','submittedAt','submitted','published','seikaIn','mix','companies','workers','moved','rates','decided','kaizen','self','boss','peer','peerBy','peerFb','peerSub','peerAt','loc','cap','fb','ceo','ep','memo','memoPub','gyomu','kmin','mf','goal','review','raiseAmt','raiseWhy','ceoPub','mendan','bossPub','kpi','kpiP','bossBy'];
 
 /* 業務管理システムの数字を読む。数え方は業務管理のデータベースの eval_stats 関数1か所にまとめてある（マイページ「8. 評価制度」と同じ数字）。
    人は従業員のメールアドレスで結びつける。評価の結果は業務管理には書かない（業務管理はログインなしで読めるため） */
@@ -7953,19 +7953,6 @@ async function gyomuStats(p){
     headers:{apikey:GYOMU_KEY,Authorization:'Bearer '+GYOMU_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_from:r[0],p_to:r[1]})});
   if(!res.ok)throw new Error('業務管理システムから読めませんでした（'+res.status+'）');
   return gyomuCache[p]=await res.json()}
-/* 業務管理の評価制度で［人事管理システムへ保存］した点数（hr_eval_stats の stats.score／stats.company）。人は eval_stats の user_id とメールで結ぶ */
-const gsCache={};
-async function gyomuScores(p){
-  if(gsCache[p])return gsCache[p];
-  const res=await fetch(GYOMU_URL+'/rest/v1/hr_eval_stats?select=user_id,user_name,saved_at,score:stats->score,company:stats->company&period=eq.'+encodeURIComponent(p),
-    {headers:{apikey:GYOMU_KEY,Authorization:'Bearer '+GYOMU_KEY}});
-  if(!res.ok)throw new Error('業務管理システムの点数を読めませんでした（'+res.status+'）');
-  return gsCache[p]=await res.json()}
-function applyScore(m,rows,sc){const r=rows&&sc.find(x=>x.user_id===rows.user_id);
-  if(!r||(!r.score&&!r.company)){m.gs=null;return}
-  const s=r.score||{},c=r.company||{};
-  m.gs={at:r.saved_at,name:r.user_name,ind:s.total??null,secs:(s.secs||[]).map(x=>({l:x.l,score:x.score,cnt:x.cnt})),
-    co:c.total??null,coItems:(c.items||[]).map(x=>({l:x.l,v:x.v,pt:x.pt,w:x.w,txt:x.txt}))}}
 function gyomuRow(rows,id){const e=data.employees.find(x=>x.id===id),em=(e&&e.email||'').trim().toLowerCase();
   return em?rows.find(r=>(r.email||'').trim().toLowerCase()===em)||null:null}
 /* 業務管理の数字を成果シートの欄に入れる。入れ方はここ1か所だけ。
@@ -8000,9 +7987,8 @@ function applyGyomu(m,row){
     if(g.list||g.found||g.orgs||g.sns>0||g.proposals||Object.keys(nk).length)m.seikaIn=true}}
 async function importGyomu(ids,btn,quiet){
   const lbl=btn?btn.textContent:'';if(btn){btn.disabled=true;btn.textContent='読み込み中…'}
-  try{if(quiet){delete gyomuCache[S.period];delete gsCache[S.period]}const rows=await gyomuStats(S.period),sc=await gyomuScores(S.period).catch(()=>[]),miss=[];let n=0;
-    ids.forEach(id=>{const m=S.m[id];if(!m||m.kind==='part'||(quiet&&m.published))return;const row=gyomuRow(rows,id);if(!row){miss.push(m.name);return}
-      if(!isKpi(m))applyGyomu(m,row);applyScore(m,row,sc);n++});
+  try{if(quiet)delete gyomuCache[S.period];const rows=await gyomuStats(S.period),miss=[];let n=0;
+    ids.forEach(id=>{const m=S.m[id];if(!m||m.kind==='part'||isKpi(m)||(quiet&&m.published))return;const row=gyomuRow(rows,id);if(!row){miss.push(m.name);return}applyGyomu(m,row);n++});
     if(n){save();render()}
     if(!quiet)alert(n+'名分を取り込みました。'+(miss.length?'\n業務管理システムにメールアドレスが一致する人がいなかった人：'+miss.join('、'):''))}
   catch(err){if(!quiet)alert(err.message);if(btn){btn.disabled=false;btn.textContent=lbl}}}
@@ -8010,9 +7996,9 @@ async function importGyomu(ids,btn,quiet){
    成果のページを開いたとき、確定（本人に公開）前で、取り込みが古い（前の形／GYOMU_AUTO_H 時間より前）なら、だまって取り込み直す。1人1期に1回だけ */
 const GYOMU_AUTO_H=6,gyomuTried=new Set();
 function gyomuAuto(m,ed){
-  if(!ed||!m||m.published||m.kind==='part')return;
+  if(!ed||!m||m.published||m.kind==='part'||isKpi(m))return;
   const k=S.period+'|'+m.id;if(gyomuTried.has(k))return;gyomuTried.add(k);
-  const g=isKpi(m)?m.gs:m.gyomu;if(g&&(isKpi(m)||g.v>=3)&&Date.now()-new Date(g.at).getTime()<GYOMU_AUTO_H*3600e3)return;
+  const g=m.gyomu;if(g&&g.v>=3&&Date.now()-new Date(g.at).getTime()<GYOMU_AUTO_H*3600e3)return;
   importGyomu([m.id],null,true)}
 function gyomuBox(m,ed){
   const g=m.gyomu,n=Object.values(S.m).filter(x=>x.kind!=='part').length,L=m.kind==='local';
@@ -8037,20 +8023,6 @@ function gyomuBox(m,ed){
     ${g?`<dl class="kv">${rows}</dl>${warn}
       <p class="note">${esc(when)} に取り込み（業務管理の名前：${esc(g.name)}）。等級3以下は、この画面を開くと業務管理の今の数字を自動で取り込みます（確定前だけ）。実績の欄に入れました。目標と全社の標準は手で入れます。${L?'自分の国籍の数・フォロワーの増減は、業務管理のユーザーに「担当する国」が入っている人だけ出ます。':'企業数・人材数は取り込んだ時点の数なので、期末にもう一度取り込んでください。'}入れた数字はあとから手で直せます。</p>`
     :`<p class="note">まだ取り込んでいません。業務管理システムの記録から数えた実績を、下の欄に入れます（${L?'リスト追加・新規企業の発掘・集客・提案率・決まった数':'担当の企業数と人数・動いた数・獲得率・決まった数・改善の件数'}）。目標と全社の標準は入れません。入れた数字はあとから手で直せます。</p>`}</div>`}
-function gsBox(m,ed){
-  if(m.kind==='part')return '';
-  const kp=isKpi(m),g=m.gs,sx=seikaSrc(m),lbl=kp?'社内全体の点':'個人成果の点数';
-  /* 本人の画面には点数を出さない（説明だけ） */
-  if(V().role==='self')return `<div class="kpinote">${kp?'等級4以上の成果点は、会社全体の結果（業務管理システムの「社内全体の点」）から出します。下の成果目標は、面談で振り返るための参考です。':'成果点は、業務管理システムの記録から出した個人の結果（「個人成果の点数」）から出します。'}</div>`;
-  const bar=v=>v==null?'<span class="muted">点なし</span>':`<span style="display:inline-block;width:110px;height:7px;background:var(--line,#e5eaf1);border-radius:4px;vertical-align:middle;margin-right:6px"><span style="display:block;width:${Math.max(0,Math.min(100,v))}%;height:100%;background:var(--accent);border-radius:4px"></span></span><b>${v}点</b>`;
-  const rows=!g?'':kp?(g.coItems||[]).map(x=>`<tr><td>${esc(x.l)}</td><td class="muted">${esc(x.txt||'')}</td><td class="n">${x.v==null?'—':x.v+'%'}</td><td class="n">${x.w??''}%</td><td>${bar(x.pt)}</td></tr>`).join('')
-    :(g.secs||[]).map(x=>`<tr><td>${esc(x.l)}</td><td>${bar(x.score)}</td><td class="muted">${x.cnt?x.cnt+'項目':''}</td></tr>`).join('');
-  const when=g?new Date(g.at).toLocaleString('ja-JP',{dateStyle:'short',timeStyle:'short'}):'';
-  return `<div class="box" style="margin-top:12px;border-width:2px"><div class="box-h"><b>成果点（業務管理システムの${lbl}・${esc(S.period)}）</b><span class="score">${sx?f1(sx.p):'—'}<small> 点</small></span></div>
-    ${sx?`<div class="formula" style="margin-top:6px">${lbl} <b>${sx.s}点</b>（100点満点）→ 成果点 <b>${f1(sx.p)}</b>（${sx.b}点＝3点・0点＝1点・100点＝5点。そのあいだは直線）</div>
-      <div class="tw" style="margin-top:8px"><table><tbody>${rows}</tbody></table></div>
-      <p class="note">${kp?'等級4以上は、会社全体の結果（全体目標の達成率・毎月の売上・求人の見込み充足率・支援人数）を成果として評価します。':'等級3以下は、業務管理システムの記録から出した個人の結果（目標への貢献・営業・支援・効率化・業務の確実さを社内の順位で点にしたもの）を成果として評価します。'}${esc(when)} に業務管理で保存した点数です。${kp?'下の成果目標は参考です（成果点には入りません）。':'下の担当・営業・管理は参考です（成果点には入りません）。'}</p>`
-    :`<p class="note">${g&&!kp&&g.ind==null?'業務管理システムの個人成果の点数がありません（順位の対象＝営業・GLT 以外の人）。下の担当・営業・管理で成果点を出します。':g&&kp&&g.co==null?'業務管理システムの社内全体の点がありません。下の成果目標で成果点を出します。':'まだ業務管理システムの点数が入っていません。業務管理のマイページ「評価制度」で期間を「'+esc(S.period)+'」にして［人事管理システムへ保存］を押すと、ここに入ります（この画面を開くと自動で読みます）。それまでは下の'+(kp?'成果目標':'担当・営業・管理')+'で成果点を出します。'}</p>`}</div>`}
 function bindGyomu(b,m){
   const o=b.querySelector('#gy-one'),a=b.querySelector('#gy-all');
   if(o)o.addEventListener('click',()=>importGyomu([m.id],o));
@@ -8160,8 +8132,8 @@ const daysTo=d=>d?Math.round((d-today0())/86400000):null;
 function nextTask(m){const me=myEmpId(),lead=isMyLead(m,me)?'あなた':leadName(m)+'（評価管理）',self=m.id===me?'あなた':'本人';
   let t;
   if(!m.submitted)t={t:'自己評価の提出',who:self,ph:3};
-  else if(isKpi(m)&&!kpiDone(m)&&!seikaSrc(m))t=(m.kpi||[]).length&&kpiCalc(m).ws===100?{t:'成果目標の点をつける',who:lead,ph:4,tab:'seika'}:{t:'成果目標と実績を書く',who:self,ph:3,tab:'seika'};
-  else if(!isKpi(m)&&m.kind!=='part'&&!m.seikaIn&&!seikaSrc(m))t={t:'成果の数字を入れる',who:'管理者',ph:1,tab:'seika'};
+  else if(isKpi(m)&&!kpiDone(m))t=(m.kpi||[]).length&&kpiCalc(m).ws===100?{t:'成果目標の点をつける',who:lead,ph:4,tab:'seika'}:{t:'成果目標と実績を書く',who:self,ph:3,tab:'seika'};
+  else if(!isKpi(m)&&m.kind!=='part'&&!m.seikaIn)t={t:'成果の数字を入れる',who:'管理者',ph:1,tab:'seika'};
   else if(bavg(m,m.boss).miss>0)t={t:'管理者の評価をつける',who:lead,ph:4,tab:'koudou'};
   else if(!m.published)t={t:'フィードバックを書いて公開する',who:lead,ph:5,tab:'sougou'};
   else return{t:'公開済み',done:true,who:'—'};
@@ -8219,18 +8191,7 @@ function kpiCalc(m){const L=m.kpi||[],rows=L.map(it=>Object.assign({it},kpiRow(m
   const ok=L.length>0&&ws===100&&rows.every(x=>x.pt!=null);
   return{rows,ws,ok,total:ok?rows.reduce((a,x)=>a+x.pt*(+x.it.w||0),0)/100:null}}
 const kpiDone=m=>kpiCalc(m).ok;
-/* ---------- 成果点は業務管理システムの点数から（2026/12/09〜） ----------
-   ・等級4以上（4M・4S・5）＝ 社内全体の点（業務管理の評価制度「0. 社内全体の点」。0〜100点、目標どおり＝60点）
-   ・等級3以下（社員・現地）＝ 個人成果の点数（業務管理の評価制度「個人成果の点数」。0〜100点、社内の順位から出すので真ん中＝50点）
-   業務管理の評価制度で［人事管理システムへ保存］を押すと hr_eval_stats に入り、ここで m.gs に取り込む。
-   100点を5点に直すのは to5() の1か所だけ：基準の点（SEIKA100）で3点、0点で1点、100点で5点。そのあいだは直線
-   点が無いとき（まだ保存していない・順位の対象外）は、前の出し方（担当・営業・管理／成果目標）を使う */
-const SEIKA100={ind:50,co:60};
-const to5=(x,b)=>Math.round((x<=b?1+2*x/b:3+2*(x-b)/(100-b))*100)/100;
-function seikaSrc(m){const g=m&&m.gs;if(!g||m.kind==='part')return null;
-  if(isKpi(m))return g.co!=null?{k:'co',l:'社内全体の点',s:g.co,p:to5(g.co,SEIKA100.co),b:SEIKA100.co}:null;
-  return g.ind!=null?{k:'ind',l:'個人成果の点数',s:g.ind,p:to5(g.ind,SEIKA100.ind),b:SEIKA100.ind}:null}
-function seika(m){const sx=seikaSrc(m);if(sx)return sx.p;if(isKpi(m))return kpiCalc(m).total;if(!m.seikaIn)return null;if(m.kind==='local')return locCalc(m).total;
+function seika(m){if(isKpi(m))return kpiCalc(m).total;if(!m.seikaIn)return null;if(m.kind==='local')return locCalc(m).total;
   const ep=eigyoP(m);if(ep==null&&m.mix.eigyo)return null;
   return(tantoP(m).p*m.mix.tanto+(ep||0)*m.mix.eigyo+kanriP(m)*m.mix.kanri)/100}
 function avg(o){const v=Object.values(o).filter(x=>x!=null&&x!=='');return v.length?{a:v.reduce((s,x)=>s+ +x,0)/v.length,n:v.length,miss:Object.keys(o).length-v.length}:{a:null,n:0,miss:Object.keys(o).length}}
@@ -8518,7 +8479,7 @@ function renderRules(){
 /* ---------- 社員のページ ①：評価シート（成果と行動を1枚で） ---------- */
 /* 評価シートの見出し（進み具合と次にやること）。中身はタブ */
 function sheetHead(m){
-  const steps=[['自己評価の提出',m.submitted],[isKpi(m)?'成果目標':'成果の数字',m.kind==='part'||!!seikaSrc(m)||(isKpi(m)?kpiDone(m):m.seikaIn)],['管理者の評価',bavg(m,m.boss).miss===0],['公開',m.published]];
+  const steps=[['自己評価の提出',m.submitted],[isKpi(m)?'成果目標':'成果の数字',m.kind==='part'||(isKpi(m)?kpiDone(m):m.seikaIn)],['管理者の評価',bavg(m,m.boss).miss===0],['公開',m.published]];
   const ev=data.evaluations.find(v=>v.empId===m.id&&v.period===S.period&&!isLegacy(v)),x=nextTask(m);
   return `<div class="sheeth"><span class="sheett">評価シート</span>${steps.map((s,i)=>`<span class="pill ${s[1]?'p-ok':'p-soft'}">${i+1} ${s[0]}${s[1]?'　済み':''}</span>`).join('')}
     <span style="flex:1"></span><span class="muted">次にやること：${taskCell(x)}${x.done?'':'（'+esc(x.who)+'）'}${ev&&ev.updatedAt?'　最後に変えた日 '+esc(new Date(ev.updatedAt).toLocaleString('ja-JP')):''}</span></div>`}
@@ -9086,12 +9047,11 @@ function tabKpi(m,b,selfEd,bossEd){
         <div style="grid-column:1/-1"><label class="muted">実績と根拠（何をして、どうなったか）</label><textarea class="sm kf" data-f="ev" rows="2" ${dis} style="width:100%" placeholder="例：決定報告 18件（7〜12月）。うち新規企業 6件">${esc(it.ev||'')}</textarea></div>
       </div>
       <div class="kpif muted">評点 ${x.pt==null||!it.w?'—':(x.pt*(+it.w)/100).toFixed(2)}（点 × ウェイト）</div></div>`};
-  b.innerHTML=`${gsBox(m,bossEd)}<div class="kpinote">${seikaSrc(m)&&V().role!=='self'?'<b>（参考）</b>':''}等級4以上は、仕事の中身と責任が人によって違うので、成果は<b>本人が決める成果目標</b>で見ます。3〜5項目を書き、ウェイトの合計を100%にします。数字の項目は目標と比べて点が出ます（150%以上＝5／120%以上＝4／100%以上＝3／70%以上＝2／それ未満＝1）。文の項目は、5点・3点・1点の状態を書いておき、評価者が点を選びます。<br><span class="muted">今期（はじめての期）は、期末に本人が書いて、そのまま評価します（代表の承認はなし）。面談のあと、次の期の目標を直します。</span></div>
+  b.innerHTML=`<div class="kpinote">等級4以上は、仕事の中身と責任が人によって違うので、成果は<b>本人が決める成果目標</b>で見ます。3〜5項目を書き、ウェイトの合計を100%にします。数字の項目は目標と比べて点が出ます（150%以上＝5／120%以上＝4／100%以上＝3／70%以上＝2／それ未満＝1）。文の項目は、5点・3点・1点の状態を書いておき、評価者が点を選びます。<br><span class="muted">今期（はじめての期）は、期末に本人が書いて、そのまま評価します（代表の承認はなし）。面談のあと、次の期の目標を直します。</span></div>
     ${c.rows.map(card).join('')||'<p class="muted" style="margin:10px 0">まだ成果目標がありません。</p>'}
     <div class="addrow">${selfEd&&m.kpi.length<5?'<button class="btn" type="button" id="kadd">＋ 項目を足す</button>':''}
       <span class="${c.ws===100?'':'pill p-soft'}">ウェイトの合計 ${c.ws}%${c.ws===100?'':'（空欄のままでも保存できます。点を付けるまでに100%にします）'}</span>
       <span style="flex:1"></span><span>成果の点 <span class="score">${c.total==null?'—':c.total.toFixed(2)}</span></span></div>`;
-  gyomuAuto(m,bossEd);
   const re=()=>{const y=window.scrollY;render();window.scrollTo(0,y)};
   b.querySelectorAll('.kpic').forEach(cd=>{const it=m.kpi[+cd.dataset.k];
     cd.querySelectorAll('.kf').forEach(e=>{const f=e.dataset.f,live=['n','how','ev','l5','l3','l1'].includes(f);
@@ -9112,7 +9072,7 @@ function tabSeika(m,b,ed){
   if(m.kind==='part'){b.innerHTML='<p class="note" style="margin-top:10px">アルバイトは、行動だけで評価します（成果の数字はありません）。</p>';return}
   if(m.kind==='local')return tabSeikaLocal(m,b,ed);
   const E=m.seikaIn,t=tantoP(m),mv=movedP(m),dc=decidedP(m),sum=m.mix.tanto+m.mix.eigyo+m.mix.kanri;
-  b.innerHTML=`${gsBox(m,ed)}${gyomuBox(m,ed)}
+  b.innerHTML=`${gyomuBox(m,ed)}
   <h3>仕事の割合（期初に評価者が案を作り、本人と話して決める）</h3>
   <div class="mix">
     <label for="mx-tanto">担当 ${mixSel('mx-tanto',m.mix.tanto,!ed)}</label>
@@ -9122,7 +9082,7 @@ function tabSeika(m,b,ed){
   </div>
   <div class="bar-mix" aria-hidden="true"><i style="width:${m.mix.tanto}%;background:var(--accent)"></i><i style="width:${m.mix.eigyo}%;background:var(--ok)"></i><i style="width:${m.mix.kanri}%;background:var(--warn)"></i></div>
   ${sum!==100?'<div class="warnline">割合の合計を100%にしてください。</div>':''}
-  ${E?`<div class="formula" style="margin-top:12px">${seikaSrc(m)?'（参考）':''}成果点 ＝ 担当 ${t.p} × ${m.mix.tanto}% ＋ 営業 ${f1(eigyoP(m))} × ${m.mix.eigyo}% ＋ 管理 ${kanriP(m)} × ${m.mix.kanri}% ＝ <b>${f1(seika(m))}</b></div>`:'<div class="warnline">成果の数字はまだ入っていません。下の欄に数字を入れると、点が出ます。</div>'}
+  ${E?`<div class="formula" style="margin-top:12px">成果点 ＝ 担当 ${t.p} × ${m.mix.tanto}% ＋ 営業 ${f1(eigyoP(m))} × ${m.mix.eigyo}% ＋ 管理 ${kanriP(m)} × ${m.mix.kanri}% ＝ <b>${f1(seika(m))}</b></div>`:'<div class="warnline">成果の数字はまだ入っていません。下の欄に数字を入れると、点が出ます。</div>'}
 
   <div class="grid2" style="margin-top:14px">
     <div class="box"><div class="box-h"><b>① 担当</b><span class="score">${E?t.p:'—'}<small> 点</small></span></div>
@@ -9166,7 +9126,7 @@ function tabSeika(m,b,ed){
 function tabSeikaLocal(m,b,ed){
   const L=m.loc,c=locCalc(m),E=m.seikaIn,P=x=>x==null?'—':x,dis=!ed,isSns=L.main==='sns';
   const mvRows=[['1. 元技能実習生のリスト追加','list',L.list,'件'],['2. 新規企業の発掘','hak',L.hakkutsu,'件'],['3. '+(isSns?'フォロワー数の追加':'提携先数の追加'),'mainv',L.mainv,isSns?'人':'件']];
-  b.innerHTML=`${gsBox(m,ed)}${gyomuBox(m,ed)}
+  b.innerHTML=`${gyomuBox(m,ed)}
   ${E?`<div class="formula" style="margin-top:12px">成果点 ＝ 動いた数 ${fx(c.g[0])} × ${SK.w[0]}% ＋ 確率 ${fx(c.g[1])} × ${SK.w[1]}% ＋ 決まった数 ${fx(c.g[2])} × ${SK.w[2]}% ＝ <b>${fx(c.total)}</b></div>`:'<div class="warnline">成果の数字はまだ入っていません。下の欄に数字を入れると、点が出ます。</div>'}
   <p class="note">現地スタッフの成果は、動いた数・確率・決まった数の3つで見ます。目標や標準が入っていないグループは、計算から外します。</p>
   <div class="box" style="margin-top:12px"><div class="box-h"><b>① 動いた数（${SK.w[0]}%）</b><span class="score">${E?fx(c.g[0]):'—'}<small> 点</small></span></div>
