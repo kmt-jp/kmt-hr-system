@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261225.189' -->
+<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261225.190' -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -2085,10 +2085,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261225.189';
+const APP_VER = 'ver.20261225.190';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
-const APP_NOTIFY = 'ver.20261225.189';
+const APP_NOTIFY = 'ver.20261225.190';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -7726,7 +7726,7 @@ function applyRules(){
   if(!DEF2)DEF2=JSON.parse(JSON.stringify({flow:FLOW.map(f=>({t:f.t,d:f.d,admin:f.admin,self:f.self,due:f.due})),std:STD,mix:SEIKA_MIX,rec:REC,pts:PTS}));
   FLOW.forEach((f,i)=>{const o=(Array.isArray(r.flow)&&r.flow[i])||DEF2.flow[i];['t','d','admin','self','due'].forEach(x=>f[x]=o[x]!=null?o[x]:DEF2.flow[i][x]);f.off=Array.isArray(o.off)?o.off.slice():[]});
   {const lo=r.ldue||{};LDUE.due=lo.due||{m:5,d:21};LDUE.off=Array.isArray(lo.off)?lo.off.slice():[]}
-  NODUE.g=Array.isArray(r.nodue)?r.nodue.slice():['4M','4S'];KOFF.p=Array.isArray(r.kanriOff)?r.kanriOff.slice():['2026下期'];
+  NODUE.g=Array.isArray(r.nodue)?r.nodue.slice():['4M','4S'];PUBS.pub=Array.isArray(r.pubBy)?r.pubBy.map(x=>String(x).toLowerCase()):[];PUBS.ceo=Array.isArray(r.ceoPubBy)?r.ceoPubBy.map(x=>String(x).toLowerCase()):[];KOFF.p=Array.isArray(r.kanriOff)?r.kanriOff.slice():['2026下期'];
   Object.assign(STD,DEF2.std,r.std||{});
   SEIKA_MIX.splice(0,SEIKA_MIX.length,...JSON.parse(JSON.stringify(Array.isArray(r.mix)?r.mix:DEF2.mix)));
   REC.splice(0,REC.length,...(Array.isArray(r.rec)?r.rec:DEF2.rec));
@@ -8135,9 +8135,11 @@ async function persist(mm,period){
     try{
       if(!ev){ev=newEvalObj(id,period);ev.sheet=sheet;ev.status=st;data.evaluations.push(ev);await q(sb.from('evaluations').insert(evalToDb(ev)))}
       else{const br=bossRole(m);
-        if(br&&m.lead2){const r=await q(sb.from('evaluations').select('sheet').eq('id',ev.id).maybeSingle());const dbs=(r&&r.sheet)||{};
-          const base=JSON.parse(prev||'{}');if(JSON.stringify(base.bossBy||{})===JSON.stringify(m.bossBy||{}))m.bossBy=dbs.bossBy||{};
-          takeOthers(m,dbs,br);sheet=sheetOf(m);snap[id]=JSON.stringify(sheet)}
+        {const r=await q(sb.from('evaluations').select('sheet').eq('id',ev.id).maybeSingle());const dbs=(r&&r.sheet)||{},base=JSON.parse(prev||'{}');
+          /* 公開の3つは、ほかの人（管理者）が先に押していることがある。この画面で変えていなければ、保存されている方を使う */
+          PUBK.forEach(k=>{if(base[k]===m[k]&&dbs[k]!==undefined)m[k]=dbs[k]});
+          if(br&&m.lead2){if(JSON.stringify(base.bossBy||{})===JSON.stringify(m.bossBy||{}))m.bossBy=dbs.bossBy||{};takeOthers(m,dbs,br)}
+          sheet=sheetOf(m);snap[id]=JSON.stringify(sheet)}
         const full=Object.assign({},ev.sheet&&typeof ev.sheet==='object'?ev.sheet:{},sheet);ev.sheet=full;ev.status=st;await q(sb.from('evaluations').update({sheet:full,status:st}).eq('id',ev.id))}
       const tm=new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
       const el=document.getElementById('hy-saved');if(el)el.textContent='保存しました '+tm;
@@ -8152,6 +8154,15 @@ async function persist(mm,period){
 const LDUE={due:{m:5,d:21},off:[]};
 /* 自己評価の提出期限の対象外の等級（期限なし・遅れにならない。提出後も、結果の公開までは直せる）。サーバーの self_due_for / save_self_sheet も同じ */
 const NODUE={g:['4M','4S']};
+/* 本人への公開を押せる人（メール）。pub＝結果と管理者の評価、ceo＝代表のフィードバック。基準の pubBy / ceoPubBy。空なら全体管理だけ。
+   サーバーの eval_set_pub も同じリストで確かめる */
+const PUBK=['published','bossPub','ceoPub'],PUBS={pub:[],ceo:[]};
+function canPubR(k){if(TEST)return evAdm();const l=PUBS[k]||[];return l.length?l.includes(realEmail()):myRank()>=3}
+async function setPub(m,key,val){
+  if(TEST||evAdm()){m[key]=val;save();return true}
+  try{const r=await q(sb.rpc('eval_set_pub',{p_emp:m.id,p_period:S.period,p_key:key,p_val:!!val}));m[key]=!!val;
+    const ev=data.evaluations.find(v=>v.empId===m.id&&v.period===S.period&&!isLegacy(v));if(ev&&r)ev.sheet=r;snap[m.id]=JSON.stringify(sheetOf(m));return true}
+  catch(e){toast('公開を保存できませんでした：'+(e.message||e),true);return false}}
 /* 「管理」の成果を計算に入れない期（等級3以下＝担当・営業・管理で見る人）。業務管理に管理の記録がまだないため。
    担当と営業は、もとの割合の比のまま合計100%にする（例：60・30・10 → 66.7・33.3・0）。管理が抜けた分で点が上がり下がりしないように */
 const KOFF={p:['2026下期']};
@@ -8661,16 +8672,16 @@ function raiseHTML(m,selfEd,ceoEd,showCeo,pubEd){
     ${secH('','代表からのフィードバック','')}
     ${showCeo&&ceoEd?prevBox(m,sh=>sh.ceo):''}
     ${showCeo?(ceoEd?`<textarea id="ceo" rows="4" style="width:100%" aria-label="代表からのフィードバック" placeholder="昇給・昇格の判断と、その理由">${esc(m.ceo||'')}</textarea>`:txtBox(m.ceo))
-      +(pubEd!=null?`<label class="chk" for="ceopub"><input type="checkbox" id="ceopub" ${m.ceoPub?'checked':''} ${pubEd?'':'disabled'}><span><b>本人に公開する</b>（公開すると、本人の画面に代表からのフィードバックが出ます。代表と管理者が押せます）</span></label>`:'')
+      +(pubEd!=null?`<label class="chk" for="ceopub"><input type="checkbox" id="ceopub" ${m.ceoPub?'checked':''} ${pubEd?'':'disabled'}><span><b>本人に公開する</b>（公開すると、本人の画面に代表からのフィードバックが出ます。押せるのは決められた人だけです）</span></label>`:'')
       :'<p class="muted" style="margin:0">代表のフィードバックが公開されると、ここに表示されます。</p>'}</div>`}
 function bindRaise(m,b){
   const a=b.querySelector('#rs-amt');if(a)a.addEventListener('input',()=>{m.raiseAmt=a.value;save()});
   const w=b.querySelector('#rs-why');if(w)w.addEventListener('input',()=>{m.raiseWhy=w.value;save()});
   const c=b.querySelector('#ceo');if(c)c.addEventListener('input',()=>{m.ceo=c.value;save()});
-  const cp=b.querySelector('#ceopub');if(cp)cp.addEventListener('change',()=>{m.ceoPub=cp.checked;save()});
+  const cp=b.querySelector('#ceopub');if(cp)cp.addEventListener('change',async()=>{const v=cp.checked;if(!confirm(v?m.name+'さんに、代表からのフィードバックを公開します。本人の画面にすぐ出ます。よろしいですか？':'代表からのフィードバックの公開をやめます。よろしいですか？')){cp.checked=!v;return}if(await setPub(m,'ceoPub',v))toast(v?'代表からのフィードバックを公開しました':'公開をやめました');else cp.checked=!v});
 }
 function tabRaise(m,b,ed){
-  b.innerHTML=raiseHTML(m,ed,V().role==='admin'&&V().id!==m.id,true,ed);bindRaise(m,b);
+  b.innerHTML=raiseHTML(m,ed,V().role==='admin'&&V().id!==m.id,true,canPubR('ceo'));bindRaise(m,b);
 }
 
 /* ---------- 成果の数え方（業務管理システムから） ---------- */
@@ -9339,8 +9350,8 @@ function tabKoudou(m,b){
     <div class="box"><b>点の意味</b><p class="note" style="margin-top:4px">${[5,4,3,2,1].map(n=>n+'＝'+SCALE[n]).join('／')}</p></div>
   </div>
   <div class="pubbar ${m.bossPub?'on':''}">${m.bossPub
-      ?`<span class="pill p-ok">公開中</span><span>管理者の評価とメモを、本人に公開しています。</span><span style="flex:1"></span>${ceA?'<button class="btn" type="button" id="bosspub">公開をやめる</button>':''}`
-      :`<span class="pill p-soft">非公開</span><span>管理者の評価とメモは、まだ本人に見えません。メモと点は、書くたびに保存されます。</span><span style="flex:1"></span>${ceA?'<button class="btn primary" type="button" id="bosspub">管理者の評価とメモを本人に公開する</button>':''}`}</div>
+      ?`<span class="pill p-ok">公開中</span><span>管理者の評価とメモを、本人に公開しています。</span><span style="flex:1"></span>${canPubR('pub')?'<button class="btn" type="button" id="bosspub">公開をやめる</button>':''}`
+      :`<span class="pill p-soft">非公開</span><span>管理者の評価とメモは、まだ本人に見えません。メモと点は、書くたびに保存されます。</span><span style="flex:1"></span>${canPubR('pub')?'<button class="btn primary" type="button" id="bosspub">管理者の評価とメモを本人に公開する</button>':''}`}</div>
   ${PL?`<div class="addrow"><label for="peerby" class="muted">チーム評価の担当</label><select class="sc" id="peerby" ${ceA?'':'disabled'}><option value="">未設定</option>${data.employees.filter(e=>e.status==='在籍'&&e.evalTarget&&GCODE(e.grade)!=='L'&&GCODE(e.grade)!=='P').map(e=>`<option value="${e.id}" ${m.peerBy===e.id||m.peerBy===empName(e.id)?'selected':''}>${esc(empName(e.id))}</option>`).join('')}</select><span class="muted">チーム評価の平均：${pa.a==null?'未入力':f1(pa.a)}（総合点には入れず、管理者が評価するときの参考にします）${m.peerSub?'　<span class="pill p-ok">提出済み '+esc(m.peerAt||'')+'</span>':'　<span class="pill p-soft">未提出</span>'}</span></div>`:''}
   ${sp?`<div class="bsplit"><b>管理者の評価の振り分け</b><span class="muted">メイン：${esc(mainN)} ／ サブ：${esc(subN)}。チェックした項目は、${esc(subN)}が評価します（チェックしない項目は${esc(mainN)}）。</span>
     <div class="addrow" style="margin:6px 0 0"><label class="chk" for="bk-all" style="margin:0"><input type="checkbox" id="bk-all" ${nSub===its.length?'checked':''}><span><b>すべて選ぶ</b></span></label><span class="muted">チェック ${nSub} / ${its.length} 項目</span><label class="chk" for="bk-fb" style="margin:0"><input type="checkbox" id="bk-fb" ${fbOwner(m)==='sub'?'checked':''}><span>管理者からのフィードバックも${esc(subN)}が書く</span></label><span style="flex:1"></span><button class="btn primary" type="button" id="bk-ask">${esc(askTo)}にお願いする</button></div></div>`:''}
@@ -9370,8 +9381,8 @@ function tabKoudou(m,b){
     toast(br==='sub'?(n?'チェックを外した項目を'+mainN+'に戻しました（'+subN+'の担当は '+n+' 項目）':'すべての項目を'+mainN+'に戻しました'):(n?subN+'に '+n+' 項目をお願いしました。'+subN+'のダッシュボードに出ます':'お願いしている項目はありません'))});
   const pb=b.querySelector('#peerby');if(pb)pb.addEventListener('change',()=>{m.peerBy=pb.value;save()});
   const pf=b.querySelector('#peerfb');if(pf)pf.addEventListener('input',()=>{m.peerFb=pf.value;save()});
-  const bp=b.querySelector('#bosspub');if(bp)bp.addEventListener('click',()=>{if(!m.bossPub){pubPreview(m,'boss',()=>{m.bossPub=true;save();render();toast('管理者の評価とメモを公開しました')});return}
-    if(!confirm('公開をやめます。'+m.name+'さんの画面から、管理者の評価とメモが見えなくなります。よろしいですか？'))return;m.bossPub=false;save();render();toast('公開をやめました')});
+  const bp=b.querySelector('#bosspub');if(bp)bp.addEventListener('click',()=>{if(!m.bossPub){pubPreview(m,'boss',async()=>{if(await setPub(m,'bossPub',true)){render();toast('管理者の評価とメモを公開しました')}});return}
+    if(!confirm('公開をやめます。'+m.name+'さんの画面から、管理者の評価とメモが見えなくなります。よろしいですか？'))return;setPub(m,'bossPub',false).then(ok=>{if(ok){render();toast('公開をやめました')}})});
   bindTmpSave(b,'ko-save',m);
   bindSb(b,m);
 }
@@ -9420,13 +9431,13 @@ function tabSougou(m,b,ed){
   ${secH('','管理者からのフィードバック','')}
       ${prevBox(m,sh=>sh.fb)}
       ${m.lead2&&fbOwner(m)==='sub'?'<div><span class="bwho">フィードバックは'+esc(leadOne(m.lead2))+'が書きます</span></div>':''}<textarea id="fb" rows="6" style="width:100%" aria-label="管理者からのフィードバック" ${canFb(m)?'':'disabled'} placeholder="よかった点、次の半期に伸ばしてほしい点">${esc(m.fb)}</textarea>
-      <label class="chk" for="pub"><input type="checkbox" id="pub" ${m.published?'checked':''} ${ed?'':'disabled'}><span><b>本人に公開する</b>（チェックすると、本人の画面にどう出るかを先に確認できます。確認してから公開します）</span></label>
+      <label class="chk" for="pub"><input type="checkbox" id="pub" ${m.published?'checked':''} ${canPubR('pub')?'':'disabled'}><span><b>本人に公開する</b>（チェックすると、本人の画面にどう出るかを先に確認できます。確認してから公開します）</span></label>
       ${ed||canFb(m)?tmpSaveHTML('fb-save'):''}</div>
   ${secH('','前回との比較','')}<div id="sg-cmp"></div></div>`;
   tabGraph(m,b.querySelector('#sg-graph'),'admin');
   cmpPrev(m,b.querySelector('#sg-cmp'));
-  const pb=b.querySelector('#pub');pb.addEventListener('change',()=>{if(pb.checked){pb.checked=false;pubPreview(m,'all',()=>{m.published=true;save();render();toast('本人に結果を公開しました')});return}
-    if(!confirm('公開をやめます。'+m.name+'さんの画面から、総合点・ランク・管理者からのフィードバックが見えなくなります。よろしいですか？')){pb.checked=true;return}m.published=false;save();render();toast('公開をやめました')});
+  const pb=b.querySelector('#pub');pb.addEventListener('change',()=>{if(pb.checked){pb.checked=false;pubPreview(m,'all',async()=>{if(await setPub(m,'published',true)){render();toast('本人に結果を公開しました')}});return}
+    if(!confirm('公開をやめます。'+m.name+'さんの画面から、総合点・ランク・管理者からのフィードバックが見えなくなります。よろしいですか？')){pb.checked=true;return}setPub(m,'published',false).then(ok=>{if(ok){render();toast('公開をやめました')}else pb.checked=true})});
   bindTmpSave(b,'fb-save',m);
   const c=b.querySelector('#cap');c.addEventListener('change',()=>{m.cap=c.checked;save();render()});
   b.querySelector('#fb').addEventListener('change',e=>{m.fb=e.target.value;save()});
