@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261225.188' -->
+<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261225.189' -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -650,6 +650,7 @@ body.pfull-on{overflow:hidden}
 .hy.pvw{max-height:82vh;overflow:auto}
 .hy .pvframe{border:2px dashed var(--accent);border-radius:12px;padding:12px 14px;margin-top:10px;position:relative;background:#fff}
 .hy .pvtag{display:inline-block;font-size:12px;font-weight:700;color:#fff;background:var(--accent);border-radius:999px;padding:2px 10px;margin-bottom:6px}
+.hy .pvmiss{border:1px solid var(--bad);background:#fdf0ef;border-radius:10px;padding:10px 12px;margin:6px 0}.hy .pvmiss ul{margin:6px 0 0;padding-left:20px;columns:2}.hy .pvno{color:var(--bad)}.hy .pvact .btn[disabled]{opacity:.55;cursor:not-allowed}
 .hy .pv-sec{margin-top:10px}.hy .pv-h{display:block;margin-bottom:4px}
 .hy .pvact{display:flex;justify-content:flex-end;gap:8px;margin-top:12px;position:sticky;bottom:0;background:#fff;padding-top:8px}
 .hy svg.radar{width:100%;max-width:640px;height:auto;display:block;margin:0 auto}
@@ -2084,10 +2085,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261225.188';
+const APP_VER = 'ver.20261225.189';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
-const APP_NOTIFY = 'ver.20261225.188';
+const APP_NOTIFY = 'ver.20261225.189';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -9279,7 +9280,7 @@ const selv=v=>v===''?null:v===NA?NA:+v;
 /* 本人に公開する前のプレビュー（本人の画面にどう出るか）。kind='boss'＝管理者の評価とメモ、'all'＝結果（総合点・ランク・フィードバック） */
 function pubPreview(m,kind,onOk){
   const pm=Object.assign({},m,kind==='all'?{published:true,bossPub:true}:{bossPub:true}),its=items(m.grade);
-  const tbl=`<div class="tw" style="margin-top:10px"><table><thead><tr><th>項目</th><th class="n">自己評価</th><th class="n">管理者の評価</th><th>管理者からのメモ</th></tr></thead><tbody>${its.map((it,j)=>`<tr><td><span class="ino">${j+1}</span>${esc(it)}</td><td class="n">${showv(pm.self[it])??'—'}</td><td class="n">${showv(pm.boss[it])??'—'}</td><td class="ep"><div class="epread">${memoTxt(pm,it)}</div></td></tr>`).join('')}</tbody></table></div>`;
+  const tbl=`<div class="tw" style="margin-top:10px"><table><thead><tr><th>項目</th><th class="n">自己評価</th><th class="n">管理者の評価</th><th>管理者からのメモ</th></tr></thead><tbody>${its.map((it,j)=>`<tr><td><span class="ino">${j+1}</span>${esc(it)}</td><td class="n">${showv(pm.self[it])??'—'}</td><td class="n">${pm.boss[it]==null||pm.boss[it]===''?'<b class="pvno">未記入</b>':showv(pm.boss[it])}</td><td class="ep"><div class="epread">${memoTxt(pm,it)}</div></td></tr>`).join('')}</tbody></table></div>`;
   let body;
   if(kind==='all'){const t=total(pm),rk=rank(t,capB(pm)),k=koudou(pm);
     body=`<div class="pv-sec"><b class="pv-h">総合</b><div class="box-h"><b>総合点</b><span><span class="score">${ftot(t)}</span> <span class="rank r-${rk}" style="vertical-align:middle">${rk}</span></span></div>
@@ -9288,18 +9289,19 @@ function pubPreview(m,kind,onOk){
       <div class="pv-sec"><b class="pv-h">グラフ</b><div id="pv-graph"></div></div>
       <div class="pv-sec"><b class="pv-h">管理者からのフィードバック</b><div class="box" style="white-space:pre-wrap">${esc(pm.fb)||'<span class="muted">まだ記入されていません</span>'}</div>${tbl}</div>`}
   else body=`<div class="pv-sec"><b class="pv-h">行動評価</b><p class="note" style="margin-top:4px">本人の「行動評価」タブで、各項目の右の列に、管理者の評価とメモが出ます（総合点・ランク・フィードバックは、結果を公開するまで出ません）。</p>${tbl}</div>`;
-  const miss=its.filter(it=>pm.boss[it]==null||pm.boss[it]==='').length,warns=[];
-  if(miss)warns.push('管理者の評価がまだ入っていない項目が '+miss+' 個あります（本人には「—」と出ます）');
+  /* 管理者の評価が未記入の項目があるうちは、プレビューは見られるが公開はできない */
+  const missL=its.map((it,j)=>({it,j})).filter(o=>pm.boss[o.it]==null||pm.boss[o.it]===''),miss=missL.length,warns=[];
+  const missBox=miss?`<div class="pvmiss"><b>⛔ 管理者の評価がまだ入っていない項目が ${miss} 個あります。全部入れると公開できます。</b><ul>${missL.map(o=>`<li>${o.j+1}. ${esc(o.it)}${m.lead2?'<span class="muted">（'+esc(bossOwner(m,o.it)==='sub'?leadOne(m.lead2):leadOne(m.lead))+'が評価）</span>':''}</li>`).join('')}</ul></div>`:'';
   if(kind==='all'&&!String(pm.fb||'').trim())warns.push('管理者からのフィードバックが、まだ書かれていません');
   const what=kind==='all'?'結果（総合点・ランク・管理者からのフィードバック・管理者の評価とメモ）':'管理者の評価（点）とメモ';
   modal(`<div class="hy pvw"><h2 style="margin:0 0 6px">👁 公開する前の確認：${esc(m.name)}さんの画面</h2>
     <p class="note" style="margin:0 0 8px">公開すると、${esc(m.name)}さんの「わたしの評価」に、下のように${what}が出ます。内容を確かめてから公開してください。</p>
-    ${warns.map(w=>'<div class="warnline">⚠ '+esc(w)+'</div>').join('')}
+    ${missBox}${warns.map(w=>'<div class="warnline">⚠ '+esc(w)+'</div>').join('')}
     <div class="pvframe"><div class="pvtag">本人の画面（プレビュー）</div>${body}</div>
-    <div class="pvact"><button class="btn" type="button" id="pv-no">やめる（公開しない）</button><button class="btn primary" type="button" id="pv-ok">${kind==='all'?'本人に結果を公開する':'管理者の評価とメモを本人に公開する'}</button></div></div>`);
+    <div class="pvact"><button class="btn" type="button" id="pv-no">やめる（公開しない）</button><button class="btn primary" type="button" id="pv-ok" ${miss?'disabled title="未記入の項目があるため、まだ公開できません"':''}>${miss?'未記入が '+miss+' 個あるため公開できません':kind==='all'?'本人に結果を公開する':'管理者の評価とメモを本人に公開する'}</button></div></div>`);
   const g=document.getElementById('pv-graph');if(g)tabGraph(pm,g,'self');
   document.getElementById('pv-no').onclick=closeModal;
-  document.getElementById('pv-ok').onclick=()=>{if(!confirm(m.name+'さんに、'+what+'を公開します。本人の画面にすぐ出ます。よろしいですか？'))return;closeModal();onOk()};
+  document.getElementById('pv-ok').onclick=()=>{if(miss)return;if(!confirm(m.name+'さんに、'+what+'を公開します。本人の画面にすぐ出ます。よろしいですか？'))return;closeModal();onOk()};
 }
 /* 一時保存のボタン（管理者の評価・フィードバック）。自動の保存を待たずに、その場で保存して結果を出す */
 function tmpSaveHTML(id){return `<div class="tsave"><button class="btn bsave" type="button" id="${id}">💾 一時保存</button><span class="muted" id="${id}-st">入力した内容は自動でも保存されます。すぐに保存したいときに押してください。</span></div>`}
