@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261225.190' -->
+<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261225.191' -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -2085,10 +2085,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261225.190';
+const APP_VER = 'ver.20261225.191';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
-const APP_NOTIFY = 'ver.20261225.190';
+const APP_NOTIFY = 'ver.20261225.191';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -8671,14 +8671,28 @@ function raiseHTML(m,selfEd,ceoEd,showCeo,pubEd){
     ${old?`<details style="margin-top:10px"><summary class="muted">前回の昇給希望（${esc(old.p)}・前の形のシート、参考）</summary><div class="box" style="margin-top:6px">${old.r.amount?'希望額：'+esc(old.r.amount)+'<br>':''}${esc(old.r.reason||'').replace(/<<BSN>>/g,'<br>')}</div></details>`:''}</div>
     ${secH('','代表からのフィードバック','')}
     ${showCeo&&ceoEd?prevBox(m,sh=>sh.ceo):''}
-    ${showCeo?(ceoEd?`<textarea id="ceo" rows="4" style="width:100%" aria-label="代表からのフィードバック" placeholder="昇給・昇格の判断と、その理由">${esc(m.ceo||'')}</textarea>`:txtBox(m.ceo))
+    ${showCeo?(ceoEd?`<textarea id="ceo" rows="4" style="width:100%" aria-label="代表からのフィードバック" placeholder="例：昇給・昇格の判断とその理由／この期によかった点／本人へのフィードバック／次の期に期待すること">${esc(m.ceo||'')}</textarea>`:txtBox(m.ceo))
       +(pubEd!=null?`<label class="chk" for="ceopub"><input type="checkbox" id="ceopub" ${m.ceoPub?'checked':''} ${pubEd?'':'disabled'}><span><b>本人に公開する</b>（公開すると、本人の画面に代表からのフィードバックが出ます。押せるのは決められた人だけです）</span></label>`:'')
       :'<p class="muted" style="margin:0">代表のフィードバックが公開されると、ここに表示されます。</p>'}</div>`}
+/* 代表のフィードバックを公開する前のプレビュー。フィードバックが空のうちは公開できない */
+function ceoPreview(m,onOk){
+  const pm=Object.assign({},m,{ceoPub:true}),empty=!String(m.ceo||'').trim();
+  modal(`<div class="hy pvw"><h2 style="margin:0 0 6px">👁 公開する前の確認：${esc(m.name)}さんの画面</h2>
+    <p class="note" style="margin:0 0 8px">公開すると、${esc(m.name)}さんの「わたしの評価」の「昇給希望・代表フィードバック」に、下のように代表からのフィードバックが出ます。内容を確かめてから公開してください。</p>
+    ${empty?'<div class="pvmiss"><b>⛔ 代表からのフィードバックが、まだ書かれていません。書くと公開できます。</b></div>':''}
+    <div class="pvframe"><div class="pvtag">本人の画面（プレビュー）</div>${raiseHTML(pm,false,false,true,null)}</div>
+    <div class="pvact"><button class="btn" type="button" id="pv-no">やめる（公開しない）</button><button class="btn primary" type="button" id="pv-ok" ${empty?'disabled':''}>${empty?'未記入のため公開できません':'代表からのフィードバックを本人に公開する'}</button></div></div>`);
+  document.getElementById('pv-no').onclick=closeModal;
+  document.getElementById('pv-ok').onclick=()=>{if(empty)return;if(!confirm(m.name+'さんに、代表からのフィードバックを公開します。本人の画面にすぐ出ます。よろしいですか？'))return;closeModal();onOk()};
+}
 function bindRaise(m,b){
   const a=b.querySelector('#rs-amt');if(a)a.addEventListener('input',()=>{m.raiseAmt=a.value;save()});
   const w=b.querySelector('#rs-why');if(w)w.addEventListener('input',()=>{m.raiseWhy=w.value;save()});
   const c=b.querySelector('#ceo');if(c)c.addEventListener('input',()=>{m.ceo=c.value;save()});
-  const cp=b.querySelector('#ceopub');if(cp)cp.addEventListener('change',async()=>{const v=cp.checked;if(!confirm(v?m.name+'さんに、代表からのフィードバックを公開します。本人の画面にすぐ出ます。よろしいですか？':'代表からのフィードバックの公開をやめます。よろしいですか？')){cp.checked=!v;return}if(await setPub(m,'ceoPub',v))toast(v?'代表からのフィードバックを公開しました':'公開をやめました');else cp.checked=!v});
+  const cp=b.querySelector('#ceopub');if(cp)cp.addEventListener('change',async()=>{const v=cp.checked;
+    if(v){cp.checked=false;ceoPreview(m,async()=>{if(await setPub(m,'ceoPub',true)){render();toast('代表からのフィードバックを公開しました')}});return}
+    if(!confirm('代表からのフィードバックの公開をやめます。'+m.name+'さんの画面から見えなくなります。よろしいですか？')){cp.checked=true;return}
+    if(await setPub(m,'ceoPub',false)){render();toast('公開をやめました')}else cp.checked=true});
 }
 function tabRaise(m,b,ed){
   b.innerHTML=raiseHTML(m,ed,V().role==='admin'&&V().id!==m.id,true,canPubR('ceo'));bindRaise(m,b);
