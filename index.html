@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261225.187' -->
+<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261225.188' -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -2084,10 +2084,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261225.187';
+const APP_VER = 'ver.20261225.188';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
-const APP_NOTIFY = 'ver.20261225.187';
+const APP_NOTIFY = 'ver.20261225.188';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -7725,7 +7725,7 @@ function applyRules(){
   if(!DEF2)DEF2=JSON.parse(JSON.stringify({flow:FLOW.map(f=>({t:f.t,d:f.d,admin:f.admin,self:f.self,due:f.due})),std:STD,mix:SEIKA_MIX,rec:REC,pts:PTS}));
   FLOW.forEach((f,i)=>{const o=(Array.isArray(r.flow)&&r.flow[i])||DEF2.flow[i];['t','d','admin','self','due'].forEach(x=>f[x]=o[x]!=null?o[x]:DEF2.flow[i][x]);f.off=Array.isArray(o.off)?o.off.slice():[]});
   {const lo=r.ldue||{};LDUE.due=lo.due||{m:5,d:21};LDUE.off=Array.isArray(lo.off)?lo.off.slice():[]}
-  NODUE.g=Array.isArray(r.nodue)?r.nodue.slice():['4M','4S'];
+  NODUE.g=Array.isArray(r.nodue)?r.nodue.slice():['4M','4S'];KOFF.p=Array.isArray(r.kanriOff)?r.kanriOff.slice():['2026下期'];
   Object.assign(STD,DEF2.std,r.std||{});
   SEIKA_MIX.splice(0,SEIKA_MIX.length,...JSON.parse(JSON.stringify(Array.isArray(r.mix)?r.mix:DEF2.mix)));
   REC.splice(0,REC.length,...(Array.isArray(r.rec)?r.rec:DEF2.rec));
@@ -8151,6 +8151,12 @@ async function persist(mm,period){
 const LDUE={due:{m:5,d:21},off:[]};
 /* 自己評価の提出期限の対象外の等級（期限なし・遅れにならない。提出後も、結果の公開までは直せる）。サーバーの self_due_for / save_self_sheet も同じ */
 const NODUE={g:['4M','4S']};
+/* 「管理」の成果を計算に入れない期（等級3以下＝担当・営業・管理で見る人）。業務管理に管理の記録がまだないため。
+   担当と営業は、もとの割合の比のまま合計100%にする（例：60・30・10 → 66.7・33.3・0）。管理が抜けた分で点が上がり下がりしないように */
+const KOFF={p:['2026下期']};
+function kanriOff(m){return !!m&&!isKpi(m)&&m.kind!=='local'&&m.kind!=='part'&&KOFF.p.includes(S.period)}
+function mixE(m){const x=m.mix,s=x.tanto+x.eigyo;if(!kanriOff(m)||!s)return x;return{tanto:x.tanto*100/s,eigyo:x.eigyo*100/s,kanri:0}}
+const pctK=v=>Number.isInteger(v)?String(v):(Math.round(v*10)/10).toFixed(1);
 const noSelfDue=m=>!!m&&NODUE.g.includes(m.grade);
 function lDue(period){const x=/^(\d{4})(上期|下期)$/.exec(period||S.period||'');if(!x||LDUE.off.includes(x[0]))return null;
   const y=+x[1],m0=(x[2]==='上期'?0:6)+(+LDUE.due.m||0),last=new Date(y,m0+1,0).getDate();return new Date(y,m0,Math.min(+LDUE.due.d||1,last))}
@@ -8292,7 +8298,8 @@ function kpiGuide(m){
   modal(html)}
 function seika(m){if(isKpi(m))return kpiCalc(m).total;if(!m.seikaIn)return null;if(m.kind==='local')return locCalc(m).total;
   const ep=eigyoP(m);if(ep==null&&m.mix.eigyo)return null;
-  return(tantoP(m).p*m.mix.tanto+(ep||0)*m.mix.eigyo+kanriP(m)*m.mix.kanri)/100}
+  const x=mixE(m);if(kanriOff(m)&&!x.tanto&&!x.eigyo)return null;
+  return(tantoP(m).p*x.tanto+(ep||0)*x.eigyo+kanriP(m)*x.kanri)/100}
 function avg(o){const v=Object.values(o).filter(x=>x!=null&&x!=='');return v.length?{a:v.reduce((s,x)=>s+ +x,0)/v.length,n:v.length,miss:Object.keys(o).length-v.length}:{a:null,n:0,miss:Object.keys(o).length}}
 function groupsOf(grade){const gs=BEHAVIOR.map(g=>({l:g.g,items:g.items})),ex=EXTRA[grade]||[];if(ex.length)gs.push({l:'役割の項目',items:ex});return gs}
 /* 行動の平均：分類ごとに平均してから、分類の平均を合わせる（項目の多い分類が重くならないように）。対象外は外す */
@@ -8785,6 +8792,7 @@ function renderOverview(){
     <div class="tw"><table><thead><tr><th>等級</th><th class="n">成果</th><th class="n">行動</th><th>成果で見るもの</th></tr></thead><tbody>
     ${GORDER.map(g=>`<tr><td>${gname[g]}</td><td class="n">${pct(RATIO[g])}</td><td class="n">${pct(1-RATIO[g])}</td><td>${g==='P'?'成果の数字はなし（行動だけで評価）':g==='L'?'動いた数・確率・決まった数（同僚の評価もあり）':'担当・営業・管理の3つを、仕事の割合で合わせる'}</td></tr>`).join('')}
     </tbody></table></div>
+    ${KOFF.p.length?'<p class="note"><b>'+KOFF.p.map(esc).join('・')+'は、等級3以下の「管理」の成果を計算に入れません</b>（業務管理システムに管理の記録がまだないため）。担当と営業は、もとの割合の比のまま合計100%にします（例：担当60%・営業30%・管理10% → 担当66.7%・営業33.3%）。管理が抜けたことで、点が上がったり下がったりはしません。</p>':''}
     <p class="note">成果の数字の数え方は、すぐ下の「成果の数え方」にあります。</p>
   </section>
   ${seikaStdHTML()}
@@ -9187,7 +9195,7 @@ function tabSeika(m,b,ed){
   </div>
   <div class="bar-mix" aria-hidden="true"><i style="width:${m.mix.tanto}%;background:var(--accent)"></i><i style="width:${m.mix.eigyo}%;background:var(--ok)"></i><i style="width:${m.mix.kanri}%;background:var(--warn)"></i></div>
   ${sum!==100?'<div class="warnline">割合の合計を100%にしてください。</div>':''}
-  ${E?`<div class="formula" style="margin-top:12px">成果点 ＝ 担当 ${t.p} × ${m.mix.tanto}% ＋ 営業 ${f1(eigyoP(m))} × ${m.mix.eigyo}% ＋ 管理 ${kanriP(m)} × ${m.mix.kanri}% ＝ <b>${f1(seika(m))}</b></div>`:'<div class="warnline">成果の数字はまだ入っていません。下の欄に数字を入れると、点が出ます。</div>'}
+  ${E?(kanriOff(m)?(x=>`<div class="formula" style="margin-top:12px">成果点 ＝ 担当 ${t.p} × ${pctK(x.tanto)}% ＋ 営業 ${f1(eigyoP(m))} × ${pctK(x.eigyo)}% ＝ <b>${f1(seika(m))}</b></div><p class="note" style="margin-top:4px">📌 ${esc(S.period)}は、<b>管理の成果を計算に入れません</b>（業務管理システムに管理の記録がまだないため）。担当と営業は、もとの割合（${m.mix.tanto}%：${m.mix.eigyo}%）の比のまま合計100%にしています。管理が抜けたことで、点が上がったり下がったりはしません。</p>`)(mixE(m)):`<div class="formula" style="margin-top:12px">成果点 ＝ 担当 ${t.p} × ${m.mix.tanto}% ＋ 営業 ${f1(eigyoP(m))} × ${m.mix.eigyo}% ＋ 管理 ${kanriP(m)} × ${m.mix.kanri}% ＝ <b>${f1(seika(m))}</b></div>`):'<div class="warnline">成果の数字はまだ入っていません。下の欄に数字を入れると、点が出ます。</div>'}
 
   <div class="grid2" style="margin-top:14px">
     <div class="box"><div class="box-h"><b>① 担当</b><span class="score">${E?t.p:'—'}<small> 点</small></span></div>
@@ -9196,7 +9204,7 @@ function tabSeika(m,b,ed){
       <dt>担当の量</dt><dd>${m.companies}÷20 ＋ ${m.workers}÷100 ＝ ${t.q.toFixed(2)}</dd></dl>
       <p class="note">2.4以上＝5／1.8〜＝4／1.2〜＝3／0.6〜＝2／0.6未満＝1</p></div>
 
-    <div class="box"><div class="box-h"><b>③ 管理</b><span class="score">${E?kanriP(m):'—'}<small> 点</small></span></div>
+    <div class="box"><div class="box-h"><b>③ 管理</b><span class="score">${kanriOff(m)?'<small>今期は計算なし</small>':E?kanriP(m):'—'}${kanriOff(m)?'':'<small> 点</small>'}</span></div>${kanriOff(m)?'<p class="note" style="margin:4px 0 0">'+esc(S.period)+'は、業務管理システムに管理の記録がまだないため、成果点に入れません。</p>':''}
       <dl class="kv"><dt><label for="in-kaizen">改善の件数（改善一覧＋管理実績。確認済み）</label></dt><dd>${num('in-kaizen',m.kaizen,!ed)} 件</dd></dl>
       <p class="note">半期の件数（例）：4件以上＝5／3件＝4／2件＝3／1件＝2／0件＝1</p></div>
   </div>
@@ -9570,11 +9578,11 @@ function tabGraph(m,b,mode){
   <div class="grid2" style="margin-top:12px">
     ${isKpi(m)?kpiBars(m):!E?NOSEIKA:m.kind==='local'?localBars(m):`<div class="box"><div class="box-h"><b>成果：どの仕事で点を取ったか</b><span class="score">${f1(sk)}<small> / 5</small></span></div>
       <div class="hbar">
-        ${hbar('担当',t.p,5,'var(--accent)',t.p+'点 × '+m.mix.tanto+'%','担当の量 '+t.q.toFixed(2))}
-        ${hbar('営業',m.mix.eigyo?ep:null,5,'var(--ok)',(m.mix.eigyo?f1(ep):'—')+'点 × '+m.mix.eigyo+'%',m.mix.eigyo?'':'割合0%')}
-        ${hbar('管理',kp,5,'var(--warn)',kp+'点 × '+m.mix.kanri+'%','改善 '+m.kaizen+'件')}
+        ${hbar('担当',t.p,5,'var(--accent)',t.p+'点 × '+pctK(mixE(m).tanto)+'%','担当の量 '+t.q.toFixed(2))}
+        ${hbar('営業',m.mix.eigyo?ep:null,5,'var(--ok)',(m.mix.eigyo?f1(ep):'—')+'点 × '+pctK(mixE(m).eigyo)+'%',m.mix.eigyo?'':'割合0%')}
+        ${kanriOff(m)?hbar('管理',null,5,'var(--warn)','今期は計算に入れない','業務管理に記録がまだないため'):hbar('管理',kp,5,'var(--warn)',kp+'点 × '+m.mix.kanri+'%','改善 '+m.kaizen+'件')}
       </div>
-      <p class="note">棒の長さ＝点（5点満点）。右は「点 × 仕事の割合」。仕事の割合：担当${m.mix.tanto}%／営業${m.mix.eigyo}%／管理${m.mix.kanri}%${mixTotal!==100?'（合計が100%ではありません）':''}</p>
+      <p class="note">棒の長さ＝点（5点満点）。右は「点 × 仕事の割合」。仕事の割合：担当${m.mix.tanto}%／営業${m.mix.eigyo}%／管理${m.mix.kanri}%${mixTotal!==100?'（合計が100%ではありません）':''}${kanriOff(m)?'。<b>'+esc(S.period)+'は管理を計算に入れず</b>、担当と営業を同じ比のまま100%にしています（担当'+pctK(mixE(m).tanto)+'%／営業'+pctK(mixE(m).eigyo)+'%）':''}</p>
       ${m.mix.eigyo?`<h3>営業の内訳（動いた数40%・確率30%・決まった数30%）</h3>
       <div class="hbar">
         ${hbar('動いた数',mv.p,5,'var(--ok)',mv.p+'点',mv.r==null?'目標なし':m.moved.a+'社 / 目標'+m.moved.t+'社')}
