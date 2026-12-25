@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261224.186' -->
+<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261225.187' -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -646,6 +646,12 @@ body.pfull-on{overflow:hidden}
 .hy .seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
 .hy .seg button{font:inherit;font-size:12.5px;padding:5px 12px;border:0;background:var(--panel);color:var(--sub);cursor:pointer}
 .hy .seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);font-weight:700}
+.hy .tsave{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 4px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#f7faf9}
+.hy.pvw{max-height:82vh;overflow:auto}
+.hy .pvframe{border:2px dashed var(--accent);border-radius:12px;padding:12px 14px;margin-top:10px;position:relative;background:#fff}
+.hy .pvtag{display:inline-block;font-size:12px;font-weight:700;color:#fff;background:var(--accent);border-radius:999px;padding:2px 10px;margin-bottom:6px}
+.hy .pv-sec{margin-top:10px}.hy .pv-h{display:block;margin-bottom:4px}
+.hy .pvact{display:flex;justify-content:flex-end;gap:8px;margin-top:12px;position:sticky;bottom:0;background:#fff;padding-top:8px}
 .hy svg.radar{width:100%;max-width:640px;height:auto;display:block;margin:0 auto}
 .hy svg.radar .ring{fill:none;stroke:var(--line);stroke-width:1}
 .hy svg.radar .ring.m{stroke:var(--sub);stroke-dasharray:3 3}
@@ -2078,10 +2084,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261224.186';
+const APP_VER = 'ver.20261225.187';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
-const APP_NOTIFY = 'ver.20261224.186';
+const APP_NOTIFY = 'ver.20261225.187';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -9262,6 +9268,42 @@ function mixSel(id,val,dis){let o='';for(let i=0;i<=100;i+=10)o+=`<option value=
 function scoreSel(id,val,dis,na){return `<select class="sc" id="${id}" ${dis?'disabled':''}><option value="">—</option>${[5,4,3,2,1].map(n=>`<option value="${n}" ${+val===n?'selected':''}>${n}</option>`).join('')}${na?`<option value="${NA}" ${val===NA?'selected':''}>対象外</option>`:''}</select>`}
 const selv=v=>v===''?null:v===NA?NA:+v;
 
+/* 本人に公開する前のプレビュー（本人の画面にどう出るか）。kind='boss'＝管理者の評価とメモ、'all'＝結果（総合点・ランク・フィードバック） */
+function pubPreview(m,kind,onOk){
+  const pm=Object.assign({},m,kind==='all'?{published:true,bossPub:true}:{bossPub:true}),its=items(m.grade);
+  const tbl=`<div class="tw" style="margin-top:10px"><table><thead><tr><th>項目</th><th class="n">自己評価</th><th class="n">管理者の評価</th><th>管理者からのメモ</th></tr></thead><tbody>${its.map((it,j)=>`<tr><td><span class="ino">${j+1}</span>${esc(it)}</td><td class="n">${showv(pm.self[it])??'—'}</td><td class="n">${showv(pm.boss[it])??'—'}</td><td class="ep"><div class="epread">${memoTxt(pm,it)}</div></td></tr>`).join('')}</tbody></table></div>`;
+  let body;
+  if(kind==='all'){const t=total(pm),rk=rank(t,capB(pm)),k=koudou(pm);
+    body=`<div class="pv-sec"><b class="pv-h">総合</b><div class="box-h"><b>総合点</b><span><span class="score">${ftot(t)}</span> <span class="rank r-${rk}" style="vertical-align:middle">${rk}</span></span></div>
+      <dl class="kv"><dt>成果点</dt><dd>${fx(seika(pm))}</dd><dt>行動点（管理者の評価）</dt><dd>${k.a==null?'—':f1(k.a)}</dd><dt>自己評価の平均</dt><dd>${bavg(pm,pm.self).a==null?'—':f1(bavg(pm,pm.self).a)}</dd></dl>
+      ${limLine(pm,k)}${capWhy(pm,rank(t,false),rk)}${lowNote(pm)}${pm.cap?'<div class="warnline">今期は記録簿の未記入放置・届出漏れ・個人情報の事故のいずれかがあったため、ランクの上限がBになっています。</div>':''}</div>
+      <div class="pv-sec"><b class="pv-h">グラフ</b><div id="pv-graph"></div></div>
+      <div class="pv-sec"><b class="pv-h">管理者からのフィードバック</b><div class="box" style="white-space:pre-wrap">${esc(pm.fb)||'<span class="muted">まだ記入されていません</span>'}</div>${tbl}</div>`}
+  else body=`<div class="pv-sec"><b class="pv-h">行動評価</b><p class="note" style="margin-top:4px">本人の「行動評価」タブで、各項目の右の列に、管理者の評価とメモが出ます（総合点・ランク・フィードバックは、結果を公開するまで出ません）。</p>${tbl}</div>`;
+  const miss=its.filter(it=>pm.boss[it]==null||pm.boss[it]==='').length,warns=[];
+  if(miss)warns.push('管理者の評価がまだ入っていない項目が '+miss+' 個あります（本人には「—」と出ます）');
+  if(kind==='all'&&!String(pm.fb||'').trim())warns.push('管理者からのフィードバックが、まだ書かれていません');
+  const what=kind==='all'?'結果（総合点・ランク・管理者からのフィードバック・管理者の評価とメモ）':'管理者の評価（点）とメモ';
+  modal(`<div class="hy pvw"><h2 style="margin:0 0 6px">👁 公開する前の確認：${esc(m.name)}さんの画面</h2>
+    <p class="note" style="margin:0 0 8px">公開すると、${esc(m.name)}さんの「わたしの評価」に、下のように${what}が出ます。内容を確かめてから公開してください。</p>
+    ${warns.map(w=>'<div class="warnline">⚠ '+esc(w)+'</div>').join('')}
+    <div class="pvframe"><div class="pvtag">本人の画面（プレビュー）</div>${body}</div>
+    <div class="pvact"><button class="btn" type="button" id="pv-no">やめる（公開しない）</button><button class="btn primary" type="button" id="pv-ok">${kind==='all'?'本人に結果を公開する':'管理者の評価とメモを本人に公開する'}</button></div></div>`);
+  const g=document.getElementById('pv-graph');if(g)tabGraph(pm,g,'self');
+  document.getElementById('pv-no').onclick=closeModal;
+  document.getElementById('pv-ok').onclick=()=>{if(!confirm(m.name+'さんに、'+what+'を公開します。本人の画面にすぐ出ます。よろしいですか？'))return;closeModal();onOk()};
+}
+/* 一時保存のボタン（管理者の評価・フィードバック）。自動の保存を待たずに、その場で保存して結果を出す */
+function tmpSaveHTML(id){return `<div class="tsave"><button class="btn bsave" type="button" id="${id}">💾 一時保存</button><span class="muted" id="${id}-st">入力した内容は自動でも保存されます。すぐに保存したいときに押してください。</span></div>`}
+function bindTmpSave(b,id,m){const x=b.querySelector('#'+id);if(!x)return;
+  x.addEventListener('click',async()=>{if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+    const st=b.querySelector('#'+id+'-st');clearTimeout(saveT);saveT=null;
+    if(TEST){st.innerHTML='<b>テスト用（保存しません）</b>';return}
+    x.disabled=true;st.textContent='保存しています…';
+    try{await persist(S.m,S.period)}catch(e){}
+    x.disabled=false;const ok=snap[m.id]===JSON.stringify(sheetOf(m)),tm=new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
+    st.innerHTML=ok?'<b style="color:var(--ok)">✅ 一時保存しました（'+tm+'）</b>':'<b style="color:var(--bad)">⚠ 保存できませんでした。通信を確かめて、もう一度押してください</b>';
+    toast(ok?'一時保存しました':'保存できませんでした',!ok)})}
 function tabKoudou(m,b){
   const s=bavg(m,m.self),k=koudou(m),ex=EXTRA[m.grade]||[],PL=m.kind==='local',pa=bavg(m,m.peer||{}),ceA=canEditAny(m);
   const sp=canSplit(m),subN=m.lead2?leadOne(m.lead2):'',mainN=leadOne(m.lead),br=bossRole(m),askTo=br==='sub'?mainN:subN,its=items(m.grade),nSub=bossSubItems(m).length;
@@ -9297,6 +9339,7 @@ function tabKoudou(m,b){
     ${ex.length?gth(BEHAVIOR.length+1,gl(m)+'の役割の項目',PL?8:7,ex,BEHAVIOR.length)+ex.map(it=>row(it,i++)).join(''):''}
   </tbody></table></div>
   ${PL?`${secH('','チーム評価担当のフィードバック',m.peerSub?'提出済み '+(m.peerAt||''):'まだ提出されていません')}<textarea id="peerfb" rows="4" style="width:100%" ${ceA?'':'disabled'} aria-label="チーム評価担当のフィードバック" placeholder="チーム評価の担当が、提出の前に書きます">${esc(m.peerFb||'')}</textarea></div>`:''}
+  ${canEditAny(m)||its.some(it=>canEdit(m,it))?tmpSaveHTML('ko-save'):''}
   ${canEditAny(m)?sbPanel(m,PL):''}
   <p class="note">自己評価とエピソードは本人が「本人の画面」で入力します。管理者の評価とメモは、上の「本人に公開する」を押すと、すべての項目が本人に見えます（結果を公開したときも見えます）。メモはいつ書いてもよく、書くたびに保存されます。差が大きい項目は、フィードバックで話し合う材料にします。休暇は回数や長さで点にせず、「勤怠の報連相・申請」で申請・報告と、連休のときの引継ぎ・調整を見ます。行動点は、${BMODE==='item'?'全部の項目をそのまま平均します':'分類ごとに平均してから合わせます'}。顧客対応の項目は、担当していない人は「対象外」を選ぶと平均から外れます。「必須」の項目に1点・2点を付けるときは、先に管理者メモに事実（日付・回数）を書いてください（2点＝${penText('2')}、1点＝${penText('1')}）。</p>`;
   items(m.grade).forEach((it,j)=>{const e=b.querySelector('#bs-'+j);if(e)e.addEventListener('change',()=>{const v=selv(e.value);
@@ -9317,7 +9360,9 @@ function tabKoudou(m,b){
     toast(br==='sub'?(n?'チェックを外した項目を'+mainN+'に戻しました（'+subN+'の担当は '+n+' 項目）':'すべての項目を'+mainN+'に戻しました'):(n?subN+'に '+n+' 項目をお願いしました。'+subN+'のダッシュボードに出ます':'お願いしている項目はありません'))});
   const pb=b.querySelector('#peerby');if(pb)pb.addEventListener('change',()=>{m.peerBy=pb.value;save()});
   const pf=b.querySelector('#peerfb');if(pf)pf.addEventListener('input',()=>{m.peerFb=pf.value;save()});
-  const bp=b.querySelector('#bosspub');if(bp)bp.addEventListener('click',()=>{if(!m.bossPub&&!confirm(m.name+'さんに、管理者の評価（点）とメモをすべて公開します。よろしいですか？'))return;m.bossPub=!m.bossPub;save();render();toast(m.bossPub?'管理者の評価とメモを公開しました':'公開をやめました')});
+  const bp=b.querySelector('#bosspub');if(bp)bp.addEventListener('click',()=>{if(!m.bossPub){pubPreview(m,'boss',()=>{m.bossPub=true;save();render();toast('管理者の評価とメモを公開しました')});return}
+    if(!confirm('公開をやめます。'+m.name+'さんの画面から、管理者の評価とメモが見えなくなります。よろしいですか？'))return;m.bossPub=false;save();render();toast('公開をやめました')});
+  bindTmpSave(b,'ko-save',m);
   bindSb(b,m);
 }
 /* ---------- 提出の差し戻しと、この人だけの提出期限 ----------
@@ -9365,11 +9410,14 @@ function tabSougou(m,b,ed){
   ${secH('','管理者からのフィードバック','')}
       ${prevBox(m,sh=>sh.fb)}
       ${m.lead2&&fbOwner(m)==='sub'?'<div><span class="bwho">フィードバックは'+esc(leadOne(m.lead2))+'が書きます</span></div>':''}<textarea id="fb" rows="6" style="width:100%" aria-label="管理者からのフィードバック" ${canFb(m)?'':'disabled'} placeholder="よかった点、次の半期に伸ばしてほしい点">${esc(m.fb)}</textarea>
-      <label class="chk" for="pub"><input type="checkbox" id="pub" ${m.published?'checked':''} ${ed?'':'disabled'}><span><b>本人に公開する</b>（公開すると、本人の画面に総合点・ランク・管理者からのフィードバックが出ます）</span></label></div>
+      <label class="chk" for="pub"><input type="checkbox" id="pub" ${m.published?'checked':''} ${ed?'':'disabled'}><span><b>本人に公開する</b>（チェックすると、本人の画面にどう出るかを先に確認できます。確認してから公開します）</span></label>
+      ${ed||canFb(m)?tmpSaveHTML('fb-save'):''}</div>
   ${secH('','前回との比較','')}<div id="sg-cmp"></div></div>`;
   tabGraph(m,b.querySelector('#sg-graph'),'admin');
   cmpPrev(m,b.querySelector('#sg-cmp'));
-  const pb=b.querySelector('#pub');pb.addEventListener('change',()=>{m.published=pb.checked;save();render()});
+  const pb=b.querySelector('#pub');pb.addEventListener('change',()=>{if(pb.checked){pb.checked=false;pubPreview(m,'all',()=>{m.published=true;save();render();toast('本人に結果を公開しました')});return}
+    if(!confirm('公開をやめます。'+m.name+'さんの画面から、総合点・ランク・管理者からのフィードバックが見えなくなります。よろしいですか？')){pb.checked=true;return}m.published=false;save();render();toast('公開をやめました')});
+  bindTmpSave(b,'fb-save',m);
   const c=b.querySelector('#cap');c.addEventListener('change',()=>{m.cap=c.checked;save();render()});
   b.querySelector('#fb').addEventListener('change',e=>{m.fb=e.target.value;save()});
 }
