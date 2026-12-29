@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261230.193' -->
+<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261230.194' -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -2085,10 +2085,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261230.193';
+const APP_VER = 'ver.20261230.194';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
-const APP_NOTIFY = 'ver.20261230.193';
+const APP_NOTIFY = 'ver.20261230.194';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -9565,12 +9565,12 @@ function tabLegacy(id,b,m){
 function grpAvg(m,src){
   const gs=groupsOf(m.grade);
   return{labels:gs.map(g=>g.l),vals:gs.map(g=>{const v=g.items.map(i=>numv(src[i])).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null})}}
-function radarSVG(labels,series,warn){warn=warn||[];
+function radarSVG(labels,series,warn,lw){warn=warn||[];lw=lw||warn;
   const N=labels.length,cx=290,cy=225,R=140,LR=R+16,pt=(i,r)=>{const a=-Math.PI/2+2*Math.PI*i/N;return[cx+Math.cos(a)*r,cy+Math.sin(a)*r]};
   // ラベルの位置：重なったら外側（上半分は上へ、下半分は下へ）にずらす
   const tw=t=>[...t].reduce((a,ch)=>a+(/[\u0000-\u00ff]/.test(ch)?6.3:11),0),LH=15;
   const L=labels.map((l,i)=>{const a=-Math.PI/2+2*Math.PI*i/N,c=Math.cos(a),sn=Math.sin(a),[x,y]=pt(i,LR),an=c>.12?'start':c<-.12?'end':'middle',
-    t=(warn[i]?'⚠ ':'')+l,w=tw(t)+(warn[i]?4:0),x0=an==='start'?x:an==='end'?x-w:x-w/2;return{i,t,an,x,y:y+4+(sn>.9?6:sn<-.9?-4:0),x0,x1:x0+w,up:sn<0}});
+    t=(lw[i]?'⚠ ':'')+l,w=tw(t)+(lw[i]?4:0),x0=an==='start'?x:an==='end'?x-w:x-w/2;return{i,t,an,x,y:y+4+(sn>.9?6:sn<-.9?-4:0),x0,x1:x0+w,up:sn<0}});
   const hit=(a,b)=>a.x0<b.x1+3&&b.x0<a.x1+3&&Math.abs(a.y-b.y)<LH;
   [true,false].forEach(up=>{const g=L.filter(o=>o.up===up).sort((a,b)=>up?b.y-a.y:a.y-b.y),done=[];
     g.forEach(o=>{let k=0;while(k++<60&&done.some(d=>hit(o,d)))o.y+=up?-1:1;done.push(o)})});
@@ -9582,10 +9582,10 @@ function radarSVG(labels,series,warn){warn=warn||[];
   series.forEach(se=>{if(!se.vals.some(v=>v!=null))return;
     const pts=se.vals.map((v,i)=>pt(i,R*(v==null?0:v)/5));
     s+=`<polygon points="${pts.map(p=>p.join(',')).join(' ')}" fill="${se.color}" fill-opacity=".16" stroke="${se.color}" stroke-width="2.2" stroke-linejoin="round" ${se.dash?'stroke-dasharray="6 4"':''}/>`;
-    se.vals.forEach((v,i)=>{if(v!=null){const w=se.mark&&warn[i];s+=`<circle cx="${pts[i][0]}" cy="${pts[i][1]}" r="${w?6:3.6}" fill="${w?'var(--bad)':se.hollow?'#fff':se.color}" ${w?'stroke="#fff" stroke-width="1.5"':se.hollow?`stroke="${se.color}" stroke-width="2"`:''}><title>${esc(labels[i])}：${f1(v)}${w?'（2点以下の項目あり。フィードバックが必要）':''}</title></circle>`}})});
+    se.vals.forEach((v,i)=>{if(v!=null){const lo=se.lowAt&&se.lowAt[i]!=null&&v<=se.lowAt[i],w=(se.mark&&warn[i])||lo;s+=`<circle cx="${pts[i][0]}" cy="${pts[i][1]}" r="${w?6:3.6}" fill="${w?'var(--bad)':se.hollow?'#fff':se.color}" ${w?'stroke="#fff" stroke-width="1.5"':se.hollow?`stroke="${se.color}" stroke-width="2"`:''}><title>${esc(labels[i])}：${f1(v)}${lo?'（会社基準の最低限 '+f1(se.lowAt[i])+' 以下）':w?'（2点以下の項目あり。フィードバックが必要）':''}</title></circle>`}})});
   L.forEach(o=>{const[px,py]=pt(o.i,R),moved=Math.abs(o.y-(pt(o.i,LR)[1]+4))>8;
     if(moved)s+=`<line x1="${px}" y1="${py}" x2="${o.an==='end'?o.x1:o.an==='start'?o.x0:o.x}" y2="${o.y+(o.up?3:-11)}" stroke="var(--line)" stroke-width="1"/>`;
-    s+=`<text x="${o.x}" y="${o.y}" text-anchor="${o.an}" ${warn[o.i]?'style="fill:var(--bad);font-weight:700"':''}>${esc(o.t)}</text>`});
+    s+=`<text x="${o.x}" y="${o.y}" text-anchor="${o.an}" ${lw[o.i]?'style="fill:var(--bad);font-weight:700"':''}>${esc(o.t)}</text>`});
   return s+'</svg>'}
 /* レーダーの凡例：線（実線／点線）と点（塗り／白抜き）の見本。<span> を開くので、呼んだ側で文字のあとに </span> を閉じる */
 const lgLine=(c,dash,hollow)=>`<span class="lgs"><svg width="26" height="10" aria-hidden="true" style="vertical-align:-1px;margin-right:5px"><line x1="1" y1="5" x2="25" y2="5" stroke="${c}" stroke-width="2.2" ${dash?'stroke-dasharray="5 3"':''}/><circle cx="13" cy="5" r="3.2" fill="${hollow?'#fff':c}" stroke="${c}" stroke-width="1.6"/></svg>`;
@@ -9601,7 +9601,10 @@ function tabGraph(m,b,mode){
   const bv=rm==='group'?grpAvg(m,m.boss).vals:its.map(i=>numv(m.boss[i]));
   const series=[{name:'自己評価',vals:sv,color:'var(--self)',dash:true,hollow:true,mark:!showBoss}];if(showBoss)series.push({name:'管理者の評価',vals:bv,color:'var(--accent)',mark:true});
   const wsrc=showBoss?m.boss:m.self,isW=i=>isWeak(i,numv(wsrc[i]),m),wg=groupsOf(m.grade).map(g=>g.items.filter(isW));
-  const warn=rm==='group'?wg.map(w=>w.length>0):its.map(isW);
+  /* 分類ごと：会社基準の最低限「以下」の点は、自己評価・管理者の評価とも赤い点にする */
+  if(rm==='group'){const bl=labels.map(baseOf);series.forEach(se=>se.lowAt=bl)}
+  const lowG=i=>rm==='group'&&series.some(se=>se.vals[i]!=null&&se.vals[i]<=baseOf(labels[i]));
+  const warn=rm==='group'?wg.map(w=>w.length>0):its.map(isW),lblWarn=warn.map((w,i)=>w||lowG(i));
   const wlist=groupsOf(m.grade).map((g,i)=>wg[i].length?g.l+'（'+wg[i].map(x=>x+' '+numv(wsrc[x])+'点').join('、')+'）':null).filter(Boolean);
   if(rm==='group')series.unshift({name:'会社基準の最低限',vals:labels.map(baseOf),color:'var(--warn)',dash:true});
   const mixTotal=m.mix.tanto+m.mix.eigyo+m.mix.kanri;
@@ -9632,9 +9635,9 @@ function tabGraph(m,b,mode){
   <div class="box" style="margin-top:14px">
     <div class="box-h"><b>行動：レーダーチャート（中心＝0、外側＝5点）</b>
       <div class="seg" role="group" aria-label="表示の切り替え"><button type="button" data-rm="group" aria-pressed="${rm==='group'}">${BEHAVIOR.length}つの分類</button><button type="button" data-rm="item" aria-pressed="${rm==='item'}">項目ごと（${its.length}）</button></div></div>
-    ${radarSVG(labels,series,warn)}
+    ${radarSVG(labels,series,warn,lblWarn)}
     ${weakLine(wlist)}
-    <div class="legend lgl" style="justify-content:center">${lgLine('var(--self)',true,true)}自己評価${sv.some(v=>v!=null)?'':'（未入力）'}</span>${showBoss?`${lgLine('var(--accent)',false,false)}管理者の評価</span>`:''}${rm==='group'?`${lgLine('var(--warn)',true,false)}会社基準の最低限</span>`:''}<span style="--c:var(--sub)">点線の輪＝3点（期待どおり）</span></div>
+    <div class="legend lgl" style="justify-content:center">${lgLine('var(--self)',true,true)}自己評価${sv.some(v=>v!=null)?'':'（未入力）'}</span>${showBoss?`${lgLine('var(--accent)',false,false)}管理者の評価</span>`:''}${rm==='group'?`${lgLine('var(--warn)',true,false)}会社基準の最低限</span><span class="lgs"><svg width="12" height="12" aria-hidden="true" style="vertical-align:-1px;margin-right:5px"><circle cx="6" cy="6" r="5" fill="var(--bad)"/></svg>最低限以下（赤）</span>`:''}<span style="--c:var(--sub)">点線の輪＝3点（期待どおり）</span></div>
     <p class="note" style="text-align:center">${rm==='group'?'分類ごとの項目の平均点です。':'番号は行動の項目の番号です。'}未入力・対象外の項目は中心（0）に表示されます。${self&&!m.published?'管理者の評価は、結果の公開後に重ねて表示されます。':'自己評価と管理者の評価が離れている方向が、フィードバックで話し合うところです。'}</p>
   </div>`;
   b.querySelectorAll('[data-rm]').forEach(x=>x.addEventListener('click',()=>{S.rmode=x.dataset.rm;save();render()}));
