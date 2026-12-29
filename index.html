@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261229.192' -->
+<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261230.193' -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -15,7 +15,7 @@
   --accent-bright:#19b6c8; /* 飾り（グラデーション等）専用。文字の背景には使わない */
   --danger:#be4058; --danger-soft:#fdebef;
   --warn:#956712;  --warn-soft:#fdf4e4;
-  --ok:#127d5a;    --ok-soft:#e2f5ee;
+  --ok:#127d5a;    --ok-soft:#e2f5ee;  --self:#6d28d9;  /* レーダーの自己評価（管理者の青緑と見分ける紫） */
   --radius:10px;
   --sb-w:250px;            /* サイドバー幅 */
   --sb-bg:#ffffff;         /* サイドバー背景（白） */
@@ -642,7 +642,7 @@ body.pfull-on{overflow:hidden}
 .hy .stack{display:flex;height:22px;border-radius:6px;overflow:hidden;background:var(--soft);margin-top:8px}
 .hy .stack i{display:block;height:100%}
 .hy .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--sub);margin-top:6px}
-.hy .legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--c);vertical-align:-1px}
+.hy .legend span.lgs::before{display:none}display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--c);vertical-align:-1px}
 .hy .seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
 .hy .seg button{font:inherit;font-size:12.5px;padding:5px 12px;border:0;background:var(--panel);color:var(--sub);cursor:pointer}
 .hy .seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);font-weight:700}
@@ -2085,10 +2085,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261229.192';
+const APP_VER = 'ver.20261230.193';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
-const APP_NOTIFY = 'ver.20261229.192';
+const APP_NOTIFY = 'ver.20261230.193';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -9582,11 +9582,13 @@ function radarSVG(labels,series,warn){warn=warn||[];
   series.forEach(se=>{if(!se.vals.some(v=>v!=null))return;
     const pts=se.vals.map((v,i)=>pt(i,R*(v==null?0:v)/5));
     s+=`<polygon points="${pts.map(p=>p.join(',')).join(' ')}" fill="${se.color}" fill-opacity=".16" stroke="${se.color}" stroke-width="2.2" stroke-linejoin="round" ${se.dash?'stroke-dasharray="6 4"':''}/>`;
-    se.vals.forEach((v,i)=>{if(v!=null){const w=se.mark&&warn[i];s+=`<circle cx="${pts[i][0]}" cy="${pts[i][1]}" r="${w?6:3.6}" fill="${w?'var(--bad)':se.color}" ${w?'stroke="#fff" stroke-width="1.5"':''}><title>${esc(labels[i])}：${f1(v)}${w?'（2点以下の項目あり。フィードバックが必要）':''}</title></circle>`}})});
+    se.vals.forEach((v,i)=>{if(v!=null){const w=se.mark&&warn[i];s+=`<circle cx="${pts[i][0]}" cy="${pts[i][1]}" r="${w?6:3.6}" fill="${w?'var(--bad)':se.hollow?'#fff':se.color}" ${w?'stroke="#fff" stroke-width="1.5"':se.hollow?`stroke="${se.color}" stroke-width="2"`:''}><title>${esc(labels[i])}：${f1(v)}${w?'（2点以下の項目あり。フィードバックが必要）':''}</title></circle>`}})});
   L.forEach(o=>{const[px,py]=pt(o.i,R),moved=Math.abs(o.y-(pt(o.i,LR)[1]+4))>8;
     if(moved)s+=`<line x1="${px}" y1="${py}" x2="${o.an==='end'?o.x1:o.an==='start'?o.x0:o.x}" y2="${o.y+(o.up?3:-11)}" stroke="var(--line)" stroke-width="1"/>`;
     s+=`<text x="${o.x}" y="${o.y}" text-anchor="${o.an}" ${warn[o.i]?'style="fill:var(--bad);font-weight:700"':''}>${esc(o.t)}</text>`});
   return s+'</svg>'}
+/* レーダーの凡例：線（実線／点線）と点（塗り／白抜き）の見本。<span> を開くので、呼んだ側で文字のあとに </span> を閉じる */
+const lgLine=(c,dash,hollow)=>`<span class="lgs"><svg width="26" height="10" aria-hidden="true" style="vertical-align:-1px;margin-right:5px"><line x1="1" y1="5" x2="25" y2="5" stroke="${c}" stroke-width="2.2" ${dash?'stroke-dasharray="5 3"':''}/><circle cx="13" cy="5" r="3.2" fill="${hollow?'#fff':c}" stroke="${c}" stroke-width="1.6"/></svg>`;
 function hbar(label,val,max,color,right,sub){return `<div>${label}${sub?`<div class="sub">${sub}</div>`:''}</div><div class="trk" role="img" aria-label="${esc(label)} ${val==null?'—':f1(val)}点"><i style="width:${val==null?0:Math.max(0,Math.min(100,val/max*100))}%;background:${color}"></i></div><div class="val">${right}</div>`}
 
 function tabGraph(m,b,mode){
@@ -9597,7 +9599,7 @@ function tabGraph(m,b,mode){
   const labels=rm==='group'?grpAvg(m,m.self).labels:its.map((it,i)=>(i+1)+' '+it);
   const sv=rm==='group'?grpAvg(m,m.self).vals:its.map(i=>numv(m.self[i]));
   const bv=rm==='group'?grpAvg(m,m.boss).vals:its.map(i=>numv(m.boss[i]));
-  const series=[{name:'自己評価',vals:sv,color:'var(--ok)',dash:true,mark:!showBoss}];if(showBoss)series.push({name:'管理者の評価',vals:bv,color:'var(--accent)',mark:true});
+  const series=[{name:'自己評価',vals:sv,color:'var(--self)',dash:true,hollow:true,mark:!showBoss}];if(showBoss)series.push({name:'管理者の評価',vals:bv,color:'var(--accent)',mark:true});
   const wsrc=showBoss?m.boss:m.self,isW=i=>isWeak(i,numv(wsrc[i]),m),wg=groupsOf(m.grade).map(g=>g.items.filter(isW));
   const warn=rm==='group'?wg.map(w=>w.length>0):its.map(isW);
   const wlist=groupsOf(m.grade).map((g,i)=>wg[i].length?g.l+'（'+wg[i].map(x=>x+' '+numv(wsrc[x])+'点').join('、')+'）':null).filter(Boolean);
@@ -9632,7 +9634,7 @@ function tabGraph(m,b,mode){
       <div class="seg" role="group" aria-label="表示の切り替え"><button type="button" data-rm="group" aria-pressed="${rm==='group'}">${BEHAVIOR.length}つの分類</button><button type="button" data-rm="item" aria-pressed="${rm==='item'}">項目ごと（${its.length}）</button></div></div>
     ${radarSVG(labels,series,warn)}
     ${weakLine(wlist)}
-    <div class="legend" style="justify-content:center"><span style="--c:var(--ok)">自己評価${sv.some(v=>v!=null)?'':'（未入力）'}</span>${showBoss?`<span style="--c:var(--accent)">管理者の評価</span>`:''}${rm==='group'?'<span style="--c:var(--warn)">会社基準の最低限</span>':''}<span style="--c:var(--sub)">点線の輪＝3点（期待どおり）</span></div>
+    <div class="legend lgl" style="justify-content:center">${lgLine('var(--self)',true,true)}自己評価${sv.some(v=>v!=null)?'':'（未入力）'}</span>${showBoss?`${lgLine('var(--accent)',false,false)}管理者の評価</span>`:''}${rm==='group'?`${lgLine('var(--warn)',true,false)}会社基準の最低限</span>`:''}<span style="--c:var(--sub)">点線の輪＝3点（期待どおり）</span></div>
     <p class="note" style="text-align:center">${rm==='group'?'分類ごとの項目の平均点です。':'番号は行動の項目の番号です。'}未入力・対象外の項目は中心（0）に表示されます。${self&&!m.published?'管理者の評価は、結果の公開後に重ねて表示されます。':'自己評価と管理者の評価が離れている方向が、フィードバックで話し合うところです。'}</p>
   </div>`;
   b.querySelectorAll('[data-rm]').forEach(x=>x.addEventListener('click',()=>{S.rmode=x.dataset.rm;save();render()}));
