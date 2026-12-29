@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261225.191' -->
+<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261229.192' -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -2085,10 +2085,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261225.191';
+const APP_VER = 'ver.20261229.192';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
-const APP_NOTIFY = 'ver.20261225.191';
+const APP_NOTIFY = 'ver.20261229.192';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -8118,8 +8118,10 @@ async function persistLead(mm,period){
   for(const id of Object.keys(mm)){const m=mm[id],br=bossRole(m);if(!br||!m.lead2)continue;
     const js=JSON.stringify(sheetOf(m));if(snap[id]===js)continue;const prev=snap[id];snap[id]=js;
     const base=JSON.parse(prev||'{}'),bbCh=JSON.stringify(base.bossBy||{})!==JSON.stringify(m.bossBy||{});
-    try{const res=await q(sb.rpc('save_boss_items',{p_emp:id,p_period:period,p_boss:m.boss||{},p_memo:m.memo||{},p_mf:m.mf||{},p_bossby:bbCh?(m.bossBy||{}):null,p_fb:br==='sub'&&fbOwner(m)==='sub'?(m.fb||''):null}));
+    try{const res=await q(sb.rpc('save_boss_items',{p_emp:id,p_period:period,p_boss:m.boss||{},p_memo:m.memo||{},p_mf:m.mf||{},p_bossby:bbCh?(m.bossBy||{}):null,p_fb:fbOwner(m)===br?(m.fb||''):null}));
       const ev=data.evaluations.find(v=>v.empId===id&&v.period===period&&!isLegacy(v));if(ev&&res)ev.sheet=res;
+      /* フィードバックが本当に保存されたかを確かめる（されていなければ「保存できませんでした」） */
+      if(res&&fbOwner(m)===br&&(res.fb||'')!==(m.fb||''))throw new Error('フィードバックが保存されませんでした');
       if(res){m.bossBy=res.bossBy||{};takeOthers(m,res,br)}snap[id]=JSON.stringify(sheetOf(m));
       const el=document.getElementById('hy-saved');if(el)el.textContent='保存しました '+new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
     }catch(e){snap[id]=prev;const el=document.getElementById('hy-saved');if(el)el.textContent='保存できませんでした'}}}
