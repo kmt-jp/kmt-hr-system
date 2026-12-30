@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261230.197' -->
+<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261230.198' -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -479,6 +479,14 @@ body.pfull-on{overflow:hidden}
 .hy .caprow{display:flex;align-items:flex-start;gap:8px}
 .hy .caprow .chk{flex:1;margin-top:0}
 .hy .btn.rdet-btn{font-size:11.5px;padding:2px 9px;border-radius:6px;white-space:nowrap;border-color:var(--bad);color:var(--bad);background:var(--panel,#fff)}
+/* 行動評価タブ：点の意味・基準のカード（押せる） */
+.hy button.box.kcrit{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;background:var(--panel,#fff)}
+.hy button.box.kcrit:hover{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.hy .kcrit .kmore{font-size:12px;color:var(--accent);font-weight:700;white-space:nowrap}
+.hy .kpts{font-size:12px;color:var(--sub);margin:4px 0 6px}
+.hy .ktot{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--sub)}
+.hy .ktot b{color:var(--text,#111);font-size:13px}
+.hy.kcm{max-width:900px}
 /* ⑤ の上：全評価シート表示ボタン＋総合点 */
 .hy .rtop{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 14px}
 .hy .rtot{flex:1;min-width:260px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--border);border-radius:10px;padding:10px 14px;background:var(--panel,#fff)}
@@ -2125,10 +2133,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261230.197';
+const APP_VER = 'ver.20261230.198';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
-const APP_NOTIFY = 'ver.20261230.197';
+const APP_NOTIFY = 'ver.20261230.198';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -8751,6 +8759,7 @@ function raiseTop(m){
 const ALLSECS=[['seika','① 成果'],['goal','② 目標・振り返り'],['koudou','③ 行動評価'],['sougou','④ 総合・グラフ・管理者フィードバック'],['raise','⑤ 昇給希望・代表フィードバック']];
 /* 入力欄・選ぶ欄を、印刷で切れない文字に置きかえる（ボタンや公開のチェックは外す） */
 function staticize(root){
+  root.querySelectorAll('button.kcrit').forEach(x=>{const d=document.createElement('div');d.className='box';d.innerHTML=x.innerHTML;const k=d.querySelector('.kmore');if(k)k.remove();x.replaceWith(d)});
   root.querySelectorAll('button,.tsave,.seg,.selfbar,script').forEach(x=>x.remove());
   root.querySelectorAll('label.chk').forEach(l=>{const c=l.querySelector('input[type=checkbox]'),d=document.createElement('div');d.className='stchk';d.textContent=(c&&c.checked?'☑ ':'☐ ')+l.textContent.trim().replace(/（[^）]*）$/,'');l.replaceWith(d)});
   root.querySelectorAll('textarea').forEach(t=>{const d=document.createElement('div');d.className='stv stta';d.textContent=t.value||'—';t.replaceWith(d)});
@@ -9453,6 +9462,34 @@ function bindTmpSave(b,id,m){const x=b.querySelector('#'+id);if(!x)return;
     x.disabled=false;const ok=snap[m.id]===JSON.stringify(sheetOf(m)),tm=new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
     st.innerHTML=ok?'<b style="color:var(--ok)">✅ 一時保存しました（'+tm+'）</b>':'<b style="color:var(--bad)">⚠ 保存できませんでした。通信を確かめて、もう一度押してください</b>';
     toast(ok?'一時保存しました':'保存できませんでした',!ok)})}
+/* 行動評価の合計点：対象外の項目は数えない。満点＝項目数×5、最低＝項目数×1、基準＝基準点数の合計 */
+function kTotals(m){const its=items(m.grade).filter(it=>m.boss[it]!==NA&&m.self[it]!==NA),sum=o=>{const v=its.map(i=>numv(o[i])).filter(x=>x!=null);return v.length?v.reduce((a,c)=>a+c,0):null};
+  return{n:its.length,max:its.length*5,min:its.length,base:its.reduce((a,i)=>a+itemMin(i,m),0),boss:sum(m.boss),self:sum(m.self)}}
+/* 行動評価タブ：点の意味と基準（押すと、項目ごとの基準を開く） */
+function kcritCard(m){const t=kTotals(m);
+  return `<button type="button" class="box kcrit" id="kcrit-open" aria-haspopup="dialog"><div class="box-h"><b>点の意味・行動評価の基準</b><span class="kmore">くわしく見る ▸</span></div>
+    <div class="kpts">${PTS.p.map((x,j)=>(5-j)+'＝'+esc(x)).join('／')}</div>
+    <div class="ktot"><span>項目 <b>${t.n}</b></span><span>満点の合計 <b>${t.max}</b></span><span>最低の合計 <b>${t.min}</b></span><span>基準点数の合計 <b>${t.base}</b></span><span>管理者の合計 <b>${t.boss==null?'—':t.boss}</b></span><span>自己評価の合計 <b>${t.self==null?'—':t.self}</b></span></div></button>`}
+function kcritModal(m){const t=kTotals(m),gs=groupsOf(m.grade);let no=0;
+  modal(`<div class="hy kcm"><h2 style="margin:0 0 6px">点の意味・行動評価の基準（${esc(m.name)}・${gl(m)}）</h2>
+    <div class="box"><b>点の意味</b><ul class="ov-list" style="margin:6px 0 0">${PTS.p.map((x,j)=>`<li><b>${5-j}点</b>：${esc(x)}</li>`).join('')}</ul>${PTS.note?`<p class="note">${esc(PTS.note)}</p>`:''}</div>
+    <div class="box" style="margin-top:10px"><b>合計点（対象外の項目は数えません）</b>
+      <div class="tw"><table><tbody>
+        <tr><td>項目の数</td><td class="n"><b>${t.n}</b></td></tr>
+        <tr><td>満点の合計（全部5点）</td><td class="n"><b>${t.max}</b></td></tr>
+        <tr><td>最低の合計（全部1点）</td><td class="n"><b>${t.min}</b></td></tr>
+        <tr><td>基準点数の合計（全部の項目がちょうど基準点数のとき）</td><td class="n"><b>${t.base}</b></td></tr>
+        <tr><td>管理者の評価の合計（いま）</td><td class="n"><b>${t.boss==null?'—':t.boss}</b></td></tr>
+        <tr><td>自己評価の合計（いま）</td><td class="n"><b>${t.self==null?'—':t.self}</b></td></tr></tbody></table></div>
+      <p class="note">行動点は合計ではなく、分類ごとの平均で出します。合計は目安です。</p></div>
+    <div class="box" style="margin-top:10px"><b>項目ごとの基準</b>
+      <div class="tw"><table><thead><tr><th>項目</th><th class="n">基準点数</th><th>見ること・5点〜1点の姿</th></tr></thead><tbody>
+      ${gs.map((g,gi)=>grpTh(gi+1,g.l,3)+g.items.map(it=>{no++;const D=DESC[it];return `<tr><td style="vertical-align:top;min-width:150px"><b>${no}. ${esc(it)}</b>${MUST.includes(it)?' <span class="pill p-warn">必須</span>':''}</td><td class="n" style="vertical-align:top">${itemMin(it,m)}${m.kmin&&m.kmin[it]!=null?'<div><span class="pill p-acc">個人</span></div>':''}</td>
+        <td style="vertical-align:top">${D?`${esc(D[0])}<details><summary>5点〜1点の姿</summary><dl class="lv">${[5,4,3,2,1].map((p,j)=>`<dt>${p}点</dt><dd>${esc(D[j+1])}</dd>`).join('')}</dl></details>`:'<span class="muted">—</span>'}</td></tr>`}).join('')).join('')}
+      </tbody></table></div></div>
+    <div class="pvact"><button class="btn primary" type="button" id="kcm-x">閉じる</button></div></div>`);
+  document.getElementById('kcm-x').onclick=closeModal;
+}
 function tabKoudou(m,b){
   const s=bavg(m,m.self),k=koudou(m),ex=EXTRA[m.grade]||[],PL=m.kind==='local',pa=bavg(m,m.peer||{}),ceA=canEditAny(m);
   const sp=canSplit(m),subN=m.lead2?leadOne(m.lead2):'',mainN=leadOne(m.lead),br=bossRole(m),askTo=br==='sub'?mainN:subN,its=items(m.grade),nSub=bossSubItems(m).length;
@@ -9475,7 +9512,7 @@ function tabKoudou(m,b){
   <div class="grid2" style="margin-top:10px">
     <div class="box"><div class="box-h"><b>行動点（管理者の評価・分類ごとの平均）</b><span class="score">${k.a==null?'—':f1(k.a)}<small> 点</small></span></div>
       <p class="note">自己評価の平均：${s.a==null?'未入力':f1(s.a)}${k.miss?'　／　管理者の未入力：'+k.miss+'項目':''}</p>${limLine(m,k)}</div>
-    <div class="box"><b>点の意味</b><p class="note" style="margin-top:4px">${[5,4,3,2,1].map(n=>n+'＝'+SCALE[n]).join('／')}</p></div>
+    ${kcritCard(m)}
   </div>
   <div class="pubbar ${m.bossPub?'on':''}">${m.bossPub
       ?`<span class="pill p-ok">公開中</span><span>管理者の評価とメモを、本人に公開しています。</span><span style="flex:1"></span>${canPubR('pub')?'<button class="btn" type="button" id="bosspub">公開をやめる</button>':''}`
@@ -9512,6 +9549,7 @@ function tabKoudou(m,b){
   const bp=b.querySelector('#bosspub');if(bp)bp.addEventListener('click',()=>{if(!m.bossPub){pubPreview(m,'boss',async()=>{if(await setPub(m,'bossPub',true)){render();toast('管理者の評価とメモを公開しました')}});return}
     if(!confirm('公開をやめます。'+m.name+'さんの画面から、管理者の評価とメモが見えなくなります。よろしいですか？'))return;setPub(m,'bossPub',false).then(ok=>{if(ok){render();toast('公開をやめました')}})});
   bindTmpSave(b,'ko-save',m);
+  const kc=b.querySelector('#kcrit-open');if(kc)kc.addEventListener('click',()=>kcritModal(m));
   bindSb(b,m);
 }
 /* ---------- 提出の差し戻しと、この人だけの提出期限 ----------
