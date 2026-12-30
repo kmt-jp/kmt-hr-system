@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261230.199' -->
+<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261231.200' -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -2147,10 +2147,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261230.199';
+const APP_VER = 'ver.20261231.200';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
-const APP_NOTIFY = 'ver.20261230.199';
+const APP_NOTIFY = 'ver.20261231.200';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -8487,6 +8487,11 @@ function canEditAny(m){return V().role==='admin'}
 let app=null,root=null;
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
+/* その場の入力で描き直すとき：画面の位置と、入力していた欄をそのまま残す（一番上に戻らない） */
+function keepRender(){const ae=document.activeElement,fid=ae&&ae.id,wy=window.scrollY,ps=document.getElementById('psheet'),py=ps?ps.scrollTop:0;
+  render();
+  const p2=document.getElementById('psheet');if(p2&&S.pfull)p2.scrollTop=py;window.scrollTo(0,wy);
+  if(fid){const e=document.getElementById(fid);if(e&&e.focus)e.focus({preventScroll:true})}}
 function render(){
   applyRules();
   if(root)root.classList.toggle('hy-simple',!['overview','rules'].includes(S.page));
@@ -9390,7 +9395,7 @@ function tabSeika(m,b,ed){
   </div>`;
   /* 対策C：ありえない数字は保存しない（fn が文字を返したら、その理由を出して元に戻す） */
   const on=(id,fn)=>{const e=b.querySelector('#'+id);if(e)e.addEventListener('change',()=>{const bk=JSON.stringify({r:m.rates,d:m.decided});const er=fn(e.value);
-    if(typeof er==='string'){const o=JSON.parse(bk);m.rates=o.r;m.decided=o.d;alert(er);render();return}if(id.indexOf('mx-')!==0)m.seikaIn=true;save();render()})};
+    if(typeof er==='string'){const o=JSON.parse(bk);m.rates=o.r;m.decided=o.d;alert(er);render();return}if(id.indexOf('mx-')!==0)m.seikaIn=true;save();keepRender()})};
   const chk=()=>{for(const k of Object.keys(RATE_LABEL)){const[n,d]=m.rates[k];if(n>d)return RATE_LABEL[k]+'：分子（'+n+'）が分母（'+d+'）より大きくなっています。入力をたしかめてください。'}
     const cap=m.rates.newDec[1]+m.rates.oldDec[1];if(cap>0&&m.decided>cap)return '決まった数（'+m.decided+'件）が、募集人数の合計（'+cap+'人）より大きくなっています。入力をたしかめてください。';return true};
   ['tanto','eigyo','kanri'].forEach(k=>on('mx-'+k,v=>m.mix[k]=+v));
@@ -9424,7 +9429,7 @@ function tabSeikaLocal(m,b,ed){
     <p class="note">自分が提案した候補者が決定した件数。標準を入れた区分だけを平均します。</p></div>`;
   const on=(id,fn)=>{const e=b.querySelector('#'+id);if(e)e.addEventListener('change',()=>{const bk=JSON.stringify(L.prop);fn(e.value);
     const bad=['own','all'].find(k=>L.prop[k][1]>0&&L.prop[k][0]>L.prop[k][1]);if(bad){L.prop=JSON.parse(bk);alert('提案した人数が、募集人数より大きくなっています。入力をたしかめてください。');render();return}
-    if(id!=='lc-main')m.seikaIn=true;save();render()})};
+    if(id!=='lc-main')m.seikaIn=true;save();keepRender()})};
   const nv=v=>Math.max(0,+v||0);
   on('lc-main',v=>L.main=v);
   [['list',L.list],['hak',L.hakkutsu],['mainv',L.mainv]].forEach(([k,a])=>[0,1].forEach(i=>on('lc-'+k+'-'+i,v=>a[i]=nv(v))));
@@ -9545,17 +9550,17 @@ function tabKoudou(m,b){
   <p class="note">自己評価とエピソードは本人が「本人の画面」で入力します。管理者の評価とメモは、上の「本人に公開する」を押すと、すべての項目が本人に見えます（結果を公開したときも見えます）。メモはいつ書いてもよく、書くたびに保存されます。差が大きい項目は、フィードバックで話し合う材料にします。休暇は回数や長さで点にせず、「勤怠の報連相・申請」で申請・報告と、連休のときの引継ぎ・調整を見ます。行動点は、${BMODE==='item'?'全部の項目をそのまま平均します':'分類ごとに平均してから合わせます'}。顧客対応の項目は、担当していない人は「対象外」を選ぶと平均から外れます。「必須」の項目に1点・2点を付けるときは、先に管理者メモに事実（日付・回数）を書いてください（2点＝${penText('2')}、1点＝${penText('1')}）。</p>`;
   items(m.grade).forEach((it,j)=>{const e=b.querySelector('#bs-'+j);if(e)e.addEventListener('change',()=>{const v=selv(e.value);
       const mw=memoWhy(m,it,v);if(mw){alert(mw);e.value=m.boss[it]==null?'':m.boss[it];return}
-      m.boss[it]=v;save();render()});
+      m.boss[it]=v;save();keepRender()});
     const mm=b.querySelector('#mm-'+j);if(mm)mm.addEventListener('input',()=>{m.memo[it]=mm.value;save()});
     ['d','n'].forEach(f=>{const x=b.querySelector('#m'+f+'-'+j);if(x)x.addEventListener('input',()=>{m.mf=Object.assign({},m.mf||{});m.mf[it]=Object.assign({},m.mf[it]||{},{[f]:x.value});save()})});
-    const km=b.querySelector('#km-'+j);if(km)km.addEventListener('change',()=>{m.kmin=Object.assign({},m.kmin||{});if(km.value==='')delete m.kmin[it];else m.kmin[it]=+km.value;save();render()});
-    const pr=b.querySelector('#pr-'+j);if(pr)pr.addEventListener('change',()=>{m.peer[it]=selv(pr.value);save();render()});
+    const km=b.querySelector('#km-'+j);if(km)km.addEventListener('change',()=>{m.kmin=Object.assign({},m.kmin||{});if(km.value==='')delete m.kmin[it];else m.kmin[it]=+km.value;save();keepRender()});
+    const pr=b.querySelector('#pr-'+j);if(pr)pr.addEventListener('change',()=>{m.peer[it]=selv(pr.value);save();keepRender()});
   });
   /* 振り分けのチェック：項目ごと・分類ごと・すべて */
-  const setBy=(list,on)=>{m.bossBy=Object.assign({},m.bossBy||{});list.forEach(x=>{if(on)m.bossBy[x]='sub';else delete m.bossBy[x]});save();render()};
+  const setBy=(list,on)=>{m.bossBy=Object.assign({},m.bossBy||{});list.forEach(x=>{if(on)m.bossBy[x]='sub';else delete m.bossBy[x]});save();keepRender()};
   b.querySelectorAll('[data-bk]').forEach(c=>c.addEventListener('change',()=>setBy([its[+c.dataset.bk]],c.checked)));
   b.querySelectorAll('[data-bg]').forEach(c=>{const gi=+c.dataset.bg,list=gi<BEHAVIOR.length?BEHAVIOR[gi].items:ex;const n=list.filter(x=>bossOwner(m,x)==='sub').length;c.indeterminate=n>0&&n<list.length;c.addEventListener('change',()=>setBy(list,c.checked))});
-  const bf=b.querySelector('#bk-fb');if(bf)bf.addEventListener('change',()=>{m.bossBy=Object.assign({},m.bossBy||{});if(bf.checked)m.bossBy[FBK]='sub';else delete m.bossBy[FBK];save();render()});
+  const bf=b.querySelector('#bk-fb');if(bf)bf.addEventListener('change',()=>{m.bossBy=Object.assign({},m.bossBy||{});if(bf.checked)m.bossBy[FBK]='sub';else delete m.bossBy[FBK];save();keepRender()});
   const ba=b.querySelector('#bk-all');if(ba){ba.indeterminate=nSub>0&&nSub<its.length;ba.addEventListener('change',()=>setBy(its,ba.checked))}
   const bk=b.querySelector('#bk-ask');if(bk)bk.addEventListener('click',async()=>{clearTimeout(saveT);await persist(S.m,S.period);const n=bossSubItems(m).length;
     toast(br==='sub'?(n?'チェックを外した項目を'+mainN+'に戻しました（'+subN+'の担当は '+n+' 項目）':'すべての項目を'+mainN+'に戻しました'):(n?subN+'に '+n+' 項目をお願いしました。'+subN+'のダッシュボードに出ます':'お願いしている項目はありません'))});
@@ -9620,7 +9625,7 @@ function tabSougou(m,b,ed){
   const pb=b.querySelector('#pub');pb.addEventListener('change',()=>{if(pb.checked){pb.checked=false;pubPreview(m,'all',async()=>{if(await setPub(m,'published',true)){render();toast('本人に結果を公開しました')}});return}
     if(!confirm('公開をやめます。'+m.name+'さんの画面から、総合点・ランク・管理者からのフィードバックが見えなくなります。よろしいですか？')){pb.checked=true;return}setPub(m,'published',false).then(ok=>{if(ok){render();toast('公開をやめました')}else pb.checked=true})});
   bindTmpSave(b,'fb-save',m);
-  const c=b.querySelector('#cap');c.addEventListener('change',()=>{m.cap=c.checked;save();render()});
+  const c=b.querySelector('#cap');c.addEventListener('change',()=>{m.cap=c.checked;save();keepRender()});
   /* 赤点の詳細：ふだんは閉じておき、「詳細」で開く */
   const rb=b.querySelector('#rdet-btn');if(rb)rb.addEventListener('click',()=>{S.rdetOpen=!S.rdetOpen;const d=b.querySelector('#rdet');if(d)d.hidden=!S.rdetOpen;rb.textContent=S.rdetOpen?'詳細を閉じる':'詳細';rb.setAttribute('aria-expanded',String(!!S.rdetOpen))});
   b.querySelector('#fb').addEventListener('change',e=>{m.fb=e.target.value;save()});
@@ -9807,7 +9812,7 @@ function tabGraph(m,b,mode){
     <div class="legend lgl" style="justify-content:center">${lgLine('var(--self)',true,true)}自己評価${sv.some(v=>v!=null)?'':'（未入力）'}</span>${showBoss?`${lgLine('var(--accent)',false,false)}管理者の評価</span>`:''}${rm==='group'?`${lgLine('var(--warn)',true,false)}会社基準の最低限</span><span class="lgs"><svg width="12" height="12" aria-hidden="true" style="vertical-align:-1px;margin-right:5px"><circle cx="6" cy="6" r="5" fill="var(--bad)"/></svg>最低限以下（赤）</span>`:''}<span style="--c:var(--sub)">点線の輪＝3点（期待どおり）</span></div>
     <p class="note" style="text-align:center">${rm==='group'?'分類ごとの項目の平均点です。':'番号は行動の項目の番号です。'}未入力・対象外の項目は中心（0）に表示されます。${self&&!m.published?'管理者の評価は、結果の公開後に重ねて表示されます。':'自己評価と管理者の評価が離れている方向が、フィードバックで話し合うところです。'}</p>
   </div>`;
-  b.querySelectorAll('[data-rm]').forEach(x=>x.addEventListener('click',()=>{S.rmode=x.dataset.rm;save();render()}));
+  b.querySelectorAll('[data-rm]').forEach(x=>x.addEventListener('click',()=>{S.rmode=x.dataset.rm;save();keepRender()}));
 }
 
 /* ---------- 本人の画面 ---------- */
@@ -9912,7 +9917,7 @@ function renderSelf(mid){
     :m.submitted?'<span class="pill p-acc">提出済み</span><span class="muted">提出期限を過ぎたので、自分では直せません。修正したいときは、評価者に差し戻しをお願いしてください。</span>'
     :lockd?'<span class="muted">自己評価は本人が入力します。</span>'
     :`<span class="muted">${filled<its.length?'すべての項目を選ぶと提出できます（あと'+(its.length-filled)+'項目）。途中でも画面の下の「💾 一時保存」で保存できます':'全部入力できました。画面の下の「📨 自己評価を提出する」で提出できます（'+(sdL||'提出期限')+'までは、提出後も直せます）'}</span>`}</div>`;
-  its.forEach((it,j)=>{const e=document.getElementById('ss-'+j);if(e)e.addEventListener('change',()=>{m.self[it]=selv(e.value);save();render()});
+  its.forEach((it,j)=>{const e=document.getElementById('ss-'+j);if(e)e.addEventListener('change',()=>{m.self[it]=selv(e.value);save();keepRender()});
     const ep=document.getElementById('ep-'+j);if(ep)ep.addEventListener('change',()=>{m.ep[it]=ep.value;save()})});
 }
 
