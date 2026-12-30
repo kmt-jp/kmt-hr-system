@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261231.201' -->
+<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261231.202' -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -2147,10 +2147,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261231.201';
+const APP_VER = 'ver.20261231.202';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
-const APP_NOTIFY = 'ver.20261231.201';
+const APP_NOTIFY = 'ver.20261231.202';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -7749,7 +7749,7 @@ const MUST=['誠実さ・規律','勤怠（遅刻・早退・打刻）','勤怠�
 /* 対象外：担当していない人は顧客対応の項目を「対象外」にでき、平均から外す */
 const NA='x';
 /* 対象外を選べる項目：必須の項目（全員に関わる）以外は全部。その業務をしていない人は「対象外」にすると平均から外れる */
-const canNA=it=>!MUST.includes(it);
+const canNA=(it,m)=>!MUST.includes(it)||!!(m&&m.kind==='local');   /* 現地スタッフ（業務委託）は、必須の項目も対象外にできる */
 const numv=x=>(x==null||x===''||x===NA)?null:+x;
 const showv=x=>x===NA?'対象外':x;
 const EXTRA={'3':['チーム管理','育成'],'4M':['チーム管理','育成','複数チーム管理、判断と評価'],'4S':['分野の責任'],'5':['方針と全体']};
@@ -9518,7 +9518,7 @@ function tabKoudou(m,b){
   const s=bavg(m,m.self),k=koudou(m),ex=EXTRA[m.grade]||[],PL=m.kind==='local',pa=bavg(m,m.peer||{}),ceA=canEditAny(m);
   const sp=canSplit(m),subN=m.lead2?leadOne(m.lead2):'',mainN=leadOne(m.lead),br=bossRole(m),askTo=br==='sub'?mainN:subN,its=items(m.grade),nSub=bossSubItems(m).length;
   const gth=(n,l,cs,list,gi)=>sp?grpTh(n,l,cs).replace('<span class="gno">',`<input type="checkbox" class="bgc" data-bg="${gi}" ${list.every(x=>bossOwner(m,x)==='sub')?'checked':''} aria-label="${esc(l)}をまとめて選ぶ"> <span class="gno">`):grpTh(n,l,cs);
-  const row=(it,i)=>{const sv=m.self[it],bv=m.boss[it],d=(numv(sv)!=null&&numv(bv)!=null)?bv-sv:null,na=canNA(it);
+  const row=(it,i)=>{const sv=m.self[it],bv=m.boss[it],d=(numv(sv)!=null&&numv(bv)!=null)?bv-sv:null,na=canNA(it,m);
     const D=DESC[it],ce=canEdit(m,it),own=m.kmin&&m.kmin[it]!=null,low=numv(bv)!=null&&isWeak(it,numv(bv),m);
     const own2=bossOwner(m,it)==='sub';
     return `<tr><td class="item">${sp?`<label class="bsel" title="チェックすると、この項目は${esc(subN)}が評価します"><input type="checkbox" data-bk="${i}" ${own2?'checked':''} aria-label="${esc(it)}を${esc(subN)}が評価する"></label>`:''}<div class="iname"><span class="ino">${i+1}</span>${esc(it)}${NEW.has(it)?'<span class="new">新</span>':''}${MUST.includes(it)?'<span class="pill p-warn">必須</span>':''}${it.indexOf('企業：')===0?' <span class="muted">（営業部の部長の意見を聞いて付ける）</span>':''}</div>
@@ -9548,7 +9548,7 @@ function tabKoudou(m,b){
   ${PL?`${secH('','チーム評価担当のフィードバック',m.peerSub?'提出済み '+(m.peerAt||''):'まだ提出されていません')}<textarea id="peerfb" rows="4" style="width:100%" ${ceA?'':'disabled'} aria-label="チーム評価担当のフィードバック" placeholder="チーム評価の担当が、提出の前に書きます">${esc(m.peerFb||'')}</textarea></div>`:''}
   ${canEditAny(m)||its.some(it=>canEdit(m,it))?tmpSaveHTML('ko-save'):''}
   ${canEditAny(m)?`<details class="fold sbfold" data-fold="sb" ${(S.fold||{}).sb?'open':''}><summary><b>提出の差し戻し・この人の提出期限</b></summary>${sbPanel(m,PL)}</details>`:''}
-  <p class="note">自己評価とエピソードは本人が「本人の画面」で入力します。管理者の評価とメモは、上の「本人に公開する」を押すと、すべての項目が本人に見えます（結果を公開したときも見えます）。メモはいつ書いてもよく、書くたびに保存されます。差が大きい項目は、フィードバックで話し合う材料にします。休暇は回数や長さで点にせず、「勤怠の報連相・申請」で申請・報告と、連休のときの引継ぎ・調整を見ます。行動点は、${BMODE==='item'?'全部の項目をそのまま平均します':'分類ごとに平均してから合わせます'}。その業務をしていない項目は「対象外」を選ぶと、平均と合計から外れます（必須の項目は選べません）。「必須」の項目に1点・2点を付けるときは、先に管理者メモに事実（日付・回数）を書いてください（2点＝${penText('2')}、1点＝${penText('1')}）。</p>`;
+  <p class="note">自己評価とエピソードは本人が「本人の画面」で入力します。管理者の評価とメモは、上の「本人に公開する」を押すと、すべての項目が本人に見えます（結果を公開したときも見えます）。メモはいつ書いてもよく、書くたびに保存されます。差が大きい項目は、フィードバックで話し合う材料にします。休暇は回数や長さで点にせず、「勤怠の報連相・申請」で申請・報告と、連休のときの引継ぎ・調整を見ます。行動点は、${BMODE==='item'?'全部の項目をそのまま平均します':'分類ごとに平均してから合わせます'}。その業務をしていない項目は「対象外」を選ぶと、平均と合計から外れます（必須の項目は選べません。現地スタッフは必須の項目も選べます）。「必須」の項目に1点・2点を付けるときは、先に管理者メモに事実（日付・回数）を書いてください（2点＝${penText('2')}、1点＝${penText('1')}）。</p>`;
   items(m.grade).forEach((it,j)=>{const e=b.querySelector('#bs-'+j);if(e)e.addEventListener('change',()=>{const v=selv(e.value);
       const mw=memoWhy(m,it,v);if(mw){alert(mw);e.value=m.boss[it]==null?'':m.boss[it];return}
       m.boss[it]=v;save();keepRender()});
@@ -9910,7 +9910,7 @@ function renderSelf(mid){
   ${(()=>{let i=0;const row=it=>{const D=DESC[it],j=i++;return `<tr><td class="item"><div class="iname"><span class="ino">${j+1}</span>${esc(it)}${NEW.has(it)?'<span class="new">新</span>':''}${MUST.includes(it)?'<span class="pill p-warn">必須</span>':''}</div>
     ${D?`<div class="idesc">${esc(D[0])}</div><details><summary>5点〜1点の姿</summary><dl class="lv">${[5,4,3,2,1].map((p,x)=>`<dt>${p}点</dt><dd>${esc(D[x+1])}</dd>`).join('')}</dl></details>`:''}</td>
     <td class="ep">${prevBox(m,sh=>(sh.ep||{})[it])}<textarea class="sm" id="ep-${j}" aria-label="${esc(it)}の具体的なエピソード" placeholder="例：いつ、何をして、どうなったか" ${lockd?'disabled':''}>${esc(m.ep[it]||'')}</textarea></td>
-    <td class="n">${scoreSel('ss-'+j,m.self[it],lockd,canNA(it))}${prevTag(m,it)}</td>${showB?`<td class="n">${m.boss[it]==null?'<span class="muted">—</span>':showv(m.boss[it])}</td><td class="ep"><div class="epread">${memoTxt(m,it)}</div></td>`:''}</tr>`};
+    <td class="n">${scoreSel('ss-'+j,m.self[it],lockd,canNA(it,m))}${prevTag(m,it)}</td>${showB?`<td class="n">${m.boss[it]==null?'<span class="muted">—</span>':showv(m.boss[it])}</td><td class="ep"><div class="epread">${memoTxt(m,it)}</div></td>`:''}</tr>`};
     const ex=EXTRA[m.grade]||[],cs=showB?5:3;   /* 本人の画面には基準点数を出さない（全体管理が開いても）。管理者の評価の列は全体管理だけ */
     return BEHAVIOR.map((g,gi)=>grpTh(gi+1,g.g,cs)+g.items.map(row).join('')).join('')+(ex.length?grpTh(BEHAVIOR.length+1,gl(m)+'の役割の項目',cs)+ex.map(row).join(''):'')})()}
   </tbody></table></div>
@@ -9961,7 +9961,7 @@ function renderTeam(){const T=TEAM||[];
     <div class="tw"><table><thead><tr><th>項目</th><th class="n">本人の自己評価</th><th>本人のエピソード</th><th class="n">チーム評価</th></tr></thead><tbody>
     ${(()=>{let i=0;const row=it=>{const j=i++,D=DESC[it];return `<tr><td class="item"><div class="iname"><span class="ino">${j+1}</span>${esc(it)}</div>${D?`<div class="idesc">${esc(D[0])}</div><details><summary>5点〜1点の姿</summary><dl class="lv">${[5,4,3,2,1].map((pt,z)=>`<dt>${pt}点</dt><dd>${esc(D[z+1])}</dd>`).join('')}</dl></details>`:''}</td>
       <td class="n">${x.sh.self[it]==null?'<span class="muted">—</span>':showv(x.sh.self[it])}</td><td class="ep"><div class="epread">${x.sh.ep[it]?esc(x.sh.ep[it]):'<span class="muted">記入なし</span>'}</div></td>
-      <td class="n">${scoreSel('tp-'+j,x.sh.peer[it],lock,canNA(it))}</td></tr>`};
+      <td class="n">${scoreSel('tp-'+j,x.sh.peer[it],lock,canNA(it,{kind:'local'}))}</td></tr>`};
       const ex=EXTRA[x.grade]||[];return BEHAVIOR.map((g,gi)=>grpTh(gi+1,g.g,4)+g.items.map(row).join('')).join('')+(ex.length?grpTh(BEHAVIOR.length+1,'役割の項目',4)+ex.map(row).join(''):'')})()}
     </tbody></table></div>
     ${secH('','チーム評価担当のフィードバック（必須）','')}
