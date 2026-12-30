@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261230.194' -->
+<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261230.195' -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -475,6 +475,42 @@ button.btn.ghost{background:#fff;color:var(--sub);border:1px solid var(--border)
 .hy .hpanel.pfull{position:fixed;inset:0;z-index:48;margin:0;max-width:none;width:auto;border-radius:0;overflow:auto;padding:18px 28px 60px;background:var(--panel,#fff)}
 .hy .hpanel.pfull .psh{position:sticky;top:-18px;z-index:6;background:var(--panel,#fff);padding:10px 0;margin:-10px 0 6px;border-bottom:1px solid var(--border)}
 body.pfull-on{overflow:hidden}
+/* ⑤ の上：全評価シート表示ボタン＋総合点 */
+.hy .rtop{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 14px}
+.hy .rtot{flex:1;min-width:260px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--border);border-radius:10px;padding:10px 14px;background:var(--panel,#fff)}
+.hy .rtot .score{font-size:22px;font-weight:800}
+.hy .rtot .muted{font-size:12px}
+/* 全評価シート（画面いっぱい。印刷では A4 縦） */
+.allsh{position:fixed;inset:0;z-index:60;background:#eef1f4;overflow:auto}
+body.allsh-on{overflow:hidden}
+.allsh .allbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 18px;background:#fff;border-bottom:1px solid var(--border)}
+.allsh .allbar .sp{flex:1}
+.allsh .allpage{max-width:900px;margin:18px auto 60px;background:#fff;padding:28px 34px;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.allsh .allhead{border-bottom:2px solid var(--accent);padding-bottom:8px;margin-bottom:14px}
+.allsh .allhead h1{font-size:20px;margin:0 0 4px}
+.allsh .allmeta{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12.5px;color:var(--sub)}
+.allsh .allmeta b{color:var(--text,#111);font-size:14px}
+.allsh .allsec{margin-top:22px}
+.allsh .allh{font-size:16px;margin:0 0 8px;padding:6px 10px;background:var(--accent-soft);color:var(--accent);border-radius:6px}
+.allsh .stv{white-space:pre-wrap;font-weight:600}
+.allsh .stta{display:block;border:1px solid var(--border);border-radius:6px;padding:8px 10px;background:#fafbfc;font-weight:400;line-height:1.6}
+.allsh .stchk{font-size:12.5px;margin:6px 0;color:var(--sub)}
+.allsh .tw{overflow:visible}
+@media print{
+  @page{size:A4 portrait;margin:12mm 11mm}
+  body.allsh-on>*:not(.allsh){display:none!important}
+  body.allsh-on{overflow:visible}
+  .allsh{position:static;overflow:visible;background:#fff}
+  .allsh .allbar{display:none!important}
+  .allsh .allpage{max-width:none;margin:0;padding:0;box-shadow:none;border-radius:0;font-size:11px}
+  .allsh *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  /* ページの切れ目：③ 行動評価と④ 総合は新しいページから。見出しは中身と離さない。表の行・枠・グラフの途中では切らない */
+  .allsh .as-koudou,.allsh .as-sougou{break-before:page}
+  .allsh .allh,.allsh .sech,.allsh h3,.allsh .box-h{break-after:avoid}
+  .allsh tr,.allsh .box,.allsh .stta,.allsh svg,.allsh .formula,.allsh .warnline,.allsh .legend,.allsh .kcard,.allsh .grid2>div,.allsh .stchk{break-inside:avoid}
+  .allsh thead{display:table-header-group}
+  .allsh svg.radar{max-height:95mm;width:auto;display:block;margin:0 auto}
+}
 .hy .btn.primary.dirty{box-shadow:0 0 0 3px #f59e0b}
 .hy .btn.bsubmit{font-size:13.5px;padding:6px 14px;border:1.5px solid var(--ok);background:var(--ok);color:#fff;font-weight:700;border-radius:10px}
 .hy .btn.bsubmit:disabled{background:var(--line);border-color:var(--line);color:var(--sub);cursor:not-allowed}
@@ -2085,10 +2121,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261230.194';
+const APP_VER = 'ver.20261230.195';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
-const APP_NOTIFY = 'ver.20261230.194';
+const APP_NOTIFY = 'ver.20261230.195';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -8697,7 +8733,73 @@ function bindRaise(m,b){
     if(await setPub(m,'ceoPub',false)){render();toast('公開をやめました')}else cp.checked=true});
 }
 function tabRaise(m,b,ed){
-  b.innerHTML=raiseHTML(m,ed,V().role==='admin'&&V().id!==m.id,true,canPubR('ceo'));bindRaise(m,b);
+  b.innerHTML=raiseTop(m)+raiseHTML(m,ed,V().role==='admin'&&V().id!==m.id,true,canPubR('ceo'));bindRaise(m,b);
+  const ab=b.querySelector('#allsh-open');if(ab)ab.addEventListener('click',()=>{flush();openAllSheet(m)});
+}
+/* ⑤ の上：左に「全評価シート表示」、右に総合点 */
+function raiseTop(m){const r=RATIO[m.grade],sk=seika(m),k=koudou(m),t=total(m),rk=rank(t,capB(m));
+  return `<div class="rtop"><button type="button" class="btn primary" id="allsh-open" title="①〜⑤をまとめた1枚のページを開きます。PDF・Excelで出力できます">📄 全評価シート表示</button>
+    <div class="rtot"><b>総合点</b><span class="score">${ftot(t)}</span><span class="rank r-${rk}">${rk}</span>
+      <span class="muted">成果 ${fx(sk)} × ${Math.round(r*100)}% ＋ 行動 ${k.a==null?'—':f1(k.a)} × ${Math.round((1-r)*100)}%（${gl(m)}）</span></div></div>`}
+
+/* ---------- 全評価シート：①〜⑤を1枚にまとめて見る・PDF（印刷）・Excel で出力 ---------- */
+const ALLSECS=[['seika','① 成果'],['goal','② 目標・振り返り'],['koudou','③ 行動評価'],['sougou','④ 総合・グラフ・管理者フィードバック'],['raise','⑤ 昇給希望・代表フィードバック']];
+/* 入力欄・選ぶ欄を、印刷で切れない文字に置きかえる（ボタンや公開のチェックは外す） */
+function staticize(root){
+  root.querySelectorAll('button,.tsave,.seg,.selfbar,script').forEach(x=>x.remove());
+  root.querySelectorAll('label.chk').forEach(l=>{const c=l.querySelector('input[type=checkbox]'),d=document.createElement('div');d.className='stchk';d.textContent=(c&&c.checked?'☑ ':'☐ ')+l.textContent.trim().replace(/（[^）]*）$/,'');l.replaceWith(d)});
+  root.querySelectorAll('textarea').forEach(t=>{const d=document.createElement('div');d.className='stv stta';d.textContent=t.value||'—';t.replaceWith(d)});
+  root.querySelectorAll('select').forEach(s=>{const o=s.options[s.selectedIndex],d=document.createElement('span');d.className='stv';d.textContent=o&&o.value!==''?o.textContent:'—';s.replaceWith(d)});
+  root.querySelectorAll('input').forEach(i=>{const d=document.createElement('span');d.className='stv';d.textContent=i.type==='checkbox'?(i.checked?'☑':'☐'):(i.value||'—');i.replaceWith(d)});
+  root.querySelectorAll('details').forEach(d=>d.open=true);
+  root.querySelectorAll('[id]').forEach(e=>{e.dataset.oid=e.id;e.removeAttribute('id')});
+}
+function openAllSheet(m){
+  closeAllSheet();
+  const ov=document.createElement('div');ov.className='hy allsh';ov.setAttribute('role','dialog');ov.setAttribute('aria-label','全評価シート');
+  ov.innerHTML=`<div class="allbar"><b>📄 全評価シート：${esc(m.name)}（${esc(S.period)}）</b><span class="sp"></span>
+      <button type="button" class="btn" id="allsh-pdf">🖨 PDFで出力</button><button type="button" class="btn" id="allsh-xls">📊 Excelで出力</button><button type="button" class="btn primary" id="allsh-x">✕ 閉じる（Esc）</button></div>
+    <div class="allpage">
+      <div class="allhead"><h1>${esc(S.period)}の評価シート</h1>
+        <div class="allmeta"><span><b>${esc(m.name)}</b></span><span>${gl(m)}／${esc(m.dept)}${m.title?'　'+esc(m.title):''}</span><span>評価：${leadName(m)}</span><span>出力日 ${new Date().toLocaleDateString('ja-JP')}</span></div></div>
+      ${ALLSECS.map(([k,l])=>`<section class="allsec as-${k}" data-k="${k}"><h2 class="allh">${l}</h2><div class="allbody"></div></section>`).join('')}
+    </div>`;
+  /* 先に画面の外で組み立てる（同じ id がページに2つできないように） */
+  const keepTab=S.tab;
+  ALLSECS.forEach(([k])=>{const b=ov.querySelector('.as-'+k+' .allbody');S.tab=k;
+    try{({seika:tabSeikaTop,goal:tabGoal,koudou:tabKoudou,sougou:tabSougou,raise:tabRaise})[k](m,b,false)}catch(e){b.innerHTML='<p class="muted">この項目は表示できませんでした。</p>'}
+    if(k==='sougou'){const c=b.querySelector('#sg-cmp');if(c){const s=c.closest('.sec');(s||c).remove()}}
+    if(k==='raise'){const t=b.querySelector('.rtop');if(t)t.remove()}
+    staticize(b)});
+  S.tab=keepTab;
+  document.body.appendChild(ov);document.body.classList.add('allsh-on');
+  ov.querySelector('#allsh-x').onclick=closeAllSheet;
+  ov.querySelector('#allsh-pdf').onclick=()=>{const t=document.title;document.title='評価シート_'+m.name+'_'+S.period;window.print();setTimeout(()=>{document.title=t},500)};
+  ov.querySelector('#allsh-xls').onclick=()=>allSheetXlsx(m,ov);
+  ov.querySelector('#allsh-x').focus();
+}
+function closeAllSheet(){document.querySelectorAll('.allsh').forEach(x=>x.remove());document.body.classList.remove('allsh-on')}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.querySelector('.allsh')&&!document.querySelector('.mxo,.modal-bg.open')){e.stopImmediatePropagation();closeAllSheet()}},true);
+/* Excel：項目ごとにシートを分ける。表は表のまま、文は1行ずつ */
+function allRows(sec){const rows=[],BL=/^(DIV|TABLE|P|H[1-6]|SECTION|UL|OL|DETAILS|LABEL|FORM)$/;
+  const walk=n=>{for(const c of n.children){const tg=c.tagName;
+    if(tg==='SVG'||tg==='svg'||tg==='STYLE'||c.classList.contains('pvtag'))continue;
+    if(tg==='TABLE'){c.querySelectorAll('tr').forEach(tr=>rows.push([...tr.children].map(td=>td.innerText.replace(/\s+\n/g,'\n').trim())));rows.push([]);continue}
+    if(/^H[1-6]$/.test(tg)||c.classList.contains('sech')){const t=c.innerText.trim();if(t)rows.push(['■ '+t]);continue}
+    if([...c.children].some(x=>BL.test(x.tagName))){walk(c);continue}
+    const t=c.innerText.trim();if(t)rows.push([t])}};
+  walk(sec);return rows}
+async function allSheetXlsx(m,ov){
+  try{if(!window.XLSX)await new Promise((ok,ng)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';s.onload=ok;s.onerror=ng;document.head.appendChild(s)})}
+  catch(e){alert('Excel を作る部品を読み込めませんでした。インターネットの接続を確かめて、もう一度押してください。');return}
+  const wb=XLSX.utils.book_new(),info=[['評価シート',S.period],['名前',m.name],['等級・部署',gl(m)+'／'+(m.dept||'')+(m.title?'　'+m.title:'')],['評価',ov.querySelector('.allmeta span:nth-child(3)').innerText.replace(/^評価：/,'')],['総合点',ftot(total(m))],['ランク',rank(total(m),capB(m))],['出力日',new Date().toLocaleDateString('ja-JP')]];
+  const add=(name,rows)=>{const ws=XLSX.utils.aoa_to_sheet(rows);const w=Math.max(1,...rows.map(r=>r.length));ws['!cols']=[...Array(w)].map((_,i)=>({wch:i===0?(w===1?100:34):18}));XLSX.utils.book_append_sheet(wb,ws,name.slice(0,31))};
+  add('概要',info);
+  ALLSECS.forEach(([k,l])=>{const rows=allRows(ov.querySelector('.as-'+k+' .allbody'));
+    if(k==='sougou'){const g=grpAvg(m,m.self),bg=grpAvg(m,m.boss);rows.push([],['■ 行動：分類ごとの平均（グラフの数字）'],['分類','自己評価','管理者の評価','会社基準の最低限']);g.labels.forEach((x,i)=>rows.push([x,g.vals[i]==null?'':+f1(g.vals[i]),bg.vals[i]==null?'':+f1(bg.vals[i]),baseOf(x)]))}
+    add(l.replace(/[\\/?*\[\]:]/g,'・'),rows.length?rows:[['（内容がありません）']])});
+  XLSX.writeFile(wb,('評価シート_'+m.name+'_'+S.period+'.xlsx').replace(/[\\/:*?"<>|]/g,'_'));
+  toast('Excel を出力しました');
 }
 
 /* ---------- 成果の数え方（業務管理システムから） ---------- */
