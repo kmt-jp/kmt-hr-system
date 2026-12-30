@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261230.195' -->
+<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261230.196' -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -2121,10 +2121,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261230.195';
+const APP_VER = 'ver.20261230.196';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
-const APP_NOTIFY = 'ver.20261230.195';
+const APP_NOTIFY = 'ver.20261230.196';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -8733,14 +8733,15 @@ function bindRaise(m,b){
     if(await setPub(m,'ceoPub',false)){render();toast('公開をやめました')}else cp.checked=true});
 }
 function tabRaise(m,b,ed){
-  b.innerHTML=raiseTop(m)+raiseHTML(m,ed,V().role==='admin'&&V().id!==m.id,true,canPubR('ceo'));bindRaise(m,b);
-  const ab=b.querySelector('#allsh-open');if(ab)ab.addEventListener('click',()=>{flush();openAllSheet(m)});
+  b.innerHTML=raiseHTML(m,ed,V().role==='admin'&&V().id!==m.id,true,canPubR('ceo'));bindRaise(m,b);
 }
-/* ⑤ の上：左に「全評価シート表示」、右に総合点 */
-function raiseTop(m){const r=RATIO[m.grade],sk=seika(m),k=koudou(m),t=total(m),rk=rank(t,capB(m));
+/* タブ①〜⑤の下に固定：左に「全評価シート表示」、右に総合点 */
+function rtotHTML(m){const r=RATIO[m.grade],sk=seika(m),k=koudou(m),t=total(m),rk=rank(t,capB(m));
+  return `<b>総合点</b><span class="score">${ftot(t)}</span><span class="rank r-${rk}">${rk}</span>
+      <span class="muted">成果 ${fx(sk)} × ${Math.round(r*100)}% ＋ 行動 ${k.a==null?'—':f1(k.a)} × ${Math.round((1-r)*100)}%（${gl(m)}）</span>`}
+function raiseTop(m){
   return `<div class="rtop"><button type="button" class="btn primary" id="allsh-open" title="①〜⑤をまとめた1枚のページを開きます。PDF・Excelで出力できます">📄 全評価シート表示</button>
-    <div class="rtot"><b>総合点</b><span class="score">${ftot(t)}</span><span class="rank r-${rk}">${rk}</span>
-      <span class="muted">成果 ${fx(sk)} × ${Math.round(r*100)}% ＋ 行動 ${k.a==null?'—':f1(k.a)} × ${Math.round((1-r)*100)}%（${gl(m)}）</span></div></div>`}
+    <div class="rtot" id="rtot" aria-live="polite">${rtotHTML(m)}</div></div>`}
 
 /* ---------- 全評価シート：①〜⑤を1枚にまとめて見る・PDF（印刷）・Excel で出力 ---------- */
 const ALLSECS=[['seika','① 成果'],['goal','② 目標・振り返り'],['koudou','③ 行動評価'],['sougou','④ 総合・グラフ・管理者フィードバック'],['raise','⑤ 昇給希望・代表フィードバック']];
@@ -9249,6 +9250,7 @@ function renderDetail(){
     ${ed?'<span class="pill p-acc">編集できます</span>':'<span class="pill p-soft">閲覧のみ</span>'}</div>
     ${sheetHead(m)}
     <div class="tabs" role="tablist">${tabs.map(([k,l],n)=>`<button class="tab" role="tab" type="button" data-tab="${k}" aria-selected="${S.tab===k}">${'①②③④⑤⑥'[n]} ${l}${TAB_HINT[k]?`<small class="tabh">${TAB_HINT[k]}</small>`:''}</button>`).join('')}</div>
+    ${raiseTop(m)}
     <div id="tabbody"></div>
     ${ed?`<div class="selfbar" role="region" aria-label="保存">
       <div class="st" id="pd-saved"><b>💾 入力した内容は自動で保存されます</b>空欄があっても保存できます。右の「💾 保存する」は、自動の保存を待たずに、その場で保存したいときに押します（押さなくても保存されます）。</div>
@@ -9257,6 +9259,10 @@ function renderDetail(){
         ${m.id===myEmpId()&&!m.submitted?`<div class="bx"><button class="btn bsubmit" type="button" id="pd-self">📨 自分の自己評価を提出する画面へ</button><small>「わたしの評価」の画面で提出します</small></div>`:''}
       </div></div>`:''}`;
   el.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{S.tab=b.dataset.tab;save();renderDetail()}));
+  el.querySelector('#allsh-open').addEventListener('click',()=>{flush();openAllSheet(m)});
+  /* 点を入れたら総合点の欄もすぐ直す */
+  if(!el._upTot){el._upTot=()=>setTimeout(()=>{const x=document.getElementById('rtot'),mm=S.m[S.sel];if(x&&mm)x.innerHTML=rtotHTML(mm)},0);
+    el.addEventListener('change',el._upTot);el.addEventListener('input',el._upTot)}
   const pds=el.querySelector('#pd-save');if(pds)pds.addEventListener('click',()=>{document.activeElement&&document.activeElement.blur&&document.activeElement.blur();
     setTimeout(()=>{clearTimeout(saveT);saveT=null;persist(S.m,S.period);const pd=document.getElementById('pd-saved');
       if(pd&&snap[m.id]===JSON.stringify(sheetOf(m)))pd.innerHTML='<b style="color:var(--ok)">✅ 保存しました（'+new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})+'）</b>入力した内容は自動で保存されます。';toast('保存しました')},50)});
