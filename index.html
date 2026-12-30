@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261230.196' -->
+<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261230.197' -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -475,6 +475,10 @@ button.btn.ghost{background:#fff;color:var(--sub);border:1px solid var(--border)
 .hy .hpanel.pfull{position:fixed;inset:0;z-index:48;margin:0;max-width:none;width:auto;border-radius:0;overflow:auto;padding:18px 28px 60px;background:var(--panel,#fff)}
 .hy .hpanel.pfull .psh{position:sticky;top:-18px;z-index:6;background:var(--panel,#fff);padding:10px 0;margin:-10px 0 6px;border-bottom:1px solid var(--border)}
 body.pfull-on{overflow:hidden}
+/* 総合：赤点の詳細ボタン（ランク上限Bのチェックの左） */
+.hy .caprow{display:flex;align-items:flex-start;gap:8px}
+.hy .caprow .chk{flex:1;margin-top:0}
+.hy .btn.rdet-btn{font-size:11.5px;padding:2px 9px;border-radius:6px;white-space:nowrap;border-color:var(--bad);color:var(--bad);background:var(--panel,#fff)}
 /* ⑤ の上：全評価シート表示ボタン＋総合点 */
 .hy .rtop{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 14px}
 .hy .rtot{flex:1;min-width:260px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--border);border-radius:10px;padding:10px 14px;background:var(--panel,#fff)}
@@ -2121,10 +2125,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261230.196';
+const APP_VER = 'ver.20261230.197';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
-const APP_NOTIFY = 'ver.20261230.196';
+const APP_NOTIFY = 'ver.20261230.197';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -8769,7 +8773,7 @@ function openAllSheet(m){
   const keepTab=S.tab;
   ALLSECS.forEach(([k])=>{const b=ov.querySelector('.as-'+k+' .allbody');S.tab=k;
     try{({seika:tabSeikaTop,goal:tabGoal,koudou:tabKoudou,sougou:tabSougou,raise:tabRaise})[k](m,b,false)}catch(e){b.innerHTML='<p class="muted">この項目は表示できませんでした。</p>'}
-    if(k==='sougou'){const c=b.querySelector('#sg-cmp');if(c){const s=c.closest('.sec');(s||c).remove()}}
+    if(k==='sougou'){const c=b.querySelector('#sg-cmp');if(c){const s=c.closest('.sec');(s||c).remove()}const rd=b.querySelector('.rdet');if(rd)rd.hidden=false}
     if(k==='raise'){const t=b.querySelector('.rtop');if(t)t.remove()}
     staticize(b)});
   S.tab=keepTab;
@@ -9548,8 +9552,8 @@ function tabSougou(m,b,ed){
     <div><div class="box-h"><b>総合点</b><span><span class="score">${ftot(t)}</span> <span class="rank r-${rk}" style="vertical-align:middle">${rk}</span></span></div>
       <div class="formula" style="margin-top:8px">成果 ${fx(sk)} × ${Math.round(r*100)}% ＋ 行動 ${k.a==null?'—':f1(k.a)} × ${Math.round((1-r)*100)}%（${gl(m)}）</div>
       <p class="note">${thText()}</p>
-      <label class="chk" for="cap"><input type="checkbox" id="cap" ${m.cap?'checked':''} ${ed?'':'disabled'}><span>この期に、記録簿の未記入放置・届出漏れ・個人情報の事故があった（点数にかかわらず、ランクの上限をBにする）</span></label>
-      ${limLine(m,k)}${redLine(m)}${capWhy(m,raw,rk)}${lowNote(m)}
+      <div class="caprow">${redLine(m)?`<button type="button" class="btn small rdet-btn" id="rdet-btn" aria-expanded="${!!S.rdetOpen}" aria-controls="rdet">${S.rdetOpen?'詳細を閉じる':'詳細'}</button>`:''}<label class="chk" for="cap"><input type="checkbox" id="cap" ${m.cap?'checked':''} ${ed?'':'disabled'}><span>この期に、記録簿の未記入放置・届出漏れ・個人情報の事故があった（点数にかかわらず、ランクの上限をBにする）</span></label></div>
+      ${limLine(m,k)}<div class="rdet" id="rdet" ${S.rdetOpen?'':'hidden'}>${redLine(m)}</div>${capWhy(m,raw,rk)}${lowNote(m)}
     </div></div>
   ${secH('','グラフ','')}<div id="sg-graph"></div></div>
   ${secH('','管理者からのフィードバック','')}
@@ -9564,6 +9568,8 @@ function tabSougou(m,b,ed){
     if(!confirm('公開をやめます。'+m.name+'さんの画面から、総合点・ランク・管理者からのフィードバックが見えなくなります。よろしいですか？')){pb.checked=true;return}setPub(m,'published',false).then(ok=>{if(ok){render();toast('公開をやめました')}else pb.checked=true})});
   bindTmpSave(b,'fb-save',m);
   const c=b.querySelector('#cap');c.addEventListener('change',()=>{m.cap=c.checked;save();render()});
+  /* 赤点の詳細：ふだんは閉じておき、「詳細」で開く */
+  const rb=b.querySelector('#rdet-btn');if(rb)rb.addEventListener('click',()=>{S.rdetOpen=!S.rdetOpen;const d=b.querySelector('#rdet');if(d)d.hidden=!S.rdetOpen;rb.textContent=S.rdetOpen?'詳細を閉じる':'詳細';rb.setAttribute('aria-expanded',String(!!S.rdetOpen))});
   b.querySelector('#fb').addEventListener('change',e=>{m.fb=e.target.value;save()});
 }
 /* 前回との比較。今の基準の評価が前の期にあれば点を並べ、なければ前の形の評価シートを参考に出す */
