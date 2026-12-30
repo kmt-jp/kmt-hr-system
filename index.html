@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261230.198' -->
+<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261230.199' -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -484,6 +484,20 @@ body.pfull-on{overflow:hidden}
 .hy button.box.kcrit:hover{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
 .hy .kcrit .kmore{font-size:12px;color:var(--accent);font-weight:700;white-space:nowrap}
 .hy .kpts{font-size:12px;color:var(--sub);margin:4px 0 6px}
+/* 行動評価タブの上：行動点＋小さな「詳細」 */
+.hy .kbar .box-h{align-items:center}
+.hy .kbar .kbr{display:inline-flex;align-items:center;gap:10px}
+.hy .btn.kdet{font-size:11.5px;padding:2px 10px;border-radius:6px}
+/* たたんだ欄（振り分け・差し戻し）：ふだんは見出しだけ */
+.hy details.fold{margin-top:10px}
+.hy details.fold>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hy details.fold>summary::-webkit-details-marker{display:none}
+.hy details.fold>summary::before{content:"▸";color:var(--sub);font-size:12px;transition:transform .15s}
+.hy details.fold[open]>summary::before{transform:rotate(90deg)}
+.hy details.fold[open]>summary{margin-bottom:6px}
+.hy details.bsplit.fold{padding:8px 12px}
+.hy details.sbfold{border:1px solid var(--border);border-radius:10px;padding:8px 12px;background:var(--panel,#fff)}
+.hy details.sbfold .sbpanel .sech{display:none}
 .hy .ktot{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--sub)}
 .hy .ktot b{color:var(--text,#111);font-size:13px}
 .hy.kcm{max-width:900px}
@@ -2133,10 +2147,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261230.198';
+const APP_VER = 'ver.20261230.199';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
-const APP_NOTIFY = 'ver.20261230.198';
+const APP_NOTIFY = 'ver.20261230.199';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -8784,6 +8798,7 @@ function openAllSheet(m){
     try{({seika:tabSeikaTop,goal:tabGoal,koudou:tabKoudou,sougou:tabSougou,raise:tabRaise})[k](m,b,false)}catch(e){b.innerHTML='<p class="muted">この項目は表示できませんでした。</p>'}
     if(k==='sougou'){const c=b.querySelector('#sg-cmp');if(c){const s=c.closest('.sec');(s||c).remove()}const rd=b.querySelector('.rdet');if(rd)rd.hidden=false}
     if(k==='raise'){const t=b.querySelector('.rtop');if(t)t.remove()}
+    if(k==='koudou'){const kb=b.querySelector('.kbar');if(kb)kb.insertAdjacentHTML('afterend',kcritCard(m));b.querySelectorAll('details.fold,.pubbar').forEach(x=>x.remove())}
     staticize(b)});
   S.tab=keepTab;
   document.body.appendChild(ov);document.body.classList.add('allsh-on');
@@ -9470,8 +9485,11 @@ function kcritCard(m){const t=kTotals(m);
   return `<button type="button" class="box kcrit" id="kcrit-open" aria-haspopup="dialog"><div class="box-h"><b>点の意味・行動評価の基準</b><span class="kmore">くわしく見る ▸</span></div>
     <div class="kpts">${PTS.p.map((x,j)=>(5-j)+'＝'+esc(x)).join('／')}</div>
     <div class="ktot"><span>項目 <b>${t.n}</b></span><span>満点の合計 <b>${t.max}</b></span><span>最低の合計 <b>${t.min}</b></span><span>基準点数の合計 <b>${t.base}</b></span><span>管理者の合計 <b>${t.boss==null?'—':t.boss}</b></span><span>自己評価の合計 <b>${t.self==null?'—':t.self}</b></span></div></button>`}
-function kcritModal(m){const t=kTotals(m),gs=groupsOf(m.grade);let no=0;
+/* たたんだ欄（details[data-fold]）の開け閉めを覚えておく */
+document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.matches&&d.matches('details[data-fold]')&&!d.closest('.allsh')){S.fold=Object.assign({},S.fold||{},{[d.dataset.fold]:d.open})}},true);
+function kcritModal(m){const t=kTotals(m),gs=groupsOf(m.grade),s=bavg(m,m.self),k=koudou(m);let no=0;
   modal(`<div class="hy kcm"><h2 style="margin:0 0 6px">点の意味・行動評価の基準（${esc(m.name)}・${gl(m)}）</h2>
+    <div class="kpts" style="margin:0 0 8px">行動点（管理者の評価）：<b>${k.a==null?'—':f1(k.a)}</b>　／　自己評価の平均：<b>${s.a==null?'未入力':f1(s.a)}</b>${k.miss?'　／　管理者の未入力：<b>'+k.miss+'項目</b>':''}</div>
     <div class="box"><b>点の意味</b><ul class="ov-list" style="margin:6px 0 0">${PTS.p.map((x,j)=>`<li><b>${5-j}点</b>：${esc(x)}</li>`).join('')}</ul>${PTS.note?`<p class="note">${esc(PTS.note)}</p>`:''}</div>
     <div class="box" style="margin-top:10px"><b>合計点（対象外の項目は数えません）</b>
       <div class="tw"><table><tbody>
@@ -9509,24 +9527,21 @@ function tabKoudou(m,b){
     <td class="n">${d==null?'':d>0?'<span class="diff-up">+'+d+'</span>':d<0?'<span class="diff-down">'+d+'</span>':'0'}</td></tr>`};
   let i=0;
   b.innerHTML=`
-  <div class="grid2" style="margin-top:10px">
-    <div class="box"><div class="box-h"><b>行動点（管理者の評価・分類ごとの平均）</b><span class="score">${k.a==null?'—':f1(k.a)}<small> 点</small></span></div>
-      <p class="note">自己評価の平均：${s.a==null?'未入力':f1(s.a)}${k.miss?'　／　管理者の未入力：'+k.miss+'項目':''}</p>${limLine(m,k)}</div>
-    ${kcritCard(m)}
-  </div>
+  <div class="box kbar" style="margin-top:10px"><div class="box-h"><b>行動点（管理者の評価・分類ごとの平均）</b><span class="kbr"><span class="score">${k.a==null?'—':f1(k.a)}<small> 点</small></span><button type="button" class="btn small kdet" id="kcrit-open" aria-haspopup="dialog" title="点の意味・合計点（満点・最低・基準）・項目ごとの基準">詳細</button></span></div>
+      ${limLine(m,k)}</div>
   <div class="pubbar ${m.bossPub?'on':''}">${m.bossPub
       ?`<span class="pill p-ok">公開中</span><span>管理者の評価とメモを、本人に公開しています。</span><span style="flex:1"></span>${canPubR('pub')?'<button class="btn" type="button" id="bosspub">公開をやめる</button>':''}`
       :`<span class="pill p-soft">非公開</span><span>管理者の評価とメモは、まだ本人に見えません。メモと点は、書くたびに保存されます。</span><span style="flex:1"></span>${canPubR('pub')?'<button class="btn primary" type="button" id="bosspub">管理者の評価とメモを本人に公開する</button>':''}`}</div>
   ${PL?`<div class="addrow"><label for="peerby" class="muted">チーム評価の担当</label><select class="sc" id="peerby" ${ceA?'':'disabled'}><option value="">未設定</option>${data.employees.filter(e=>e.status==='在籍'&&e.evalTarget&&GCODE(e.grade)!=='L'&&GCODE(e.grade)!=='P').map(e=>`<option value="${e.id}" ${m.peerBy===e.id||m.peerBy===empName(e.id)?'selected':''}>${esc(empName(e.id))}</option>`).join('')}</select><span class="muted">チーム評価の平均：${pa.a==null?'未入力':f1(pa.a)}（総合点には入れず、管理者が評価するときの参考にします）${m.peerSub?'　<span class="pill p-ok">提出済み '+esc(m.peerAt||'')+'</span>':'　<span class="pill p-soft">未提出</span>'}</span></div>`:''}
-  ${sp?`<div class="bsplit"><b>管理者の評価の振り分け</b><span class="muted">メイン：${esc(mainN)} ／ サブ：${esc(subN)}。チェックした項目は、${esc(subN)}が評価します（チェックしない項目は${esc(mainN)}）。</span>
-    <div class="addrow" style="margin:6px 0 0"><label class="chk" for="bk-all" style="margin:0"><input type="checkbox" id="bk-all" ${nSub===its.length?'checked':''}><span><b>すべて選ぶ</b></span></label><span class="muted">チェック ${nSub} / ${its.length} 項目</span><label class="chk" for="bk-fb" style="margin:0"><input type="checkbox" id="bk-fb" ${fbOwner(m)==='sub'?'checked':''}><span>管理者からのフィードバックも${esc(subN)}が書く</span></label><span style="flex:1"></span><button class="btn primary" type="button" id="bk-ask">${esc(askTo)}にお願いする</button></div></div>`:''}
+  ${sp?`<details class="bsplit fold" data-fold="bsplit" ${(S.fold||{}).bsplit?'open':''}><summary><b>管理者の評価の振り分け</b><span class="muted">メイン：${esc(mainN)} ／ サブ：${esc(subN)}（サブ ${nSub} / ${its.length} 項目${fbOwner(m)==='sub'?'・フィードバックも':''}）</span></summary><span class="muted">チェックした項目は、${esc(subN)}が評価します（チェックしない項目は${esc(mainN)}）。</span>
+    <div class="addrow" style="margin:6px 0 0"><label class="chk" for="bk-all" style="margin:0"><input type="checkbox" id="bk-all" ${nSub===its.length?'checked':''}><span><b>すべて選ぶ</b></span></label><span class="muted">チェック ${nSub} / ${its.length} 項目</span><label class="chk" for="bk-fb" style="margin:0"><input type="checkbox" id="bk-fb" ${fbOwner(m)==='sub'?'checked':''}><span>管理者からのフィードバックも${esc(subN)}が書く</span></label><span style="flex:1"></span><button class="btn primary" type="button" id="bk-ask">${esc(askTo)}にお願いする</button></div></details>`:''}
   <div class="tw" style="margin-top:12px"><table><thead><tr><th>項目</th><th class="n" title="これより低い点だと「基準より下」。会社の基準を、この人だけ変えられます">基準点数</th><th class="n">自己評価</th>${PL?'<th class="n">チーム評価</th>':''}<th>本人のエピソード</th><th>管理者メモ</th><th class="n">管理者の評価</th><th class="n">差</th></tr></thead><tbody>
     ${BEHAVIOR.map((g,gi)=>gth(gi+1,g.g,PL?8:7,g.items,gi)+g.items.map(it=>row(it,i++)).join('')).join('')}
     ${ex.length?gth(BEHAVIOR.length+1,gl(m)+'の役割の項目',PL?8:7,ex,BEHAVIOR.length)+ex.map(it=>row(it,i++)).join(''):''}
   </tbody></table></div>
   ${PL?`${secH('','チーム評価担当のフィードバック',m.peerSub?'提出済み '+(m.peerAt||''):'まだ提出されていません')}<textarea id="peerfb" rows="4" style="width:100%" ${ceA?'':'disabled'} aria-label="チーム評価担当のフィードバック" placeholder="チーム評価の担当が、提出の前に書きます">${esc(m.peerFb||'')}</textarea></div>`:''}
   ${canEditAny(m)||its.some(it=>canEdit(m,it))?tmpSaveHTML('ko-save'):''}
-  ${canEditAny(m)?sbPanel(m,PL):''}
+  ${canEditAny(m)?`<details class="fold sbfold" data-fold="sb" ${(S.fold||{}).sb?'open':''}><summary><b>提出の差し戻し・この人の提出期限</b></summary>${sbPanel(m,PL)}</details>`:''}
   <p class="note">自己評価とエピソードは本人が「本人の画面」で入力します。管理者の評価とメモは、上の「本人に公開する」を押すと、すべての項目が本人に見えます（結果を公開したときも見えます）。メモはいつ書いてもよく、書くたびに保存されます。差が大きい項目は、フィードバックで話し合う材料にします。休暇は回数や長さで点にせず、「勤怠の報連相・申請」で申請・報告と、連休のときの引継ぎ・調整を見ます。行動点は、${BMODE==='item'?'全部の項目をそのまま平均します':'分類ごとに平均してから合わせます'}。顧客対応の項目は、担当していない人は「対象外」を選ぶと平均から外れます。「必須」の項目に1点・2点を付けるときは、先に管理者メモに事実（日付・回数）を書いてください（2点＝${penText('2')}、1点＝${penText('1')}）。</p>`;
   items(m.grade).forEach((it,j)=>{const e=b.querySelector('#bs-'+j);if(e)e.addEventListener('change',()=>{const v=selv(e.value);
       const mw=memoWhy(m,it,v);if(mw){alert(mw);e.value=m.boss[it]==null?'':m.boss[it];return}
