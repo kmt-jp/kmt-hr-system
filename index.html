@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261231.200' -->
+<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261231.201' -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -2147,10 +2147,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261231.200';
+const APP_VER = 'ver.20261231.201';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
-const APP_NOTIFY = 'ver.20261231.200';
+const APP_NOTIFY = 'ver.20261231.201';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -7748,7 +7748,8 @@ const NEW=new Set(['処理の早さ','優先順位の判断','期限と自己完
 const MUST=['誠実さ・規律','勤怠（遅刻・早退・打刻）','勤怠の報連相・申請','法令・制度の順守'];
 /* 対象外：担当していない人は顧客対応の項目を「対象外」にでき、平均から外す */
 const NA='x';
-const canNA=it=>it.indexOf('企業：')===0||it.indexOf('人材：')===0;
+/* 対象外を選べる項目：必須の項目（全員に関わる）以外は全部。その業務をしていない人は「対象外」にすると平均から外れる */
+const canNA=it=>!MUST.includes(it);
 const numv=x=>(x==null||x===''||x===NA)?null:+x;
 const showv=x=>x===NA?'対象外':x;
 const EXTRA={'3':['チーム管理','育成'],'4M':['チーム管理','育成','複数チーム管理、判断と評価'],'4S':['分野の責任'],'5':['方針と全体']};
@@ -9547,7 +9548,7 @@ function tabKoudou(m,b){
   ${PL?`${secH('','チーム評価担当のフィードバック',m.peerSub?'提出済み '+(m.peerAt||''):'まだ提出されていません')}<textarea id="peerfb" rows="4" style="width:100%" ${ceA?'':'disabled'} aria-label="チーム評価担当のフィードバック" placeholder="チーム評価の担当が、提出の前に書きます">${esc(m.peerFb||'')}</textarea></div>`:''}
   ${canEditAny(m)||its.some(it=>canEdit(m,it))?tmpSaveHTML('ko-save'):''}
   ${canEditAny(m)?`<details class="fold sbfold" data-fold="sb" ${(S.fold||{}).sb?'open':''}><summary><b>提出の差し戻し・この人の提出期限</b></summary>${sbPanel(m,PL)}</details>`:''}
-  <p class="note">自己評価とエピソードは本人が「本人の画面」で入力します。管理者の評価とメモは、上の「本人に公開する」を押すと、すべての項目が本人に見えます（結果を公開したときも見えます）。メモはいつ書いてもよく、書くたびに保存されます。差が大きい項目は、フィードバックで話し合う材料にします。休暇は回数や長さで点にせず、「勤怠の報連相・申請」で申請・報告と、連休のときの引継ぎ・調整を見ます。行動点は、${BMODE==='item'?'全部の項目をそのまま平均します':'分類ごとに平均してから合わせます'}。顧客対応の項目は、担当していない人は「対象外」を選ぶと平均から外れます。「必須」の項目に1点・2点を付けるときは、先に管理者メモに事実（日付・回数）を書いてください（2点＝${penText('2')}、1点＝${penText('1')}）。</p>`;
+  <p class="note">自己評価とエピソードは本人が「本人の画面」で入力します。管理者の評価とメモは、上の「本人に公開する」を押すと、すべての項目が本人に見えます（結果を公開したときも見えます）。メモはいつ書いてもよく、書くたびに保存されます。差が大きい項目は、フィードバックで話し合う材料にします。休暇は回数や長さで点にせず、「勤怠の報連相・申請」で申請・報告と、連休のときの引継ぎ・調整を見ます。行動点は、${BMODE==='item'?'全部の項目をそのまま平均します':'分類ごとに平均してから合わせます'}。その業務をしていない項目は「対象外」を選ぶと、平均と合計から外れます（必須の項目は選べません）。「必須」の項目に1点・2点を付けるときは、先に管理者メモに事実（日付・回数）を書いてください（2点＝${penText('2')}、1点＝${penText('1')}）。</p>`;
   items(m.grade).forEach((it,j)=>{const e=b.querySelector('#bs-'+j);if(e)e.addEventListener('change',()=>{const v=selv(e.value);
       const mw=memoWhy(m,it,v);if(mw){alert(mw);e.value=m.boss[it]==null?'':m.boss[it];return}
       m.boss[it]=v;save();keepRender()});
