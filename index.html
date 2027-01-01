@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20261231.202' -->
+<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20270101.203' -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -2147,10 +2147,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20261231.202';
+const APP_VER = 'ver.20270101.203';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
-const APP_NOTIFY = 'ver.20261231.202';
+const APP_NOTIFY = 'ver.20270101.203';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -7787,7 +7787,7 @@ function applyRules(){
   /* 項目ごとの点数の基準：変えた項目だけ r.desc に入っている */
   if(!DEF_DESC)DEF_DESC=JSON.parse(JSON.stringify(DESC));
   if(!DEF2)DEF2=JSON.parse(JSON.stringify({flow:FLOW.map(f=>({t:f.t,d:f.d,admin:f.admin,self:f.self,due:f.due})),std:STD,mix:SEIKA_MIX,rec:REC,pts:PTS}));
-  FLOW.forEach((f,i)=>{const o=(Array.isArray(r.flow)&&r.flow[i])||DEF2.flow[i];['t','d','admin','self','due'].forEach(x=>f[x]=o[x]!=null?o[x]:DEF2.flow[i][x]);f.off=Array.isArray(o.off)?o.off.slice():[]});
+  FLOW.forEach((f,i)=>{const o=(Array.isArray(r.flow)&&r.flow[i])||DEF2.flow[i];['t','d','admin','self','due'].forEach(x=>f[x]=o[x]!=null?o[x]:DEF2.flow[i][x]);f.off=Array.isArray(o.off)?o.off.slice():[];f.dueP=o.dueP&&typeof o.dueP==='object'?Object.assign({},o.dueP):{}});
   {const lo=r.ldue||{};LDUE.due=lo.due||{m:5,d:21};LDUE.off=Array.isArray(lo.off)?lo.off.slice():[]}
   NODUE.g=Array.isArray(r.nodue)?r.nodue.slice():['4M','4S'];PUBS.pub=Array.isArray(r.pubBy)?r.pubBy.map(x=>String(x).toLowerCase()):[];PUBS.ceo=Array.isArray(r.ceoPubBy)?r.ceoPubBy.map(x=>String(x).toLowerCase()):[];KOFF.p=Array.isArray(r.kanriOff)?r.kanriOff.slice():['2026下期'];
   Object.assign(STD,DEF2.std,r.std||{});
@@ -8249,7 +8249,8 @@ const FLOW=[
 /* 締め切りの日：期の始まり（上期＝1月、下期＝7月）から due.m か月目の due.d 日。月末を超えるときは月末 */
 /* off：その期だけ提出期限なし（提出期限の画面で日付を空にして保存した期）。次の期からは due の日付が使われる */
 function dueDate(i,period){const f=FLOW[i],x=/^(\d{4})(上期|下期)$/.exec(period||S.period||'');if(!f||!f.due||!x)return null;if(Array.isArray(f.off)&&f.off.includes(x[0]))return null;
-  const y=+x[1],m0=(x[2]==='上期'?0:6)+(+f.due.m||0),last=new Date(y,m0+1,0).getDate();return new Date(y,m0,Math.min(+f.due.d||1,last))}
+  /* dueP：その期だけの締め切り（例：2026下期だけ 1/6）。なければ due（毎期同じ月日） */
+  const du=(f.dueP&&f.dueP[x[0]])||f.due,y=+x[1],m0=(x[2]==='上期'?0:6)+(+du.m||0),last=new Date(y,m0+1,0).getDate();return new Date(y,m0,Math.min(+du.d||1,last))}
 const mdS=d=>d?(d.getMonth()+1)+'/'+d.getDate():'';
 /* 画面に出す日付は提出期限だけ（sub のある段階）。ほかの段階の日付は、いまの段階を決めるためだけに使う */
 const subDue=i=>FLOW[i]&&FLOW[i].sub?dueDate(i):null;
@@ -9118,7 +9119,7 @@ function rulesSecHTML(k){
 /* 編集の枠から、その見出しの分だけ読む。おかしいときは {err} */
 function readSec(k){
   const box=app.querySelector('#rl-box'),v=id=>{const e=box.querySelector('#'+id);return e?e.value:''};
-  if(k==='flow'){const f=FLOW.map(x=>({t:x.t,d:x.d,admin:x.admin,self:x.self,due:x.due}));box.querySelectorAll('.rl-flow').forEach(e=>f[+e.dataset.i][e.dataset.f]=e.value.trim());
+  if(k==='flow'){const f=FLOW.map(x=>({t:x.t,d:x.d,admin:x.admin,self:x.self,due:x.due,off:x.off||[],dueP:x.dueP||{}}));box.querySelectorAll('.rl-flow').forEach(e=>f[+e.dataset.i][e.dataset.f]=e.value.trim());
     /* 日付は、期の始まりから何か月目の何日かにして持つ（ほかの期にもそのまま使える） */
     const px=/^(\d{4})(上期|下期)$/.exec(S.period||'');box.querySelectorAll('.rl-due').forEach(e=>{const v=/^(\d{4})-(\d{2})-(\d{2})$/.exec(e.value);if(!v||!px)return;
       f[+e.dataset.i].due={m:(+v[1]*12+(+v[2]-1))-(+px[1]*12+(px[2]==='上期'?0:6)),d:+v[3]}});
@@ -10003,10 +10004,10 @@ function renderDeadline(){
   if(dlDirty)app.querySelector('#dl-save').classList.add('dirty');
   app.querySelector('#dl-save').addEventListener('click',async()=>{
     const px=/^(\d{4})(上期|下期)$/.exec(S.period||'');if(!px){toast('期の名前が「2026下期」の形ではないので保存できません',true);return}
-    const f=FLOW.map(x=>({t:x.t,d:x.d,admin:x.admin,self:x.self,due:x.due,off:(x.off||[]).filter(p=>p!==S.period)}));
+    const f=FLOW.map(x=>({t:x.t,d:x.d,admin:x.admin,self:x.self,due:x.due,off:(x.off||[]).filter(p=>p!==S.period),dueP:Object.assign({},x.dueP||{})}));
     /* 空欄はこの期だけ期限なし（off に期を入れる）。月日（due）はそのまま残して、次の期に使う */
     app.querySelectorAll('.dl-in').forEach(e=>{const i=+e.dataset.i,v=/^(\d{4})-(\d{2})-(\d{2})$/.exec(e.value);if(!v){f[i].off.push(S.period);return}
-      f[i].due={m:(+v[1]*12+(+v[2]-1))-(+px[1]*12+(px[2]==='上期'?0:6)),d:+v[3]}});
+      delete f[i].dueP[S.period];f[i].due={m:(+v[1]*12+(+v[2]-1))-(+px[1]*12+(px[2]==='上期'?0:6)),d:+v[3]}});
     const le=app.querySelector('.dl-lin'),lv=le&&/^(\d{4})-(\d{2})-(\d{2})$/.exec(le.value),ld={due:Object.assign({},LDUE.due),off:LDUE.off.filter(x=>x!==S.period)};
     if(le){if(lv)ld.due={m:(+lv[1]*12+(+lv[2]-1))-(+px[1]*12+(px[2]==='上期'?0:6)),d:+lv[3]};else ld.off.push(S.period)}
     const ok=await saveSec('flow',{flow:f,ldue:ld,nodue:ndNow()});
