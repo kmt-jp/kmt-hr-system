@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20270101.203' -->
+<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20270102.204' -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -2147,10 +2147,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20270101.203';
+const APP_VER = 'ver.20270102.204';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
-const APP_NOTIFY = 'ver.20270101.203';
+const APP_NOTIFY = 'ver.20270102.204';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -8095,9 +8095,9 @@ function applyGyomu(m,row){
     if(g.list||g.found||g.orgs||g.sns>0||g.proposals||Object.keys(nk).length)m.seikaIn=true}}
 async function importGyomu(ids,btn,quiet){
   const lbl=btn?btn.textContent:'';if(btn){btn.disabled=true;btn.textContent='読み込み中…'}
-  try{if(quiet)delete gyomuCache[S.period];const rows=await gyomuStats(S.period),miss=[];let n=0;
-    ids.forEach(id=>{const m=S.m[id];if(!m||m.kind==='part'||isKpi(m)||(quiet&&m.published))return;const row=gyomuRow(rows,id);if(!row){miss.push(m.name);return}applyGyomu(m,row);n++});
-    if(n){save();render()}
+  try{if(quiet)delete gyomuCache[S.period];const rows=await gyomuStats(S.period),miss=[],imp={};let n=0;
+    ids.forEach(id=>{const m=S.m[id];if(!m||m.kind==='part'||isKpi(m)||(quiet&&m.published))return;const row=gyomuRow(rows,id);if(!row){miss.push(m.name);return}applyGyomu(m,row);n++;imp[id]=m});
+    if(n){persist(imp,S.period).then(paintDirty);render()}
     if(!quiet)alert(n+'名分を取り込みました。'+(miss.length?'\n業務管理システムにメールアドレスが一致する人がいなかった人：'+miss.join('、'):''))}
   catch(err){if(!quiet)alert(err.message);if(btn){btn.disabled=false;btn.textContent=lbl}}}
 /* 等級3以下（社員・現地スタッフ）の成果は、業務管理システムの数字から出す。
@@ -8170,10 +8170,17 @@ function build(){
 }
 function statusOf(m){if(m.published)return['フィードバック公開済み','p-ok'];if(m.submitted)return['自己評価 提出済み','p-acc'];
   const a=bavg(m,m.self);return a.n?['自己評価 入力中（'+a.n+'/'+Object.keys(m.self).length+'）','p-warn']:['自己評価 未入力','p-warn']}
-/* 保存：変わった人の分だけ、少し待ってからデータベースに書く */
+/* 保存：自動では保存しない（うっかり消した内容が、そのまま保存されてしまうため）。「💾 保存する」を押したときだけデータベースに書く。
+   save() は「変更あり」の表示を出すだけ。公開・差し戻し・提出などのボタンは saveNow() ですぐ保存する。
+   保存していない変更があるまま、ほかの画面へ移ろうとすると確認が出る（unsaved → leaveOk / beforeunload） */
 let saveT=null;
-function save(){clearTimeout(saveT);saveT=setTimeout(()=>{saveT=null;persist(S.m,S.period)},500)}
-function flush(){if(saveT){clearTimeout(saveT);saveT=null;persist(S.m,S.period)}}
+const evDirty=()=>Object.keys(S.m||{}).some(id=>snap[id]!==undefined&&snap[id]!==JSON.stringify(sheetOf(S.m[id])));
+function paintDirty(){const pd=document.getElementById('pd-saved'),bs=document.getElementById('pd-save');if(!pd)return;const d=evDirty();if(bs)bs.classList.toggle('dirty',d);
+  if(d)pd.innerHTML='<b style="color:var(--bad)">⚠ 保存していない変更があります</b>「💾 保存する」を押すと保存されます（押さずにほかの画面へ移ると、確認が出ます）。'}
+function save(){clearTimeout(saveT);saveT=setTimeout(()=>{saveT=null;paintDirty()},150)}
+async function saveNow(){clearTimeout(saveT);saveT=null;await persist(S.m,S.period);paintDirty()}
+async function saveOne(m){await persist({[m.id]:m},S.period);paintDirty()}
+function flush(){}
 /* ほかの人（メイン／サブの相手）の担当の項目は、データベースの値を使う＝ 同時に書いても相手の点を消さない */
 function takeOthers(m,dbs,br){if(m.lead2&&fbOwner(m)!==br)m.fb=(dbs&&dbs.fb)||'';items(m.grade).forEach(k=>{if(bossOwner(m,k)===br)return;
   ['boss','memo','mf'].forEach(f=>{const src=(dbs&&dbs[f])||{};m[f]=Object.assign({},m[f]||{});if(src[k]===undefined){if(f==='boss')m[f][k]=null;else delete m[f][k]}else m[f][k]=src[k]})})}
@@ -8189,7 +8196,7 @@ async function persistLead(mm,period){
       const el=document.getElementById('hy-saved');if(el)el.textContent='保存しました '+new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
     }catch(e){snap[id]=prev;const el=document.getElementById('hy-saved');if(el)el.textContent='保存できませんでした'}}}
 async function persist(mm,period){
-  if(TEST){const el=document.getElementById('hy-saved');if(el)el.textContent='テスト用（保存しません）';return}
+  if(TEST){Object.keys(mm).forEach(id=>snap[id]=JSON.stringify(sheetOf(mm[id])));const el=document.getElementById('hy-saved');if(el)el.textContent='テスト用（保存しません）';return}
   if(!evAdm()){if(V().role==='lead')await persistLead(mm,period);return}
   for(const id of Object.keys(mm)){
     const m=mm[id];let sheet=sheetOf(m),js=JSON.stringify(sheet);
@@ -8208,7 +8215,7 @@ async function persist(mm,period){
         const full=Object.assign({},ev.sheet&&typeof ev.sheet==='object'?ev.sheet:{},sheet);ev.sheet=full;ev.status=st;await q(sb.from('evaluations').update({sheet:full,status:st}).eq('id',ev.id))}
       const tm=new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
       const el=document.getElementById('hy-saved');if(el)el.textContent='保存しました '+tm;
-      const pd=document.getElementById('pd-saved');if(pd)pd.innerHTML='<b style="color:var(--ok)">✅ 保存しました（'+tm+'）</b>入力した内容は自動で保存されます。';
+      const pd=document.getElementById('pd-saved');if(pd)pd.innerHTML='<b style="color:var(--ok)">✅ 保存しました（'+tm+'）</b>変えたら、また「💾 保存する」を押してください。';
     }catch(e){snap[id]=prev;const el=document.getElementById('hy-saved');if(el)el.textContent='保存できませんでした';
       const pd=document.getElementById('pd-saved');if(pd)pd.innerHTML='<b style="color:var(--bad)">⚠ 保存できませんでした</b>通信を確かめて、もう一度「💾 保存する」を押してください。'}
   }
@@ -8224,9 +8231,9 @@ const NODUE={g:['4M','4S']};
 const PUBK=['published','bossPub','ceoPub'],PUBS={pub:[],ceo:[]};
 function canPubR(k){if(TEST)return evAdm();const l=PUBS[k]||[];return l.length?l.includes(realEmail()):myRank()>=3}
 async function setPub(m,key,val){
-  if(TEST||evAdm()){m[key]=val;save();return true}
+  if(TEST||evAdm()){m[key]=val;await saveNow();return true}
   try{const r=await q(sb.rpc('eval_set_pub',{p_emp:m.id,p_period:S.period,p_key:key,p_val:!!val}));m[key]=!!val;
-    const ev=data.evaluations.find(v=>v.empId===m.id&&v.period===S.period&&!isLegacy(v));if(ev&&r)ev.sheet=r;snap[m.id]=JSON.stringify(sheetOf(m));return true}
+    const ev=data.evaluations.find(v=>v.empId===m.id&&v.period===S.period&&!isLegacy(v));if(ev&&r)ev.sheet=r;{const o=JSON.parse(snap[m.id]||'{}');o[key]=!!val;snap[m.id]=JSON.stringify(o)}return true}
   catch(e){toast('公開を保存できませんでした：'+(e.message||e),true);return false}}
 /* 「管理」の成果を計算に入れない期（等級3以下＝担当・営業・管理で見る人）。業務管理に管理の記録がまだないため。
    担当と営業は、もとの割合の比のまま合計100%にする（例：60・30・10 → 66.7・33.3・0）。管理が抜けた分で点が上がり下がりしないように */
@@ -8562,7 +8569,7 @@ function mendanCell(m,id,adm,me){const can=adm||id===me;
 function bindMendan(sel){document.querySelectorAll(sel+' td.mendan').forEach(td=>td.addEventListener('click',e=>e.stopPropagation()));
   document.querySelectorAll(sel+' [data-mendan]').forEach(c=>c.addEventListener('change',async()=>{
     const id=c.dataset.mendan,m=S.m[id];if(!m)return;const prev=m.mendan;m.mendan=c.checked?isoD(today0()):'';
-    if(evAdm()){save();render();return}
+    if(evAdm()){saveOne(m);render();return}
     if(TEST){render();return}
     try{await q(sb.rpc('set_ceo_mendan',{p_emp:id,p_period:S.period,p_date:m.mendan}));
       const ev=data.evaluations.find(v=>v.empId===id&&v.period===S.period&&!isLegacy(v));if(ev&&ev.sheet)ev.sheet.mendan=m.mendan;toast(m.mendan?'代表面談を済みにしました':'代表面談のチェックを外しました')}
@@ -9014,9 +9021,9 @@ function foldHeads(heads,store,num){
    見出しの「基準を変える」で、その見出しの中に編集の枠が出る。保存するのはその見出しの分だけ（RSEC の f）。 */
 let rlSec='',rulesDirty=false,rlItem='',dlDirty=false,dlSavedAt='',dlDraft={};
 /* 保存していない変更があるか（基準・提出期限・自分の評価）。あれば、ほかの画面へ移る前に確認を出す。消してよいなら変更を捨てる */
-const unsaved=()=>(rulesDirty&&!!rlSec)||dlDirty||!!S.sdirty;
+const unsaved=()=>(rulesDirty&&!!rlSec)||dlDirty||!!S.sdirty||evDirty();
 const LEAVE_MSG='保存していない変更があります。\n\nこのまま移ると、変更は消えます。よろしいですか？\n（残すときは「キャンセル」を押して、画面の「保存する」を押してください）';
-function discard(){rulesDirty=false;rlSec='';dlDirty=false;dlDraft={};S.sdirty=false;applyRules()}
+function discard(){const ed=evDirty();rulesDirty=false;rlSec='';dlDirty=false;dlDraft={};S.sdirty=false;applyRules();if(ed)build()}
 function leaveOk(){if(!unsaved())return true;if(!confirm(LEAVE_MSG))return false;discard();return true}
 const RSEC={flow:{h:'半期の流れ',f:['flow','ldue'],calc:false},sougou:{h:'総合点の出し方',f:['ratio','dig','bmode'],calc:true},seika:{h:'成果の数え方',f:['std','sk'],calc:true},
   mix:{h:'仕事の割合',f:['mix'],calc:false},rec:{h:'記録を付けるとき',f:['rec'],calc:false},pts:{h:'点の意味',f:['pts'],calc:false},
@@ -9288,7 +9295,7 @@ function renderDetail(){
     ${raiseTop(m)}
     <div id="tabbody"></div>
     ${ed?`<div class="selfbar" role="region" aria-label="保存">
-      <div class="st" id="pd-saved"><b>💾 入力した内容は自動で保存されます</b>空欄があっても保存できます。右の「💾 保存する」は、自動の保存を待たずに、その場で保存したいときに押します（押さなくても保存されます）。</div>
+      <div class="st" id="pd-saved"><b>💾 入力した内容は「保存する」を押すと保存されます</b>自動では保存されません。空欄があっても保存できます。押さずにほかの画面へ移ろうとすると、確認が出ます。</div>
       <div class="acts">
         <div class="bx"><button class="btn bsave" type="button" id="pd-save">💾 保存する</button></div>
         ${m.id===myEmpId()&&!m.submitted?`<div class="bx"><button class="btn bsubmit" type="button" id="pd-self">📨 自分の自己評価を提出する画面へ</button><small>「わたしの評価」の画面で提出します</small></div>`:''}
@@ -9299,8 +9306,8 @@ function renderDetail(){
   if(!el._upTot){el._upTot=()=>setTimeout(()=>{const x=document.getElementById('rtot'),mm=S.m[S.sel];if(x&&mm)x.innerHTML=rtotHTML(mm)},0);
     el.addEventListener('change',el._upTot);el.addEventListener('input',el._upTot)}
   const pds=el.querySelector('#pd-save');if(pds)pds.addEventListener('click',()=>{document.activeElement&&document.activeElement.blur&&document.activeElement.blur();
-    setTimeout(()=>{clearTimeout(saveT);saveT=null;persist(S.m,S.period);const pd=document.getElementById('pd-saved');
-      if(pd&&snap[m.id]===JSON.stringify(sheetOf(m)))pd.innerHTML='<b style="color:var(--ok)">✅ 保存しました（'+new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})+'）</b>入力した内容は自動で保存されます。';toast('保存しました')},50)});
+    setTimeout(async()=>{pds.disabled=true;await saveNow();pds.disabled=false;const pd=document.getElementById('pd-saved'),ok=!evDirty();
+      if(pd&&ok)pd.innerHTML='<b style="color:var(--ok)">✅ 保存しました（'+new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})+'）</b>変えたら、また「💾 保存する」を押してください。';toast(ok?'保存しました':'保存できませんでした',!ok)},50)});
   const pdm=el.querySelector('#pd-self');if(pdm)pdm.addEventListener('click',()=>{flush();S.viewer='self-'+m.id;S.stab='self';save();render();window.scrollTo(0,0)});
   const body=el.querySelector('#tabbody');
   ({seika:tabSeikaTop,goal:tabGoal,koudou:tabKoudou,sougou:tabSougou,raise:tabRaise})[S.tab](m,body,ed);
@@ -9478,9 +9485,9 @@ function tmpSaveHTML(id){return `<div class="tsave"><button class="btn bsave" ty
 function bindTmpSave(b,id,m){const x=b.querySelector('#'+id);if(!x)return;
   x.addEventListener('click',async()=>{if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
     const st=b.querySelector('#'+id+'-st');clearTimeout(saveT);saveT=null;
-    if(TEST){st.innerHTML='<b>テスト用（保存しません）</b>';return}
+    if(TEST){Object.keys(S.m).forEach(k=>snap[k]=JSON.stringify(sheetOf(S.m[k])));paintDirty();st.innerHTML='<b>テスト用（保存しません）</b>';return}
     x.disabled=true;st.textContent='保存しています…';
-    try{await persist(S.m,S.period)}catch(e){}
+    try{await persist(S.m,S.period)}catch(e){}paintDirty();
     x.disabled=false;const ok=snap[m.id]===JSON.stringify(sheetOf(m)),tm=new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
     st.innerHTML=ok?'<b style="color:var(--ok)">✅ 一時保存しました（'+tm+'）</b>':'<b style="color:var(--bad)">⚠ 保存できませんでした。通信を確かめて、もう一度押してください</b>';
     toast(ok?'一時保存しました':'保存できませんでした',!ok)})}
@@ -9538,7 +9545,7 @@ function tabKoudou(m,b){
       ${limLine(m,k)}</div>
   <div class="pubbar ${m.bossPub?'on':''}">${m.bossPub
       ?`<span class="pill p-ok">公開中</span><span>管理者の評価とメモを、本人に公開しています。</span><span style="flex:1"></span>${canPubR('pub')?'<button class="btn" type="button" id="bosspub">公開をやめる</button>':''}`
-      :`<span class="pill p-soft">非公開</span><span>管理者の評価とメモは、まだ本人に見えません。メモと点は、書くたびに保存されます。</span><span style="flex:1"></span>${canPubR('pub')?'<button class="btn primary" type="button" id="bosspub">管理者の評価とメモを本人に公開する</button>':''}`}</div>
+      :`<span class="pill p-soft">非公開</span><span>管理者の評価とメモは、まだ本人に見えません。メモと点は、下の「💾 保存する」を押すと保存されます。</span><span style="flex:1"></span>${canPubR('pub')?'<button class="btn primary" type="button" id="bosspub">管理者の評価とメモを本人に公開する</button>':''}`}</div>
   ${PL?`<div class="addrow"><label for="peerby" class="muted">チーム評価の担当</label><select class="sc" id="peerby" ${ceA?'':'disabled'}><option value="">未設定</option>${data.employees.filter(e=>e.status==='在籍'&&e.evalTarget&&GCODE(e.grade)!=='L'&&GCODE(e.grade)!=='P').map(e=>`<option value="${e.id}" ${m.peerBy===e.id||m.peerBy===empName(e.id)?'selected':''}>${esc(empName(e.id))}</option>`).join('')}</select><span class="muted">チーム評価の平均：${pa.a==null?'未入力':f1(pa.a)}（総合点には入れず、管理者が評価するときの参考にします）${m.peerSub?'　<span class="pill p-ok">提出済み '+esc(m.peerAt||'')+'</span>':'　<span class="pill p-soft">未提出</span>'}</span></div>`:''}
   ${sp?`<details class="bsplit fold" data-fold="bsplit" ${(S.fold||{}).bsplit?'open':''}><summary><b>管理者の評価の振り分け</b><span class="muted">メイン：${esc(mainN)} ／ サブ：${esc(subN)}（サブ ${nSub} / ${its.length} 項目${fbOwner(m)==='sub'?'・フィードバックも':''}）</span></summary><span class="muted">チェックした項目は、${esc(subN)}が評価します（チェックしない項目は${esc(mainN)}）。</span>
     <div class="addrow" style="margin:6px 0 0"><label class="chk" for="bk-all" style="margin:0"><input type="checkbox" id="bk-all" ${nSub===its.length?'checked':''}><span><b>すべて選ぶ</b></span></label><span class="muted">チェック ${nSub} / ${its.length} 項目</span><label class="chk" for="bk-fb" style="margin:0"><input type="checkbox" id="bk-fb" ${fbOwner(m)==='sub'?'checked':''}><span>管理者からのフィードバックも${esc(subN)}が書く</span></label><span style="flex:1"></span><button class="btn primary" type="button" id="bk-ask">${esc(askTo)}にお願いする</button></div></details>`:''}
@@ -9549,7 +9556,7 @@ function tabKoudou(m,b){
   ${PL?`${secH('','チーム評価担当のフィードバック',m.peerSub?'提出済み '+(m.peerAt||''):'まだ提出されていません')}<textarea id="peerfb" rows="4" style="width:100%" ${ceA?'':'disabled'} aria-label="チーム評価担当のフィードバック" placeholder="チーム評価の担当が、提出の前に書きます">${esc(m.peerFb||'')}</textarea></div>`:''}
   ${canEditAny(m)||its.some(it=>canEdit(m,it))?tmpSaveHTML('ko-save'):''}
   ${canEditAny(m)?`<details class="fold sbfold" data-fold="sb" ${(S.fold||{}).sb?'open':''}><summary><b>提出の差し戻し・この人の提出期限</b></summary>${sbPanel(m,PL)}</details>`:''}
-  <p class="note">自己評価とエピソードは本人が「本人の画面」で入力します。管理者の評価とメモは、上の「本人に公開する」を押すと、すべての項目が本人に見えます（結果を公開したときも見えます）。メモはいつ書いてもよく、書くたびに保存されます。差が大きい項目は、フィードバックで話し合う材料にします。休暇は回数や長さで点にせず、「勤怠の報連相・申請」で申請・報告と、連休のときの引継ぎ・調整を見ます。行動点は、${BMODE==='item'?'全部の項目をそのまま平均します':'分類ごとに平均してから合わせます'}。その業務をしていない項目は「対象外」を選ぶと、平均と合計から外れます（必須の項目は選べません。現地スタッフは必須の項目も選べます）。「必須」の項目に1点・2点を付けるときは、先に管理者メモに事実（日付・回数）を書いてください（2点＝${penText('2')}、1点＝${penText('1')}）。</p>`;
+  <p class="note">自己評価とエピソードは本人が「本人の画面」で入力します。管理者の評価とメモは、上の「本人に公開する」を押すと、すべての項目が本人に見えます（結果を公開したときも見えます）。メモはいつ書いてもよく、「💾 保存する」を押すと保存されます。差が大きい項目は、フィードバックで話し合う材料にします。休暇は回数や長さで点にせず、「勤怠の報連相・申請」で申請・報告と、連休のときの引継ぎ・調整を見ます。行動点は、${BMODE==='item'?'全部の項目をそのまま平均します':'分類ごとに平均してから合わせます'}。その業務をしていない項目は「対象外」を選ぶと、平均と合計から外れます（必須の項目は選べません。現地スタッフは必須の項目も選べます）。「必須」の項目に1点・2点を付けるときは、先に管理者メモに事実（日付・回数）を書いてください（2点＝${penText('2')}、1点＝${penText('1')}）。</p>`;
   items(m.grade).forEach((it,j)=>{const e=b.querySelector('#bs-'+j);if(e)e.addEventListener('change',()=>{const v=selv(e.value);
       const mw=memoWhy(m,it,v);if(mw){alert(mw);e.value=m.boss[it]==null?'':m.boss[it];return}
       m.boss[it]=v;save();keepRender()});
@@ -9593,18 +9600,18 @@ function sbPanel(m,PL){const base={self:noSelfDue(m)?dueDate(4):m.kind==='local'
 function bindSb(b,m){const PL=m.kind==='local';
   const setDue=(k,v)=>{m.dueX=Object.assign({},m.dueX||{});if(v)m.dueX[k]=v;else delete m.dueX[k]};
   const back=k=>{if(k==='self'){m.submitted=false;m.published=false}else{m.peerSub=false}};
-  b.querySelectorAll('.sb-due').forEach(i=>i.addEventListener('change',()=>{setDue(i.dataset.sbk,i.value);save();render();toast(i.value?'この人だけの期限を '+i.value.slice(5).replace('-','/')+' にしました':'全体の期限に戻しました')}));
-  b.querySelectorAll('[data-sbclr]').forEach(x=>x.addEventListener('click',()=>{setDue(x.dataset.sbclr,'');save();render();toast('全体の期限に戻しました')}));
+  b.querySelectorAll('.sb-due').forEach(i=>i.addEventListener('change',()=>{setDue(i.dataset.sbk,i.value);saveOne(m);render();toast(i.value?'この人だけの期限を '+i.value.slice(5).replace('-','/')+' にしました':'全体の期限に戻しました')}));
+  b.querySelectorAll('[data-sbclr]').forEach(x=>x.addEventListener('click',()=>{setDue(x.dataset.sbclr,'');saveOne(m);render();toast('全体の期限に戻しました')}));
   b.querySelectorAll('[data-sbk-back]').forEach(x=>x.addEventListener('click',()=>{const k=x.dataset.sbkBack,l=k==='self'?'自己評価':'チーム評価';
     if(!confirm(m.name+'さんの'+l+'を差し戻します。もう一度書いて提出できるようになります。よろしいですか？'))return;
     back(k);const d=dueXOf(m,k)||(k==='self'?(PL?lDue():subDue(3)):subDue(3));
     if(d&&today0()>d&&confirm('期限（'+mdS(d)+'）を過ぎています。この人だけ、期限を今日までにしますか？'))setDue(k,isoOf(today0()));
-    save();render();toast(l+'を差し戻しました')}));
+    saveOne(m);render();toast(l+'を差し戻しました')}));
   const all=b.querySelector('#sb-all');if(all)all.addEventListener('click',()=>{
     if(!confirm(m.name+'さんの提出を全部差し戻して、この人だけ期限を今日（'+mdS(today0())+'）までにします。よろしいですか？'))return;
     if(m.submitted){back('self');setDue('self',isoOf(today0()))}
     if(PL&&m.peerSub){back('peer');setDue('peer',isoOf(today0()))}
-    save();render();toast('差し戻して、期限を今日までにしました')})}
+    saveOne(m);render();toast('差し戻して、期限を今日までにしました')})}
 
 function tabSougou(m,b,ed){
   const r=RATIO[m.grade],sk=seika(m),k=koudou(m),t=total(m),rk=rank(t,capB(m)),raw=rank(t,false);
@@ -9853,7 +9860,7 @@ function renderSelf(mid){
   </section>`;
   /* 本人の変更は、一時保存を押すまでこの画面の中だけ */
   function selfSt(){const at=(S.savedAt||{})[mid];
-    if(!remote)return '<b>管理者の入力は自動で保存されます</b>「💾 一時保存」を押すと、すぐに保存します。';
+    if(!remote)return (evDirty()?'<b style="color:var(--bad)">⚠ 保存していない変更があります</b>「💾 一時保存」を押してください。':'<b>「💾 一時保存」を押すと保存されます</b>自動では保存されません。');
     return S.sdirty?'<b style="color:var(--bad)">⚠ 保存していない変更があります</b>「💾 一時保存」を押してください。'
       :at?'<b style="color:var(--ok)">✅ 一時保存しました（'+at+'）</b>続きはいつでも書けます。'
       :'<b>📝 書いた内容は、まだ保存されていません</b>途中でも「💾 一時保存」を押せば、次に開いたとき続きから書けます。'}
@@ -9861,18 +9868,18 @@ function renderSelf(mid){
   if(!window._hySelfUnload){window._hySelfUnload=1;window.addEventListener('beforeunload',e=>{if(S.sdirty){e.preventDefault();e.returnValue=''}})}
   const patchOf=()=>({self:m.self,ep:m.ep,review:m.review||'',goal:m.goal||'',raiseAmt:m.raiseAmt||'',raiseWhy:m.raiseWhy||'',kpi:m.kpi||[]});
   const putSelf=async submit=>{
-    if(TEST){S.sdirty=false;if(submit)m.submitted=true;toast('テスト用：保存しません');render();return true}
+    if(TEST){S.sdirty=false;if(submit)m.submitted=true;snap[mid]=JSON.stringify(sheetOf(m));toast('テスト用：保存しません');render();return true}
     try{const r=await q(sb.rpc('save_self_sheet',{p_emp:mid,p_period:S.period,p_patch:patchOf(),p_submit:!!submit}));
       let ev=data.evaluations.find(v=>v.empId===mid&&v.period===S.period&&!isLegacy(v));
       if(ev)ev.sheet=r;else data.evaluations.push({id:null,empId:mid,period:S.period,sheet:r,status:''});
       S.sdirty=false;S.savedAt=S.savedAt||{};S.savedAt[mid]=new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
-      if(submit)m.submitted=true;toast(submit?(reEd?'再提出しました':'提出しました'):'一時保存しました');render();return true}
+      if(submit)m.submitted=true;snap[mid]=JSON.stringify(sheetOf(m));toast(submit?(reEd?'再提出しました':'提出しました'):'一時保存しました');render();return true}
     catch(e){toast('保存できませんでした：'+(e.message||e),true);return false}};
   const ssv=document.getElementById('selfsave');if(ssv)ssv.addEventListener('click',()=>{document.activeElement&&document.activeElement.blur&&document.activeElement.blur();
-    if(remote)putSelf(false);else{flush();S.sdirty=false;S.savedAt=S.savedAt||{};S.savedAt[mid]=new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});toast('一時保存しました');render()}});
+    if(remote)putSelf(false);else{saveNow();S.sdirty=false;S.savedAt=S.savedAt||{};S.savedAt[mid]=new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});toast('一時保存しました');render()}});
   const sbm=document.getElementById('submit');if(sbm)sbm.addEventListener('click',()=>{document.activeElement&&document.activeElement.blur&&document.activeElement.blur();
     if(!confirm(reEd?'直した内容で再提出します。よろしいですか？（'+sdL+'までは、また直せます）':'自己評価を提出します。'+(sdL?sdL+'までは直して再提出できます。':'提出すると直せません。')+'よろしいですか？'))return;
-    if(remote)putSelf(true);else{m.submitted=true;S.sdirty=false;save();render()}});
+    if(remote)putSelf(true);else{m.submitted=true;S.sdirty=false;saveNow();render()}});
   app.querySelectorAll('[data-stab]').forEach(t=>t.addEventListener('click',()=>{S.stab=t.dataset.stab;save();render()}));
   app.querySelectorAll('[data-sw]').forEach(t=>t.addEventListener('click',()=>{const o=t.dataset.sw==='old';if(o===(S.stab==='old'))return;if(o&&S.sdirty&&!confirm('保存していない変更があります。前の評価を見ると、まだ保存していない内容は残りますが、ページを閉じると消えます。先に「💾 一時保存」を押すことをおすすめします。前の評価を見ますか？'))return;S.stab=o?'old':(S.stabNow||'self');if(o)S.stabNow=null;save();render();window.scrollTo(0,0)}));
   bindFlow('self');
