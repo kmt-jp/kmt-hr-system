@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20270102.205' -->
+<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20270102.206' -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -2147,10 +2147,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20270102.205';
+const APP_VER = 'ver.20270102.206';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
-const APP_NOTIFY = 'ver.20270102.205';
+const APP_NOTIFY = 'ver.20270102.206';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -7769,7 +7769,7 @@ const RED={w:2,t1:5,t2:15,c0:'A',c1:'B',c2:'C'};
    bt＝目標と比べる区切り（5点,4点,3点,2点の下限。割合）、bs＝全社の標準と比べる区切り、w＝動いた数・確率・決まった数の配分（%）、
    small＝分母5未満（'3'＝3点／'skip'＝計算から外す）、notgt＝目標なし（'3'＝3点／'skip'＝外して成果点を出さない）、merge＝決定の獲得率を新規＋既存で1本にする */
 const SK={bt:[1.2,1.0,.8,.5],bs:[1.5,1.2,.8,.5],w:[40,30,30],small:'3',notgt:'3',merge:false};
-/* 管理者メモ（対策D）：pts の点を付けるときは、内容を min 文字以上書く。必須項目に2点以下を付けるときは日付も */
+/* 管理者メモ（対策D）：pts の点を付けるときは、内容を min 文字以上書く。日付は求めない */
 const MEMO={pts:[1,2,5],min:10};
 let BMODE='group',DEFMIN=3,IMIN={},DIG=2;                  /* 対策B：総合点は小数2けた */
 let DEF_DESC=null,DEF2=null;                              /* DEF2：半期の流れ・成果の標準・仕事の割合の目安・記録のこと・点の意味の、最初の形 */                                         /* 項目ごとの点数の基準（説明と5点〜1点の姿）の、最初の形。DESC を書き換える前に1回だけ写す */                  /* 行動点の出し方・項目の最低点（標準と項目ごと）・総合点の小数の桁 */
@@ -8399,10 +8399,9 @@ function koudou(m){const k=bavg(m,m.boss),low=MUST.map(i=>[i,numv(m.boss[i])]).f
     k.why=low.map(x=>x[0]+'：'+x[1]+'点').join('、');if(k.a!=null&&k.lim!=null&&k.a>k.lim)k.a=k.lim}
   return k}
 /* 必須項目に付けると上限がかかる点か（メモを先に書いてもらう） */
-/* 対策D：メモが足りないときの理由（足りていれば ''）。MEMO.pts の点＝内容を MEMO.min 文字以上。必須項目に上限がかかる点＝日付も */
+/* 対策D：メモが足りないときの理由（足りていれば ''）。MEMO.pts の点＝内容を MEMO.min 文字以上。（日付は求めない：期間全体の評価で日付が入れられないため） */
 function memoWhy(m,it,v){const x=numv(v);if(x==null)return '';const t=String(m.memo[it]||'').trim(),f=(m.mf&&m.mf[it])||{},need=[];
   if(MEMO.pts.includes(x)&&t.length<MEMO.min)need.push('内容を'+MEMO.min+'文字以上（いま'+t.length+'文字）');
-  if(penHit(it,v)&&!f.d)need.push('日付');
   return need.length?'「'+it+'」に'+x+'点を付けるときは、先に管理者メモに '+need.join('と')+' を書いてください（何が良かったか・足りなかったかの事実）。':''}
 const penHit=(it,v)=>{const x=numv(v);return MUST.includes(it)&&x!=null&&!!PEN[String(x)]&&(PEN[String(x)].lim!=null||!!PEN[String(x)].cap)};
 /* 分類ごとに会社基準と比べる。low＝分類の平均が会社基準より低い。weak＝基準点数より低い項目（赤点。数え方は redOf） */
@@ -8918,7 +8917,7 @@ function teamHTML(){
    ['A','必須項目に2点がいくつあっても、成果が高いとAが取れる','必須項目が2点＝ランクの上限'+(PEN['2'].cap||'なし')+'、1点＝上限'+(PEN['1'].cap||'なし')+'。赤点（基準点数より低い項目）は1項目ずつ数え、赤点率が高いほどランクの上限が下がる（必須は重さ×'+RED.w+'）',ok(),'rank'],
    ['B','4.48が「4.5 A」と出て、説明がつかない','総合点を小数'+DIG+'けたで表示',DIG===2?ok():sel(false),'sougou'],
    ['C','13/10や、募集10人に決定85件が入る','分子が分母より大きい数、募集人数の合計より多い決まった数は、保存しない',ok(),''],
-   ['D','メモが「1」の一文字でも通る。高い点にも根拠を','管理者メモを「日付・回数・内容」に分け、'+MEMO.pts.join('・')+'点は内容'+MEMO.min+'文字以上が必要。必須項目の2点・1点は日付も必要',ok(),'items'],
+   ['D','メモが「1」の一文字でも通る。高い点にも根拠を','管理者メモを「日付・回数・内容」に分け、'+MEMO.pts.join('・')+'点は内容'+MEMO.min+'文字以上が必要',ok(),'items'],
    ['E','目標達成を3点にそろえる','動いた数の点の区切り（いま：'+bandText(SK.bt)+'）',sel(teamBt),'seika'],
    ['F','全社平均ではなく、期初の目標と比べる','個人ごとの目標（決まった数など）を入れる欄と、代表の承認が要る',wip,''],
    ['G','目標がないのに3点になる','目標がなければ成果点を出さない',sel(SK.notgt==='skip'),'seika'],
@@ -9112,7 +9111,7 @@ function rulesSecHTML(k){
     </tbody></table></div>
     ${h3('管理者メモが必要な点　対策D')}<div class="addrow">${[1,2,3,4,5].map(x=>`<label class="chk" style="display:inline-flex"><input type="checkbox" class="rl-mpt" value="${x}" ${MEMO.pts.includes(x)?'checked':''}><span>${x}点</span></label>`).join('')}
       <label class="muted" for="rl-mmin">内容の文字数</label><input type="number" class="sc" style="width:70px" min="1" max="200" id="rl-mmin" value="${MEMO.min}">文字以上</div>
-    <p class="note" style="margin-top:0">チェックした点を付けるときは、管理者メモの「内容」を書かないと点を付けられません。必須項目に上限がかかる点（2点・1点）は、日付も必要です。</p>`;
+    <p class="note" style="margin-top:0">チェックした点を付けるときは、管理者メモの「内容」を書かないと点を付けられません。</p>`;
   }
   const btn=`<button class="btn rl-save" type="button">${TEST?'この基準でためす（保存しません）':'保存'}</button>`;
   return `<div class="box" id="rl-box" data-sec="${k}" style="margin:6px 0 14px;border:2px solid var(--accent)">
