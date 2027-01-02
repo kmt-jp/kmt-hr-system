@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20270102.204' -->
+<!-- 更新のお知らせを出す版（APP_NOTIFY と必ず同じにする。古い画面の更新チェックが読む）: APP_VER = 'ver.20270102.205' -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -2147,10 +2147,10 @@ document.addEventListener('click', e=>{
   if(tbOpen && !e.target.closest('.tb-wrap')){ tbOpen=null; renderNav(); }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && tbOpen){ tbOpen=null; renderNav(); } });
-const APP_VER = 'ver.20270102.204';
+const APP_VER = 'ver.20270102.205';
 /* お知らせを出したいときだけ、APP_NOTIFY を APP_VER と同じにする（1行目のコメントの版もそろえる）。
    APP_VER だけ上げた更新では、利用者の画面に「新しいバージョンがあります」が出ない */
-const APP_NOTIFY = 'ver.20270102.204';
+const APP_NOTIFY = 'ver.20270102.205';
 /* tone＝メニューのパステル色。:root の --g-*／--g-*-t と対になっている */
 const NAV_GROUPS = [
   {key:'jinzai', label:'社員管理',   tone:'pink',  icon:'people', items:[['talent','人事情報'],['employees','従業員一覧']]},
@@ -10185,7 +10185,7 @@ function mxOpen(t){
   a.addEventListener('input',()=>{t.value=a.value;t.dispatchEvent(new Event('input',{bubbles:true}))});
   const key=e=>{if(e.key==='Escape')close()};
   const close=()=>{ov.remove();document.removeEventListener('keydown',key);if(!t.disabled&&!t.readOnly)t.dispatchEvent(new Event('change',{bubbles:true}));if(t.isConnected)t.focus()};
-  document.addEventListener('keydown',key);ov.querySelector('.mxh button').addEventListener('click',close);ov.addEventListener('click',e=>{if(e.target===ov)close()});
+  document.addEventListener('keydown',key);ov.querySelector('.mxh button').addEventListener('click',close);   /* 外側を押しても閉じない（文字を選んでカーソルが外に出たとき、勝手に閉じていた） */
   document.body.appendChild(ov);a.focus()}
 function mount(el){
   flush();root=el;mxInit(el);
